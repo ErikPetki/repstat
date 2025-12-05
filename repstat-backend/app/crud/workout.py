@@ -1,0 +1,182 @@
+from typing import List, Optional
+
+from sqlalchemy.orm import Session
+
+from app.models.workout import WorkoutSession, WorkoutSet
+from app.schemas.workout import (
+    WorkoutSessionCreate,
+    WorkoutSetCreate,
+)
+
+
+# --------- WorkoutSession ---------
+
+
+def create_session(
+    db: Session,
+    *,
+    user_id: int,
+    session_in: WorkoutSessionCreate,
+) -> WorkoutSession:
+    db_session = WorkoutSession(
+        user_id=user_id,
+        session_date=session_in.session_date,
+        plan_id=session_in.plan_id,
+        day_id=session_in.day_id,
+        notes=session_in.notes,
+    )
+    db.add(db_session)
+    db.commit()
+    db.refresh(db_session)
+    return db_session
+
+
+def get_user_sessions(
+    db: Session,
+    *,
+    user_id: int,
+    limit: int = 50,
+    skip: int = 0,
+) -> List[WorkoutSession]:
+    return (
+        db.query(WorkoutSession)
+        .filter(WorkoutSession.user_id == user_id)
+        .order_by(WorkoutSession.session_date.desc(), WorkoutSession.id.desc())
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
+
+
+def get_session_by_id(
+    db: Session,
+    *,
+    user_id: int,
+    session_id: int,
+) -> Optional[WorkoutSession]:
+    return (
+        db.query(WorkoutSession)
+        .filter(
+            WorkoutSession.id == session_id,
+            WorkoutSession.user_id == user_id,
+        )
+        .first()
+    )
+
+
+# --------- WorkoutSet ---------
+
+
+def create_set(
+    db: Session,
+    *,
+    session: WorkoutSession,
+    set_in: WorkoutSetCreate,
+) -> WorkoutSet:
+    db_set = WorkoutSet(
+        session_id=session.id,
+        exercise_id=set_in.exercise_id,
+        set_index=set_in.set_index,
+        weight=set_in.weight,
+        reps=set_in.reps,
+        rir=set_in.rir,
+        notes=set_in.notes,
+    )
+    db.add(db_set)
+    db.commit()
+    db.refresh(db_set)
+    return db_set
+
+
+def get_session_sets(
+    db: Session,
+    *,
+    session: WorkoutSession,
+) -> List[WorkoutSet]:
+    return (
+        db.query(WorkoutSet)
+        .filter(WorkoutSet.session_id == session.id)
+        .order_by(WorkoutSet.set_index.asc(), WorkoutSet.id.asc())
+        .all()
+    )
+
+
+def get_set_by_id(
+    db: Session,
+    user_id: int,
+    session_id: int,
+    set_id: int,
+) -> WorkoutSet | None:
+    return (
+        db.query(WorkoutSet)
+        .join(WorkoutSession)
+        .filter(
+            WorkoutSet.id == set_id,
+            WorkoutSession.id == session_id,
+            WorkoutSession.user_id == user_id,
+        )
+        .first()
+    )
+
+
+def update_set(
+    db: Session,
+    db_set: WorkoutSet,
+    set_in: WorkoutSetCreate,
+) -> WorkoutSet:
+    db_set.exercise_id = set_in.exercise_id
+    db_set.weight = set_in.weight
+    db_set.reps = set_in.reps
+    db_set.rir = set_in.rir
+    db_set.notes = set_in.notes
+
+    db.commit()
+    db.refresh(db_set)
+    return db_set
+
+
+def delete_set(
+    db: Session,
+    db_set: WorkoutSet,
+) -> None:
+    db.delete(db_set)
+    db.commit()
+    
+    
+def get_session_by_id(
+    db: Session,
+    user_id: int,
+    session_id: int,
+) -> WorkoutSession | None:
+    return (
+        db.query(WorkoutSession)
+        .filter(
+            WorkoutSession.id == session_id,
+            WorkoutSession.user_id == user_id,
+        )
+        .first()
+    )
+
+
+def delete_session_if_empty(
+    db: Session,
+    db_session: WorkoutSession,
+) -> bool:
+    """
+    Csak akkor törli a sessiont, ha nincs hozzá tartozó szett.
+    True → sikerült törölni
+    False → van legalább 1 szett, nem törölt semmit
+    """
+    has_sets = (
+        db.query(WorkoutSet)
+        .filter(WorkoutSet.session_id == db_session.id)
+        .count()
+        > 0
+    )
+
+    if has_sets:
+        return False
+
+    db.delete(db_session)
+    db.commit()
+    return True

@@ -1,0 +1,171 @@
+from typing import List, Optional
+
+from sqlalchemy.orm import Session
+
+from app.models.planner import WorkoutPlan, PlanDay, PlanExercise
+from app.schemas.planner import (
+    WorkoutPlanCreate,
+    PlanDayCreate,
+    PlanExerciseCreate,
+)
+
+
+# --------- WorkoutPlan ---------
+
+
+def create_workout_plan(
+    db: Session,
+    *,
+    user_id: int,
+    plan_in: WorkoutPlanCreate,
+) -> WorkoutPlan:
+    db_plan = WorkoutPlan(
+        user_id=user_id,
+        name=plan_in.name,
+        description=plan_in.description,
+    )
+    db.add(db_plan)
+    db.commit()
+    db.refresh(db_plan)
+    return db_plan
+
+
+def get_user_plans(
+    db: Session,
+    *,
+    user_id: int,
+) -> List[WorkoutPlan]:
+    return (
+        db.query(WorkoutPlan)
+        .filter(WorkoutPlan.user_id == user_id)
+        .order_by(WorkoutPlan.created_at.desc())
+        .all()
+    )
+
+
+def get_plan_by_id(
+    db: Session,
+    *,
+    user_id: int,
+    plan_id: int,
+) -> Optional[WorkoutPlan]:
+    return (
+        db.query(WorkoutPlan)
+        .filter(
+            WorkoutPlan.id == plan_id,
+            WorkoutPlan.user_id == user_id,
+        )
+        .first()
+    )
+
+
+# --------- PlanDay ---------
+
+
+def create_plan_day(
+    db: Session,
+    *,
+    plan: WorkoutPlan,
+    day_in: PlanDayCreate,
+) -> PlanDay:
+    db_day = PlanDay(
+        plan_id=plan.id,
+        name=day_in.name,
+        order_index=day_in.order_index,
+    )
+    db.add(db_day)
+    db.commit()
+    db.refresh(db_day)
+    return db_day
+
+
+def get_plan_days(
+    db: Session,
+    *,
+    plan: WorkoutPlan,
+) -> List[PlanDay]:
+    return (
+        db.query(PlanDay)
+        .filter(PlanDay.plan_id == plan.id)
+        .order_by(PlanDay.order_index.asc(), PlanDay.id.asc())
+        .all()
+    )
+
+
+def get_day_by_id(
+    db: Session,
+    *,
+    user_id: int,
+    day_id: int,
+) -> Optional[PlanDay]:
+    # Biztosítjuk, hogy a nap a felhasználó egyik tervéhez tartozzon
+    return (
+        db.query(PlanDay)
+        .join(WorkoutPlan, PlanDay.plan_id == WorkoutPlan.id)
+        .filter(
+            PlanDay.id == day_id,
+            WorkoutPlan.user_id == user_id,
+        )
+        .first()
+    )
+
+
+# --------- PlanExercise ---------
+
+
+def create_plan_exercise(
+    db: Session,
+    *,
+    day: PlanDay,
+    ex_in: PlanExerciseCreate,
+) -> PlanExercise:
+    db_ex = PlanExercise(
+        day_id=day.id,
+        exercise_id=ex_in.exercise_id,
+        order_index=ex_in.order_index,
+        target_sets=ex_in.target_sets,
+        target_reps=ex_in.target_reps,
+        notes=ex_in.notes,
+    )
+    db.add(db_ex)
+    db.commit()
+    db.refresh(db_ex)
+    return db_ex
+
+
+def get_day_exercises(
+    db: Session,
+    *,
+    day: PlanDay,
+) -> List[PlanExercise]:
+    return (
+        db.query(PlanExercise)
+        .filter(PlanExercise.day_id == day.id)
+        .order_by(PlanExercise.order_index.asc(), PlanExercise.id.asc())
+        .all()
+    )
+
+
+def get_day_by_id(db: Session, user_id: int, day_id: int):
+    return (
+        db.query(PlanDay)
+        .join(WorkoutPlan)
+        .filter(
+            PlanDay.id == day_id,
+            WorkoutPlan.user_id == user_id
+        )
+        .first()
+    )
+
+
+def get_plan_exercise_by_id(db: Session, user_id: int, plan_exercise_id: int):
+    return (
+        db.query(PlanExercise)
+        .join(PlanDay)
+        .join(WorkoutPlan)
+        .filter(
+            PlanExercise.id == plan_exercise_id,
+            WorkoutPlan.user_id == user_id
+        )
+        .first()
+    )

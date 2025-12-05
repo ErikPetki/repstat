@@ -1,0 +1,38 @@
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from app.routers import auth, users, exercises, planner, workouts
+
+app = FastAPI(
+    title="RepStat API",
+    version="0.1.0",
+    description="Backend API for the RepStat workout tracker."
+)
+
+origins = [
+    "http://localhost:3000",
+    "http://localhost:3001",
+    "http://127.0.0.1:3000",
+    "http://127.0.0.1:3001",
+]
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.get("/health")
+def health_check():
+    return {"status": "ok"}
+
+
+# --- Routerek bekötése ---
+app.include_router(auth.router, prefix="/auth", tags=["auth"])
+app.include_router(users.router, prefix="/users", tags=["users"])
+app.include_router(exercises.router, tags=["exercises"])
+app.include_router(planner.router)
+app.include_router(workouts.router)
+

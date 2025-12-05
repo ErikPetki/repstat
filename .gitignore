@@ -1,0 +1,16 @@
+# Backend (Python)
+repstat-backend/venv/
+repstat-backend/__pycache__/
+repstat-backend/*.pyc
+
+# Frontend (Node)
+repstat-frontend/node_modules/
+repstat-frontend/.next/
+repstat-frontend/dist/
+
+# Általános
+.env
+.env.local
+.idea/
+.vscode/
+.DS_Store
