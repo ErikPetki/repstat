@@ -227,14 +227,8 @@ def delete_workout_session(
     if not db_session:
         raise HTTPException(status_code=404, detail="Session not found")
 
-    # 2) Megnézzük, hogy üres-e (nincsenek szettek)
-    deleted = workout_crud.delete_session_if_empty(db, db_session)
-    if not deleted:
-        # van legalább egy szett → nem törlünk
-        raise HTTPException(
-            status_code=400,
-            detail="This session has sets, so it cannot be deleted. Remove the sets first.",
-        )
+    # 2) Törlés (a DB cascade majd viszi a szetteket is)
+    workout_crud.delete_session(db, db_session)
 
     # 3) Siker
     return

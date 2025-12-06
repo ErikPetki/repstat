@@ -73,11 +73,11 @@ export default function DashboardPage() {
         }
     }
 
-    // Üres session törlése
+    // Session törlése
     async function handleDeleteSession(id: number) {
         if (
             !confirm(
-                "Biztosan törlöd ezt az edzést? Csak olyan session törölhető, amelyikben nincs szett."
+                "Biztosan törlöd ezt az edzést? A benne lévő szettek is törlődni fognak."
             )
         ) {
             return;
@@ -96,7 +96,7 @@ export default function DashboardPage() {
             setSessions((prev) => prev.filter((s) => s.id !== id));
         } catch (err) {
             console.error(err);
-            setError("Nem sikerült törölni az edzést. Lehet, hogy vannak benne szettek.");
+            setError("Nem sikerült törölni az edzést.");
         } finally {
             setDeletingSessionId(null);
         }
