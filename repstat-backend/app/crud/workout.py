@@ -73,10 +73,19 @@ def create_set(
     session: WorkoutSession,
     set_in: WorkoutSetCreate,
 ) -> WorkoutSet:
+    # Get max set_index for this session
+    max_index = (
+        db.query(WorkoutSet)
+        .filter(WorkoutSet.session_id == session.id)
+        .order_by(WorkoutSet.set_index.desc())
+        .first()
+    )
+    new_index = (max_index.set_index + 1) if max_index else 1
+
     db_set = WorkoutSet(
         session_id=session.id,
         exercise_id=set_in.exercise_id,
-        set_index=set_in.set_index,
+        set_index=new_index,
         weight=set_in.weight,
         reps=set_in.reps,
         rir=set_in.rir,
@@ -158,25 +167,9 @@ def get_session_by_id(
     )
 
 
-def delete_session_if_empty(
+def delete_session(
     db: Session,
     db_session: WorkoutSession,
-) -> bool:
-    """
-    Csak akkor törli a sessiont, ha nincs hozzá tartozó szett.
-    True → sikerült törölni
-    False → van legalább 1 szett, nem törölt semmit
-    """
-    has_sets = (
-        db.query(WorkoutSet)
-        .filter(WorkoutSet.session_id == db_session.id)
-        .count()
-        > 0
-    )
-
-    if has_sets:
-        return False
-
+) -> None:
     db.delete(db_session)
     db.commit()
-    return True

@@ -10,11 +10,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import relationship
 
-# FONTOS: ezt az importot úgy írd, ahogy a többi modelledben van!
-# Pl. ha a User modellben ez van:
-# from app.db.base_class import Base
-# akkor itt is UGYANAZT használd.
-from app.db.session import Base  # igazítsd a saját projekthez
+from app.db.session import Base
 
 
 class WorkoutPlan(Base):
