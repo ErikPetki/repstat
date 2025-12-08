@@ -64,7 +64,7 @@ class PlanExercise(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     day_id = Column(Integer, ForeignKey("plan_days.id"), nullable=False)
-    exercise_id = Column(Integer, ForeignKey("exercises.id"), nullable=False)
+    exercise_variant_id = Column(Integer, ForeignKey("exercise_variants.id"), nullable=False)
 
     # a sorrend a napon belül (1: első gyakorlat, 2: második, stb.)
     order_index = Column(Integer, default=0)
@@ -75,5 +75,4 @@ class PlanExercise(Base):
     notes = Column(String, nullable=True)
 
     day = relationship("PlanDay", back_populates="exercises")
-    # Exercise model már létezik az appban
-    exercise = relationship("Exercise")
+    exercise_variant = relationship("ExerciseVariant")

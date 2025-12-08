@@ -1,0 +1,94 @@
+{
+  "equipments": [
+    "Barbell",
+    "Dumbbell",
+    "Machine",
+    "Cable",
+    "Bodyweight",
+    "Smith Machine"
+  ],
+  "muscle_groups": [
+    {
+      "name": "Chest",
+      "exercises": [
+        {
+          "name": "Bench Press",
+          "variants": [
+            { "equipment": "Barbell", "properties": "Flat" },
+            { "equipment": "Barbell", "properties": "Incline" },
+            { "equipment": "Dumbbell", "properties": "Flat" },
+            { "equipment": "Dumbbell", "properties": "Incline" }
+          ]
+        },
+        {
+          "name": "Fly",
+          "variants": [
+            { "equipment": "Dumbbell", "properties": "Flat" },
+            { "equipment": "Cable", "properties": "Standing" },
+            { "equipment": "Machine", "properties": "" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Back",
+      "exercises": [
+        {
+          "name": "Row",
+          "variants": [
+            { "equipment": "Barbell", "properties": "Bent Over" },
+            { "equipment": "Dumbbell", "properties": "One Arm" },
+            { "equipment": "Cable", "properties": "Seated" },
+            { "equipment": "Machine", "properties": "Seated" }
+          ]
+        },
+        {
+          "name": "Pull Up",
+          "variants": [
+             { "equipment": "Bodyweight", "properties": "" },
+             { "equipment": "Bodyweight", "properties": "Weighted" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Legs",
+      "exercises": [
+        {
+          "name": "Squat",
+          "variants": [
+            { "equipment": "Barbell", "properties": "Back" },
+            { "equipment": "Barbell", "properties": "Front" },
+            { "equipment": "Dumbbell", "properties": "Goblet" }
+          ]
+        },
+        {
+          "name": "Leg Press",
+          "variants": [
+             { "equipment": "Machine", "properties": "45 Degree" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Shoulders",
+      "exercises": [
+        {
+          "name": "Overhead Press",
+          "variants": [
+            { "equipment": "Barbell", "properties": "Standing" },
+            { "equipment": "Dumbbell", "properties": "Seated" },
+            { "equipment": "Machine", "properties": "Seated" }
+          ]
+        },
+        {
+          "name": "Lateral Raise",
+          "variants": [
+             { "equipment": "Dumbbell", "properties": "Standing" },
+             { "equipment": "Cable", "properties": "One Arm" }
+          ]
+        }
+      ]
+    }
+  ]
+}

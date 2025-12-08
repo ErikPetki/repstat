@@ -10,9 +10,9 @@ class MuscleGroup(Base):
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String, unique=True, index=True, nullable=False)
 
-    # kapcsolódó gyakorlatok (Exercise)
-    exercises = relationship(
-        "Exercise",
+    # ÚJ: Kapcsolat az alapgyakorlatokhoz
+    exercise_bases = relationship(
+        "ExerciseBase",
         back_populates="muscle_group",
         cascade="all, delete-orphan",
     )

@@ -23,11 +23,11 @@ class BlockExercise(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     block_id = Column(Integer, ForeignKey("workout_blocks.id"), nullable=False)
-    exercise_id = Column(Integer, ForeignKey("exercises.id"), nullable=False)
+    exercise_variant_id = Column(Integer, ForeignKey("exercise_variants.id"), nullable=False)
 
     order_index = Column(Integer, default=0)
     target_sets = Column(Integer, nullable=True)
     target_reps = Column(Integer, nullable=True)
 
     block = relationship("WorkoutBlock", back_populates="exercises")
-    exercise = relationship("Exercise")
+    exercise_variant = relationship("ExerciseVariant")

@@ -47,7 +47,8 @@ class WorkoutSet(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     session_id = Column(Integer, ForeignKey("workout_sessions.id"), nullable=False)
-    exercise_id = Column(Integer, ForeignKey("exercises.id"), nullable=False)
+    # Most már ExerciseVariant-ra hivatkozunk
+    exercise_variant_id = Column(Integer, ForeignKey("exercise_variants.id"), nullable=False)
 
     set_index = Column(Integer, default=1)  # hanyadik sorozat az adott gyakorlatból
     weight = Column(Float, nullable=False)
@@ -57,4 +58,4 @@ class WorkoutSet(Base):
     notes = Column(String, nullable=True)
 
     session = relationship("WorkoutSession", back_populates="sets")
-    exercise = relationship("Exercise")
+    exercise_variant = relationship("ExerciseVariant")
