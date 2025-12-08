@@ -3,6 +3,9 @@ repstat-backend/venv/
 repstat-backend/__pycache__/
 repstat-backend/*.pyc
 
+# SQLite database (backend)
+repstat-backend/repstat.db
+
 # Frontend (Node)
 repstat-frontend/node_modules/
 repstat-frontend/.next/
