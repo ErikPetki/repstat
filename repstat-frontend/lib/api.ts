@@ -22,7 +22,7 @@ type HttpMethod = "GET" | "POST" | "PUT" | "DELETE";
 
 interface ApiOptions {
   method?: HttpMethod;
-  body?: any;
+  body?: Record<string, unknown> | unknown[];
   auth?: boolean;
 }
 

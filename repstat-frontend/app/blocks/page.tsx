@@ -174,45 +174,46 @@ export default function BlocksPage() {
               </p>
             ) : (
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-2">
-                {blocks.map((block) => (
-                  <div
-                    key={block.id}
-                    onClick={() => router.push(`/blocks/${block.id}`)}
-                    className="group bg-slate-950 border border-slate-800 rounded-xl p-4 hover:border-emerald-500/60 hover:bg-slate-900 transition cursor-pointer flex flex-col justify-between"
-                  >
-                    <div>
-                      <h3 className="font-semibold text-lg text-emerald-400 group-hover:text-emerald-300">
-                        {block.name}
-                      </h3>
-                      {block.description && (
-                        <p className="text-sm text-slate-400 mt-1 line-clamp-2">
-                          {block.description}
-                        </p>
-                      )}
-                    </div>
+                {blocks.map((block) => {
+                  const exerciseCount = Array.isArray(block.exercises)
+                    ? block.exercises.length
+                    : 0;
 
-                    <div className="mt-3 flex items-center justify-between text-xs text-slate-500">
-                      {/* Ha a WorkoutBlock tartalmaz exercises tömböt, ez jól fog működni */}
-                      {"exercises" in block && Array.isArray((block as any).exercises) && (
-                        <span>
-                          {((block as any).exercises as any[]).length} gyakorlat
-                        </span>
-                      )}
+                  return (
+                    <div
+                      key={block.id}
+                      onClick={() => router.push(`/blocks/${block.id}`)}
+                      className="group bg-slate-950 border border-slate-800 rounded-xl p-4 hover:border-emerald-500/60 hover:bg-slate-900 transition cursor-pointer flex flex-col justify-between"
+                    >
+                      <div>
+                        <h3 className="font-semibold text-lg text-emerald-400 group-hover:text-emerald-300">
+                          {block.name}
+                        </h3>
+                        {block.description && (
+                          <p className="text-sm text-slate-400 mt-1 line-clamp-2">
+                            {block.description}
+                          </p>
+                        )}
+                      </div>
 
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleDeleteBlock(block.id);
-                        }}
-                        disabled={deletingId === block.id}
-                        className="px-3 py-1 rounded bg-red-600 text-slate-50 hover:bg-red-500 disabled:bg-red-900 disabled:cursor-not-allowed"
-                      >
-                        {deletingId === block.id ? "Törlés..." : "Törlés"}
-                      </button>
+                      <div className="mt-3 flex items-center justify-between text-xs text-slate-500">
+                        <span>{exerciseCount} gyakorlat</span>
+
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDeleteBlock(block.id);
+                          }}
+                          disabled={deletingId === block.id}
+                          className="px-3 py-1 rounded bg-red-600 text-slate-50 hover:bg-red-500 disabled:bg-red-900 disabled:cursor-not-allowed"
+                        >
+                          {deletingId === block.id ? "Törlés..." : "Törlés"}
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </section>

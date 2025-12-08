@@ -35,6 +35,7 @@ export default function LoginPage() {
       setToken(data.access_token);
       router.push("/dashboard");
     } catch (err) {
+      console.error(err);
       setError("Hibás email vagy jelszó");
     }
   }
