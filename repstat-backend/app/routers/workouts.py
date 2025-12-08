@@ -9,6 +9,7 @@ from app.models.user import User
 from app.schemas.workout import (
     WorkoutSessionCreate,
     WorkoutSessionRead,
+    WorkoutSessionUpdate,
     WorkoutSetCreate,
     WorkoutSetRead,
 )
@@ -96,6 +97,30 @@ def get_workout_session(
             detail="Session not found",
         )
     return session
+
+
+@router.put(
+    "/sessions/{session_id}",
+    response_model=WorkoutSessionRead,
+)
+def update_workout_session(
+    session_id: int,
+    session_in: WorkoutSessionUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    session = workout_crud.get_session_by_id(
+        db,
+        user_id=current_user.id,
+        session_id=session_id,
+    )
+    if not session:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Session not found",
+        )
+
+    return workout_crud.update_session(db, session, session_in)
 
 
 # ---------- Workout Sets ----------
@@ -206,7 +231,9 @@ def get_workout_session_detail(
             "session_date": session.session_date,
             "notes": session.notes,
             "plan_id": session.plan_id,
-            "day_id": session.day_id
+            "day_id": session.day_id,
+            "energy_level": session.energy_level,
+            "sleep_quality": session.sleep_quality,
         },
         "sets": sets_with_exercise
     }

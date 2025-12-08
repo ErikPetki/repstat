@@ -22,7 +22,7 @@ type HttpMethod = "GET" | "POST" | "PUT" | "DELETE";
 
 interface ApiOptions {
   method?: HttpMethod;
-  body?: any;
+  body?: unknown;
   auth?: boolean;
 }
 
@@ -45,20 +45,20 @@ export async function apiFetch<T>(
   const res = await fetch(url, {
     method: options.method ?? "GET",
     headers,
-    body: options.body ? JSON.stringify(options.body) : undefined,
+    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
   });
 
   if (!res.ok) {
-  if (res.status === 401) clearToken();
-  const err = await res.text();
-  throw new Error(err || `API error: ${res.status}`);
-}
+    if (res.status === 401) clearToken();
+    const err = await res.text();
+    throw new Error(err || `API error: ${res.status}`);
+  }
 
-// 204 No Content – nincs mit JSON-ként olvasni
-if (res.status === 204 || res.status === 205) {
-  return undefined as T;
-}
+  // 204 No Content – nincs mit JSON-ként olvasni
+  if (res.status === 204 || res.status === 205) {
+    return undefined as T;
+  }
 
-return res.json() as Promise<T>;
+  return res.json() as Promise<T>;
 }
 
