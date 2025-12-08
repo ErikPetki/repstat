@@ -14,6 +14,7 @@ interface Exercise {
   id: number;
   name: string;
   muscle_group_id: number;
+  is_favorite: boolean;
 }
 
 export default function ExercisesPage() {
@@ -29,6 +30,9 @@ export default function ExercisesPage() {
   const [loading, setLoading] = useState(true);
   const [savingGroup, setSavingGroup] = useState(false);
   const [savingExercise, setSavingExercise] = useState(false);
+  const [togglingFavoriteId, setTogglingFavoriteId] = useState<number | null>(
+    null
+  );
   const [error, setError] = useState<string | null>(null);
 
   const [editingGroupId, setEditingGroupId] = useState<number | null>(null);
@@ -160,6 +164,11 @@ export default function ExercisesPage() {
       const body = {
         name: newExerciseName.trim(),
         muscle_group_id: selectedGroupId,
+        is_favorite:
+          editingExerciseId === null
+            ? false
+            : exercises.find((ex) => ex.id === editingExerciseId)?.is_favorite ??
+              false,
       };
 
       if (editingExerciseId === null) {
@@ -193,6 +202,32 @@ export default function ExercisesPage() {
       setError("Nem sikerült menteni a gyakorlatot.");
     } finally {
       setSavingExercise(false);
+    }
+  }
+
+  async function handleToggleFavorite(exercise: Exercise) {
+    try {
+      setTogglingFavoriteId(exercise.id);
+      setError(null);
+
+      const updated = await apiFetch<Exercise>(`/exercises/${exercise.id}`, {
+        method: "PUT",
+        auth: true,
+        body: {
+          name: exercise.name,
+          muscle_group_id: exercise.muscle_group_id,
+          is_favorite: !exercise.is_favorite,
+        },
+      });
+
+      setExercises((prev) =>
+        prev.map((ex) => (ex.id === updated.id ? updated : ex))
+      );
+    } catch (err) {
+      console.error(err);
+      setError("Nem sikerült frissíteni a kedvenc jelölést.");
+    } finally {
+      setTogglingFavoriteId(null);
     }
   }
 
@@ -360,12 +395,30 @@ export default function ExercisesPage() {
               </p>
             ) : (
               <ul className="space-y-1 text-sm text-slate-200 max-h-80 overflow-y-auto pr-1">
-                {exercises.map((ex) => (
+                {[...exercises]
+                  .sort(
+                    (a, b) =>
+                      Number(b.is_favorite) - Number(a.is_favorite) ||
+                      a.name.localeCompare(b.name)
+                  )
+                  .map((ex) => (
                   <li
                     key={ex.id}
                     className="border-b border-slate-800 py-1 flex justify-between items-center gap-2"
                   >
-                    <div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleFavorite(ex)}
+                        className="text-lg leading-none text-amber-400 hover:text-amber-300"
+                        aria-label="Kedvenc jelölés"
+                      >
+                        {togglingFavoriteId === ex.id
+                          ? "⟳"
+                          : ex.is_favorite
+                          ? "★"
+                          : "☆"}
+                      </button>
                       <span>
                         #{ex.id} – {ex.name}
                       </span>
