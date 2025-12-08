@@ -19,15 +19,15 @@ def create_session(
     user_id: int,
     session_in: WorkoutSessionCreate,
     ) -> WorkoutSession:
-        db_session = WorkoutSession(
-            user_id=user_id,
-            session_date=session_in.session_date,
-            plan_id=session_in.plan_id,
-            day_id=session_in.day_id,
-            notes=session_in.notes,
-            energy_level=session_in.energy_level,
-            sleep_quality=session_in.sleep_quality,
-        )
+    db_session = WorkoutSession(
+        user_id=user_id,
+        session_date=session_in.session_date,
+        plan_id=session_in.plan_id,
+        day_id=session_in.day_id,
+        notes=session_in.notes,
+        energy_level=session_in.energy_level,
+        sleep_quality=session_in.sleep_quality,
+    )
     db.add(db_session)
     db.commit()
     db.refresh(db_session)
