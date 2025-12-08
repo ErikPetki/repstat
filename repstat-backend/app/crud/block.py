@@ -55,7 +55,8 @@ def update_block(db: Session, db_block: WorkoutBlock, block_update: WorkoutBlock
     db_block.description = block_update.description
 
     # Gyakorlatok kezelése
-    for old_ex in db_block.exercises:
+    # Iterate over a copy of the list to safely delete items during iteration
+    for old_ex in list(db_block.exercises):
         db.delete(old_ex)
 
     if block_update.exercises:
