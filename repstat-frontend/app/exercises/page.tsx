@@ -3,6 +3,7 @@
 import { useEffect, useState, FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { apiFetch, getToken, clearToken } from "@/lib/api";
+import { AppShell } from "@/components/layout/AppShell";
 
 interface MuscleGroup {
   id: number;
@@ -31,10 +32,14 @@ export default function ExercisesPage() {
   const [error, setError] = useState<string | null>(null);
 
   const [editingGroupId, setEditingGroupId] = useState<number | null>(null);
-  const [editingExerciseId, setEditingExerciseId] = useState<number | null>(null);
+  const [editingExerciseId, setEditingExerciseId] = useState<number | null>(
+    null
+  );
 
   const [deletingGroupId, setDeletingGroupId] = useState<number | null>(null);
-  const [deletingExerciseId, setDeletingExerciseId] = useState<number | null>(null);
+  const [deletingExerciseId, setDeletingExerciseId] = useState<number | null>(
+    null
+  );
 
   // Betöltés belépés után
   useEffect(() => {
@@ -105,7 +110,7 @@ export default function ExercisesPage() {
 
       setNewGroupName("");
       setEditingGroupId(null);
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
       setError("Nem sikerült menteni az izomcsoportot.");
     } finally {
@@ -115,13 +120,7 @@ export default function ExercisesPage() {
 
   // Izomcsoport törlése
   async function handleDeleteMuscleGroup(id: number) {
-    if (
-      !confirm(
-        "Biztosan törlöd ezt az izomcsoportot? A hozzá kapcsolódó gyakorlatokra is hatással lehet."
-      )
-    ) {
-      return;
-    }
+    if (!confirm("Biztosan törlöd ezt az izomcsoportot?")) return;
 
     try {
       setDeletingGroupId(id);
@@ -133,8 +132,9 @@ export default function ExercisesPage() {
       });
 
       setMuscleGroups((prev) => prev.filter((g) => g.id !== id));
+      // opcionálisan a hozzá tartozó gyakorlatokat is kiszedheted:
+      setExercises((prev) => prev.filter((ex) => ex.muscle_group_id !== id));
 
-      // ha épp ezt szerkesztettük, reset
       if (editingGroupId === id) {
         setEditingGroupId(null);
         setNewGroupName("");
@@ -150,7 +150,8 @@ export default function ExercisesPage() {
   // Gyakorlat mentése (új vagy szerkesztett)
   async function handleSaveExercise(e: FormEvent) {
     e.preventDefault();
-    if (!newExerciseName.trim() || selectedGroupId === "") return;
+    if (!newExerciseName.trim()) return;
+    if (selectedGroupId === "") return;
 
     try {
       setSavingExercise(true);
@@ -187,7 +188,7 @@ export default function ExercisesPage() {
       setNewExerciseName("");
       setSelectedGroupId("");
       setEditingExerciseId(null);
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
       setError("Nem sikerült menteni a gyakorlatot.");
     } finally {
@@ -226,19 +227,7 @@ export default function ExercisesPage() {
   const musclesById = new Map(muscleGroups.map((g) => [g.id, g.name]));
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white p-6">
-      <header className="flex items-center justify-between mb-6">
-        <div className="flex items-center gap-4">
-          <h1 className="text-2xl font-bold">Gyakorlatok &amp; izomcsoportok</h1>
-          <button
-            onClick={() => router.push("/dashboard")}
-            className="text-sm text-slate-300 hover:text-white hover:underline"
-          >
-            ← Vissza a dashboardra
-          </button>
-        </div>
-      </header>
-
+    <AppShell title="Gyakorlatok & izomcsoportok">
       {error && (
         <p className="mb-4 text-sm text-red-400 bg-red-950/40 border border-red-800 rounded-lg px-3 py-2">
           {error}
@@ -246,48 +235,49 @@ export default function ExercisesPage() {
       )}
 
       {loading ? (
-        <p>Betöltés...</p>
+        <p className="text-slate-400 text-sm">Betöltés...</p>
       ) : (
         <div className="grid gap-6 md:grid-cols-2">
           {/* Izomcsoport létrehozása + lista */}
           <section className="bg-slate-900 rounded-2xl border border-slate-800 p-4">
             <h2 className="text-lg font-semibold mb-3">Izomcsoportok</h2>
 
-            <form onSubmit={handleSaveMuscleGroup} className="flex gap-2 mb-4">
+            <form
+              onSubmit={handleSaveMuscleGroup}
+              className="flex flex-col sm:flex-row gap-2 mb-4"
+            >
               <input
                 type="text"
                 placeholder="Pl. Chest, Back, Legs..."
                 value={newGroupName}
                 onChange={(e) => setNewGroupName(e.target.value)}
-                className="flex-1 rounded-lg px-3 py-2 bg-slate-950 text-white border border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="flex-1 rounded-lg px-3 py-2 bg-slate-950 text-white border border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm"
               />
               <button
                 type="submit"
-                disabled={savingGroup}
-                className="px-4 py-2 rounded-lg bg-emerald-500 text-slate-900 font-semibold hover:bg-emerald-400 disabled:bg-emerald-800 disabled:cursor-not-allowed"
+                disabled={savingGroup || !newGroupName.trim()}
+                className="px-4 py-2 rounded-lg bg-emerald-500 text-slate-900 font-semibold text-sm hover:bg-emerald-400 disabled:bg-emerald-800 disabled:cursor-not-allowed"
               >
                 {savingGroup
                   ? "Mentés..."
                   : editingGroupId === null
-                  ? "Hozzáadás"
+                  ? "Izomcsoport hozzáadása"
                   : "Izomcsoport módosítása"}
               </button>
             </form>
 
             {muscleGroups.length === 0 ? (
               <p className="text-sm text-slate-400">
-                Még nincs egy izomcsoportod sem. Adj hozzá egyet fent! 💪
+                Még nincs egy izomcsoportod sem. Adj hozzá egyet fent!
               </p>
             ) : (
-              <ul className="space-y-1 text-sm text-slate-200">
+              <ul className="space-y-1 text-sm text-slate-200 max-h-80 overflow-y-auto pr-1">
                 {muscleGroups.map((g) => (
                   <li
                     key={g.id}
-                    className="border-b border-slate-800 py-1 flex items-center justify-between gap-2"
+                    className="border-b border-slate-800 py-1 flex justify-between items-center gap-2"
                   >
-                    <span>
-                      #{g.id} – {g.name}
-                    </span>
+                    <span>{g.name}</span>
                     <div className="flex gap-2">
                       <button
                         type="button"
@@ -314,11 +304,14 @@ export default function ExercisesPage() {
             )}
           </section>
 
-          {/* Gyakorlat létrehozása + lista */}
+          {/* Gyakorlatok létrehozása + lista */}
           <section className="bg-slate-900 rounded-2xl border border-slate-800 p-4">
             <h2 className="text-lg font-semibold mb-3">Gyakorlatok</h2>
 
-            <form onSubmit={handleSaveExercise} className="space-y-2 mb-4">
+            <form
+              onSubmit={handleSaveExercise}
+              className="space-y-2 mb-4"
+            >
               <input
                 type="text"
                 placeholder="Pl. Bench Press, Squat..."
@@ -336,7 +329,7 @@ export default function ExercisesPage() {
                 }
                 className="w-full rounded-lg px-3 py-2 bg-slate-950 text-white border border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm"
               >
-                <option value="">Válassz izomcsoportot...</option>
+                <option value="">Válassz izomcsoportot.</option>
                 {muscleGroups.map((g) => (
                   <option key={g.id} value={g.id}>
                     {g.name}
@@ -351,7 +344,7 @@ export default function ExercisesPage() {
                   selectedGroupId === "" ||
                   !newExerciseName.trim()
                 }
-                className="w-full px-4 py-2 rounded-lg bg-emerald-500 text-slate-900 font-semibold hover:bg-emerald-400 disabled:bg-emerald-800 disabled:cursor-not-allowed"
+                className="w-full px-4 py-2 rounded-lg bg-emerald-500 text-slate-900 font-semibold hover:bg-emerald-400 disabled:bg-emerald-800 disabled:cursor-not-allowed text-sm"
               >
                 {savingExercise
                   ? "Mentés..."
@@ -408,6 +401,8 @@ export default function ExercisesPage() {
           </section>
         </div>
       )}
-    </div>
+    </AppShell>
   );
 }
+
+

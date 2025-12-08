@@ -1,444 +1,379 @@
 "use client";
 
-import { useEffect, useState, FormEvent } from "react";
-import { useRouter, useParams } from "next/navigation";
+import { useEffect, useMemo, useState, FormEvent } from "react";
+import { useParams, useRouter } from "next/navigation";
+import { AppShell } from "@/components/layout/AppShell";
 import { apiFetch, getToken, clearToken } from "@/lib/api";
 
-interface SessionInfo {
-    id: number;
-    session_date: string;
-    notes: string | null;
-    plan_id: number | null;
-    day_id: number | null;
+interface WorkoutSession {
+  id: number;
+  session_date: string;
+  notes: string | null;
+  // ha nálad külön jön a sets endpointból, ezt nyugodtan kiveheted
+  sets?: WorkoutSet[];
 }
 
-interface SessionSet {
-    id: number;
-    session_id: number;
-    exercise_id: number;
-    exercise_name: string;
-    set_index: number;
-    weight: number;
-    reps: number;
-    rir: number | null;
-    notes: string | null;
-}
-
-interface SessionDetailResponse {
-    session: SessionInfo;
-    sets: SessionSet[];
-}
-
-interface Exercise {
-    id: number;
-    name: string;
-    muscle_group_id: number;
+interface WorkoutSet {
+  id: number;
+  exercise_name: string; // ha exercise_id van, át tudod írni
+  weight: number | null;
+  reps: number | null;
+  rir: number | null;
+  notes: string | null;
 }
 
 export default function SessionDetailPage() {
-    const router = useRouter();
-    const params = useParams();
+  const params = useParams();
+  const router = useRouter();
 
-    const [data, setData] = useState<SessionDetailResponse | null>(null);
-    const [exercises, setExercises] = useState<Exercise[]>([]);
+  const sessionId = Number(params?.id);
 
-    const [loading, setLoading] = useState(true);
-    const [loadingExercises, setLoadingExercises] = useState(true);
-    const [error, setError] = useState<string | null>(null);
+  const [session, setSession] = useState<WorkoutSession | null>(null);
+  const [sets, setSets] = useState<WorkoutSet[]>([]);
 
-    // Új szett form állapotok
-    const [selectedExerciseId, setSelectedExerciseId] = useState<number | "">("");
-    const [weight, setWeight] = useState<string>("");
-    const [reps, setReps] = useState<string>("");
-    const [rir, setRir] = useState<string>("");
-    const [notes, setNotes] = useState<string>("");
-    const [savingSet, setSavingSet] = useState(false);
-    const [editingSetId, setEditingSetId] = useState<number | null>(null);
-    const [deletingSetId, setDeletingSetId] = useState<number | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [savingSet, setSavingSet] = useState(false);
+  const [deletingSetId, setDeletingSetId] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
+  // új set form state
+  const [exerciseName, setExerciseName] = useState("");
+  const [weight, setWeight] = useState<string>("");
+  const [reps, setReps] = useState<string>("");
+  const [rir, setRir] = useState<string>("");
+  const [setNotes, setSetNotes] = useState("");
 
-    const id = params?.id as string | undefined;
-
-    // Session + sets betöltés
-    useEffect(() => {
-        const token = getToken();
-        if (!token) {
-            router.push("/login");
-            return;
-        }
-
-        if (!id) {
-            setError("Hiányzó session ID");
-            setLoading(false);
-            return;
-        }
-
-        async function loadDetail() {
-            try {
-                setError(null);
-                const detail = await apiFetch<SessionDetailResponse>(
-                    `/workouts/sessions/${id}/detail`,
-                    { auth: true }
-                );
-                setData(detail);
-            } catch (err: any) {
-                console.error(err);
-                setError("Nem sikerült betölteni az edzés részleteit.");
-                clearToken();
-                router.push("/login");
-            } finally {
-                setLoading(false);
-            }
-        }
-
-        loadDetail();
-    }, [id, router]);
-
-    // Gyakorlatok betöltése
-    useEffect(() => {
-        const token = getToken();
-        if (!token) return;
-
-        async function loadExercises() {
-            try {
-                setLoadingExercises(true);
-                const ex = await apiFetch<Exercise[]>("/exercises", { auth: true });
-                setExercises(ex);
-            } catch (err) {
-                console.error(err);
-                // itt most nem dobjuk ki loginra, csak nincs dropdown
-            } finally {
-                setLoadingExercises(false);
-            }
-        }
-
-        loadExercises();
-    }, []);
-
-    async function handleSaveSet(e: FormEvent) {
-        e.preventDefault();
-        if (!id) return;
-        if (selectedExerciseId === "" || !weight || !reps) return;
-
-        try {
-            setSavingSet(true);
-            setError(null);
-
-            const body: any = {
-                exercise_id: selectedExerciseId,
-                weight: Number(weight),
-                reps: Number(reps),
-            };
-
-            if (rir !== "") {
-                body.rir = Number(rir);
-            } else {
-                body.rir = null;
-            }
-
-            body.notes = notes.trim() !== "" ? notes.trim() : null;
-
-            let saved: SessionSet;
-
-            if (editingSetId === null) {
-                // Új szett (POST)
-                saved = await apiFetch<SessionSet>(
-                    `/workouts/sessions/${id}/sets`,
-                    {
-                        method: "POST",
-                        auth: true,
-                        body,
-                    }
-                );
-
-                // új szett hozzáfűzése
-                setData((prev) =>
-                    prev
-                        ? {
-                            ...prev,
-                            sets: [...prev.sets, saved],
-                        }
-                        : prev
-                );
-            } else {
-                // Meglévő szett frissítése (PUT)
-                saved = await apiFetch<SessionSet>(
-                    `/workouts/sessions/${id}/sets/${editingSetId}`,
-                    {
-                        method: "PUT",
-                        auth: true,
-                        body,
-                    }
-                );
-
-                // listában frissítjük
-                setData((prev) =>
-                    prev
-                        ? {
-                            ...prev,
-                            sets: prev.sets.map((s) => (s.id === saved.id ? saved : s)),
-                        }
-                        : prev
-                );
-            }
-
-            // form reset
-            setSelectedExerciseId("");
-            setWeight("");
-            setReps("");
-            setRir("");
-            setNotes("");
-            setEditingSetId(null);
-        } catch (err) {
-            console.error(err);
-            setError("Nem sikerült menteni a szettet.");
-        } finally {
-            setSavingSet(false);
-        }
+  // session + setek betöltése
+  useEffect(() => {
+    const token = getToken();
+    if (!token) {
+      router.push("/login");
+      return;
     }
 
-    async function handleDeleteSet(setId: number) {
-  if (!id) return;
-  if (!confirm("Biztosan törlöd ezt a szettet?")) return;
+    if (!sessionId || Number.isNaN(sessionId)) {
+      setError("Érvénytelen session ID.");
+      return;
+    }
 
-  try {
-    setError(null);
-    setDeletingSetId(setId);
-    await apiFetch<void>(
-      `/workouts/sessions/${id}/sets/${setId}`,
-      {
-        method: "DELETE",
-        auth: true,
+    async function loadSession() {
+      try {
+        setError(null);
+        setLoading(true);
+
+        // ⚠️ Ha nálad más az endpoint, itt módosíts:
+        const sessionData = await apiFetch<WorkoutSession>(
+          `/workouts/sessions/${sessionId}`,
+          { auth: true }
+        );
+
+        setSession(sessionData);
+
+        if (Array.isArray(sessionData.sets)) {
+          setSets(sessionData.sets);
+        } else {
+          // ha külön endpointod van a szettekre, itt hívd meg:
+          // const setsData = await apiFetch<WorkoutSet[]>(`/workouts/sessions/${sessionId}/sets`, { auth: true });
+          // setSets(setsData);
+        }
+      } catch (err) {
+        console.error(err);
+        setError("Nem sikerült betölteni az edzés adatait.");
+        clearToken();
+        router.push("/login");
+      } finally {
+        setLoading(false);
       }
-    );
+    }
 
-    setData((prev) =>
-      prev
-        ? {
-            ...prev,
-            sets: prev.sets.filter((s) => s.id !== setId),
-          }
-        : prev
-    );
+    loadSession();
+  }, [router, sessionId]);
 
-    // ha épp ezt szerkesztetted, töröljük a form állapotot
-    if (editingSetId === setId) {
-      setEditingSetId(null);
-      setSelectedExerciseId("");
+  // szettek csoportosítása gyakorlat szerint
+  const setsByExercise = useMemo(() => {
+    const map = new Map<string, WorkoutSet[]>();
+    for (const s of sets) {
+      const key = s.exercise_name || "Ismeretlen gyakorlat";
+      if (!map.has(key)) map.set(key, []);
+      map.get(key)!.push(s);
+    }
+    return Array.from(map.entries());
+  }, [sets]);
+
+  // új set mentése
+  async function handleAddSet(e: FormEvent) {
+    e.preventDefault();
+    if (!exerciseName.trim()) return;
+
+    try {
+      setSavingSet(true);
+      setError(null);
+
+      // ⚠️ Endpoint & body-t igazítsd a backendhez
+      const payload = {
+        exercise_name: exerciseName.trim(),
+        weight: weight ? Number(weight) : null,
+        reps: reps ? Number(reps) : null,
+        rir: rir ? Number(rir) : null,
+        notes: setNotes.trim() || null,
+      };
+
+      const created = await apiFetch<WorkoutSet>(
+        `/workouts/sessions/${sessionId}/sets`,
+        {
+          method: "POST",
+          auth: true,
+          body: payload,
+        }
+      );
+
+      setSets((prev) => [...prev, created]);
+
+      // form ürítése
+      setExerciseName("");
       setWeight("");
       setReps("");
       setRir("");
-      setNotes("");
+      setSetNotes("");
+    } catch (err) {
+      console.error(err);
+      setError("Nem sikerült hozzáadni a szettet.");
+    } finally {
+      setSavingSet(false);
     }
-  } catch (err) {
-    console.error(err);
-    setError("Nem sikerült törölni a szettet.");
-  } finally {
-    setDeletingSetId(null);
   }
-}
 
+  // set törlése
+  async function handleDeleteSet(id: number) {
+    if (!confirm("Biztosan törlöd ezt a szettet?")) return;
 
-    if (loading) {
-        return (
-            <div className="min-h-screen bg-slate-950 text-white p-6">
-                <p>Betöltés...</p>
-            </div>
-        );
+    try {
+      setDeletingSetId(id);
+      setError(null);
+
+      // ⚠️ Endpointot igazítsd:
+      await apiFetch<void>(`/workouts/sets/${id}`, {
+        method: "DELETE",
+        auth: true,
+      });
+
+      setSets((prev) => prev.filter((s) => s.id !== id));
+    } catch (err) {
+      console.error(err);
+      setError("Nem sikerült törölni a szettet.");
+    } finally {
+      setDeletingSetId(null);
     }
+  }
 
-    if (error || !data) {
-        return (
-            <div className="min-h-screen bg-slate-950 text-white p-6">
-                <button
-                    onClick={() => router.push("/dashboard")}
-                    className="mb-4 text-sm text-slate-300 hover:underline"
-                >
-                    ← Vissza a dashboardra
-                </button>
-                <p className="text-red-400">{error ?? "Ismeretlen hiba történt."}</p>
-            </div>
-        );
-    }
-
-    const { session, sets } = data;
-
+  if (!sessionId || Number.isNaN(sessionId)) {
     return (
-        <div className="min-h-screen bg-slate-950 text-white p-6">
-            <button
-                onClick={() => router.push("/dashboard")}
-                className="mb-4 text-sm text-slate-300 hover:underline"
-            >
-                ← Vissza a dashboardra
-            </button>
-
-            <h1 className="text-2xl font-bold mb-2">Edzés #{session.id}</h1>
-            <p className="text-slate-400 mb-1">
-                {new Date(session.session_date).toLocaleString()}
-            </p>
-            {session.notes && (
-                <p className="text-slate-200 mb-4">Megjegyzés: {session.notes}</p>
-            )}
-
-            {/* Új szett form */}
-            <section className="mb-6 bg-slate-900 border border-slate-800 rounded-2xl p-4">
-                <h2 className="text-lg font-semibold mb-3">Új szett hozzáadása</h2>
-
-                {loadingExercises ? (
-                    <p className="text-sm text-slate-400">Gyakorlatok betöltése...</p>
-                ) : exercises.length === 0 ? (
-                    <p className="text-sm text-slate-400">
-                        Még nincs egy gyakorlatod sem. Először hozz létre párat az
-                        „Exercises” oldalon.
-                    </p>
-                ) : (
-                    <form onSubmit={handleSaveSet} className="grid gap-3 md:grid-cols-2">
-                        <div className="md:col-span-2">
-                            <label className="block text-sm mb-1 text-slate-300">
-                                Gyakorlat
-                            </label>
-                            <select
-                                value={selectedExerciseId}
-                                onChange={(e) =>
-                                    setSelectedExerciseId(
-                                        e.target.value === "" ? "" : Number(e.target.value)
-                                    )
-                                }
-                                className="w-full rounded-lg px-3 py-2 bg-slate-950 text-white border border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm"
-                            >
-                                <option value="">Válassz gyakorlatot...</option>
-                                {exercises.map((ex) => (
-                                    <option key={ex.id} value={ex.id}>
-                                        {ex.name}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-
-                        <div>
-                            <label className="block text-sm mb-1 text-slate-300">Súly (kg)</label>
-                            <input
-                                type="number"
-                                value={weight}
-                                onChange={(e) => setWeight(e.target.value)}
-                                className="w-full rounded-lg px-3 py-2 bg-slate-950 text-white border border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                            />
-                        </div>
-
-                        <div>
-                            <label className="block text-sm mb-1 text-slate-300">
-                                Ismétlésszám
-                            </label>
-                            <input
-                                type="number"
-                                value={reps}
-                                onChange={(e) => setReps(e.target.value)}
-                                className="w-full rounded-lg px-3 py-2 bg-slate-950 text-white border border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                            />
-                        </div>
-
-                        <div>
-                            <label className="block text-sm mb-1 text-slate-300">RIR</label>
-                            <input
-                                type="number"
-                                value={rir}
-                                onChange={(e) => setRir(e.target.value)}
-                                className="w-full rounded-lg px-3 py-2 bg-slate-950 text-white border border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                            />
-                        </div>
-
-                        <div>
-                            <label className="block text-sm mb-1 text-slate-300">
-                                Jegyzet (opcionális)
-                            </label>
-                            <input
-                                type="text"
-                                value={notes}
-                                onChange={(e) => setNotes(e.target.value)}
-                                className="w-full rounded-lg px-3 py-2 bg-slate-950 text-white border border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                            />
-                        </div>
-
-                        <div className="md:col-span-2">
-                            <button
-                                type="submit"
-                                disabled={
-                                    savingSet || selectedExerciseId === "" || !weight || !reps
-                                }
-                                className="w-full md:w-auto px-4 py-2 rounded-lg bg-emerald-500 text-slate-900 font-semibold hover:bg-emerald-400 disabled:bg-emerald-800 disabled:cursor-not-allowed"
-                            >
-                                {savingSet
-                                    ? "Mentés..."
-                                    : editingSetId === null
-                                        ? "Szett hozzáadása"
-                                        : "Szett módosítása"}
-                            </button>
-                        </div>
-                    </form>
-                )}
-            </section>
-
-            {/* Szettek listája */}
-            <section>
-                <h2 className="text-lg font-semibold mb-3">Szttek</h2>
-
-                {sets.length === 0 ? (
-                    <p className="text-slate-400">
-                        Ehhez az edzéshez még nincs rögzített szett.
-                    </p>
-                ) : (
-                    <div className="space-y-3">
-                        {sets.map((set) => (
-                            <div
-                                key={set.id}
-                                className="border border-slate-800 rounded-xl p-3 bg-slate-900/70"
-                            >
-                                <div className="flex items-start justify-between gap-2">
-                                    <div>
-                                        <p className="font-semibold">{set.exercise_name}</p>
-                                        <p className="text-sm text-slate-300">
-                                            Sorozat #{set.set_index} – {set.weight} kg × {set.reps} ismétlés
-                                        </p>
-                                        {set.rir !== null && (
-                                            <p className="text-xs text-slate-400 mt-1">RIR: {set.rir}</p>
-                                        )}
-                                        {set.notes && (
-                                            <p className="text-xs text-slate-300 mt-1">
-                                                Jegyzet: {set.notes}
-                                            </p>
-                                        )}
-                                    </div>
-
-                                    <div className="flex flex-col gap-1">
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                setEditingSetId(set.id);
-                                                setSelectedExerciseId(set.exercise_id);
-                                                setWeight(String(set.weight));
-                                                setReps(String(set.reps));
-                                                setRir(set.rir !== null ? String(set.rir) : "");
-                                                setNotes(set.notes ?? "");
-                                            }}
-                                            className="text-xs px-2 py-1 rounded bg-slate-800 hover:bg-slate-700"
-                                        >
-                                            Szerk.
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={() => handleDeleteSet(set.id)}
-                                            className="text-xs px-2 py-1 rounded bg-red-600 hover:bg-red-500"
-                                        >
-                                            Törlés
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                )}
-            </section>
-        </div>
+      <AppShell title="Edzés részletei">
+        <p className="text-sm text-red-400">
+          Érvénytelen session azonosító az URL-ben.
+        </p>
+      </AppShell>
     );
+  }
+
+  const title = session
+    ? `Edzés #${session.id}`
+    : `Edzés #${sessionId}`;
+
+  return (
+    <AppShell title={title}>
+      <div className="space-y-4">
+        <button
+          type="button"
+          onClick={() => router.push("/dashboard")}
+          className="text-xs px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-950 hover:bg-slate-900 text-slate-200"
+        >
+          ← Vissza a Dashboardra
+        </button>
+
+        {error && (
+          <p className="text-sm text-red-400 bg-red-950/40 border border-red-800 rounded-lg px-3 py-2">
+            {error}
+          </p>
+        )}
+
+        {loading || !session ? (
+          <p className="text-slate-400 text-sm">Betöltés...</p>
+        ) : (
+          <>
+            {/* Session meta adatok */}
+            <section className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <div>
+                  <h2 className="text-lg font-semibold text-slate-100">
+                    {new Date(session.session_date).toLocaleString()}
+                  </h2>
+                  <p className="text-xs text-slate-400">
+                    Edzés dátuma & időpontja
+                  </p>
+                </div>
+              </div>
+
+              {session.notes && (
+                <div className="mt-2 text-sm text-slate-200 bg-slate-950/60 border border-slate-800 rounded-xl px-3 py-2">
+                  {session.notes}
+                </div>
+              )}
+            </section>
+
+            {/* Új set hozzáadása */}
+            <section className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+              <h3 className="text-base font-semibold">Új szett hozzáadása</h3>
+              <form
+                onSubmit={handleAddSet}
+                className="space-y-3"
+              >
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <label className="text-xs text-slate-400">
+                      Gyakorlat neve
+                    </label>
+                    <input
+                      type="text"
+                      value={exerciseName}
+                      onChange={(e) => setExerciseName(e.target.value)}
+                      placeholder="Pl. Bench Press"
+                      className="w-full rounded-lg px-3 py-2 bg-slate-950 border border-slate-700 text-sm text-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      required
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="space-y-1">
+                      <label className="text-xs text-slate-400">Súly (kg)</label>
+                      <input
+                        type="number"
+                        step="0.5"
+                        value={weight}
+                        onChange={(e) => setWeight(e.target.value)}
+                        className="w-full rounded-lg px-3 py-2 bg-slate-950 border border-slate-700 text-sm text-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-xs text-slate-400">Ismétlés</label>
+                      <input
+                        type="number"
+                        value={reps}
+                        onChange={(e) => setReps(e.target.value)}
+                        className="w-full rounded-lg px-3 py-2 bg-slate-950 border border-slate-700 text-sm text-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-xs text-slate-400">RIR</label>
+                      <input
+                        type="number"
+                        value={rir}
+                        onChange={(e) => setRir(e.target.value)}
+                        className="w-full rounded-lg px-3 py-2 bg-slate-950 border border-slate-700 text-sm text-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs text-slate-400">
+                    Megjegyzés (opcionális)
+                  </label>
+                  <textarea
+                    value={setNotes}
+                    onChange={(e) => setSetNotes(e.target.value)}
+                    rows={2}
+                    className="w-full rounded-lg px-3 py-2 bg-slate-950 border border-slate-700 text-sm text-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    placeholder="Pl. utolsó szett közel bukáshoz, stb."
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={savingSet || !exerciseName.trim()}
+                  className="w-full sm:w-auto px-4 py-2 rounded-lg bg-emerald-500 text-slate-900 font-semibold text-sm hover:bg-emerald-400 disabled:bg-emerald-800 disabled:cursor-not-allowed"
+                >
+                  {savingSet ? "Mentés..." : "Szett hozzáadása"}
+                </button>
+              </form>
+            </section>
+
+            {/* Szettek listája – gyakorlat szerint csoportosítva */}
+            <section className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+              <h3 className="text-base font-semibold">Rögzített szettek</h3>
+
+              {sets.length === 0 ? (
+                <p className="text-sm text-slate-400">
+                  Még nincs egy szetted sem ebben az edzésben. Adj hozzá fent! 💪
+                </p>
+              ) : (
+                <div className="space-y-4">
+                  {setsByExercise.map(([exercise, groupSets]) => (
+                    <div
+                      key={exercise}
+                      className="border border-slate-800 rounded-xl p-3 bg-slate-950/50"
+                    >
+                      <div className="flex items-center justify-between mb-2">
+                        <h4 className="font-semibold text-sm text-emerald-400">
+                          {exercise}
+                        </h4>
+                        <span className="text-xs text-slate-500">
+                          {groupSets.length} szett
+                        </span>
+                      </div>
+
+                      <ul className="space-y-1 text-sm text-slate-200">
+                        {groupSets.map((s) => (
+                          <li
+                            key={s.id}
+                            className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 border-b border-slate-800/80 pb-1 last:border-b-0 last:pb-0"
+                          >
+                            <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
+                              {s.weight !== null && s.reps !== null ? (
+                                <span className="font-medium">
+                                  {s.weight} kg × {s.reps} ism.
+                                </span>
+                              ) : (
+                                <span className="font-medium">
+                                  Ismétlés / súly nincs megadva
+                                </span>
+                              )}
+
+                              {s.rir !== null && (
+                                <span className="text-slate-400">
+                                  RIR: {s.rir}
+                                </span>
+                              )}
+
+                              {s.notes && (
+                                <span className="text-slate-300">
+                                  – {s.notes}
+                                </span>
+                              )}
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteSet(s.id)}
+                              disabled={deletingSetId === s.id}
+                              className="self-start text-[11px] mt-1 sm:mt-0 px-2 py-1 rounded bg-red-600 hover:bg-red-500 disabled:bg-red-900 disabled:cursor-not-allowed"
+                            >
+                              {deletingSetId === s.id ? "Törlés..." : "Törlés"}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          </>
+        )}
+      </div>
+    </AppShell>
+  );
 }
+
+
 

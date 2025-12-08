@@ -1,19 +1,41 @@
-# Backend (Python)
-repstat-backend/venv/
-repstat-backend/__pycache__/
-repstat-backend/*.pyc
+#########################
+# BACKEND (PYTHON)
+#########################
 
-# SQLite database (backend)
+# Virtual environments
+repstat-backend/venv/
+repstat-backend/.venv/
+
+# Python cache files
+**/__pycache__/
+**/*.pyc
+
+# SQLite database
 repstat-backend/repstat.db
 
-# Frontend (Node)
+
+#########################
+# FRONTEND (NODE / NEXT)
+#########################
+
 repstat-frontend/node_modules/
 repstat-frontend/.next/
 repstat-frontend/dist/
+repstat-frontend/out/
 
-# Általános
+
+#########################
+# GENERAL
+#########################
+
 .env
-.env.local
-.idea/
-.vscode/
+.env.*
 .DS_Store
+
+# Editor / IDE configs
+.vscode/
+.idea/
+
+# System files
+Thumbs.db
+
