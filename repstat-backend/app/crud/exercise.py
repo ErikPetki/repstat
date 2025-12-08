@@ -48,6 +48,7 @@ def create_exercise(db: Session, ex_in: ExerciseCreate) -> Exercise:
     db_ex = Exercise(
         name=ex_in.name,
         muscle_group_id=ex_in.muscle_group_id,
+        is_favorite=ex_in.is_favorite,
     )
     db.add(db_ex)
     db.commit()
@@ -71,6 +72,7 @@ def update_exercise(
 ) -> Exercise:
     db_ex.name = ex_in.name
     db_ex.muscle_group_id = ex_in.muscle_group_id
+    db_ex.is_favorite = ex_in.is_favorite
     db.commit()
     db.refresh(db_ex)
     return db_ex

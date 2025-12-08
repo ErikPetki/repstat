@@ -11,8 +11,8 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
 
   async function onSubmit(e: FormEvent) {
-  e.preventDefault();
-  setError(null);
+    e.preventDefault();
+    setError(null);
 
     try {
       const res = await fetch(`${API_URL}/auth/login`, {
@@ -35,6 +35,7 @@ export default function LoginPage() {
       setToken(data.access_token);
       router.push("/dashboard");
     } catch (err) {
+      console.error(err);
       setError("Hibás email vagy jelszó");
     }
   }

@@ -192,11 +192,8 @@ export default function BlocksPage() {
                     </div>
 
                     <div className="mt-3 flex items-center justify-between text-xs text-slate-500">
-                      {/* Ha a WorkoutBlock tartalmaz exercises tömböt, ez jól fog működni */}
-                      {"exercises" in block && Array.isArray((block as any).exercises) && (
-                        <span>
-                          {((block as any).exercises as any[]).length} gyakorlat
-                        </span>
+                      {Array.isArray(block.exercises) && (
+                        <span>{block.exercises.length} gyakorlat</span>
                       )}
 
                       <button

@@ -12,6 +12,8 @@ class WorkoutSessionBase(BaseModel):
     plan_id: Optional[int] = None
     day_id: Optional[int] = None
     notes: Optional[str] = None
+    energy_level: Optional[str] = None
+    sleep_quality: Optional[str] = None
 
 
 class WorkoutSessionCreate(WorkoutSessionBase):
@@ -19,6 +21,11 @@ class WorkoutSessionCreate(WorkoutSessionBase):
     Új edzésalkalom létrehozásához.
     Minden mező opcionális – ha nem adsz session_date-et, akkor mostani idő lesz.
     """
+    pass
+
+
+class WorkoutSessionUpdate(WorkoutSessionBase):
+    """Session frissítése (notes, well-being mezők)."""
     pass
 
 
@@ -34,8 +41,8 @@ class WorkoutSessionRead(WorkoutSessionBase):
 class WorkoutSetBase(BaseModel):
     exercise_id: int
     set_index: int = 1
-    weight: float
-    reps: int
+    weight: Optional[float] = None
+    reps: Optional[int] = None
     rir: Optional[int] = None
     notes: Optional[str] = None
 

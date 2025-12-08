@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.models.workout import WorkoutSession, WorkoutSet
 from app.schemas.workout import (
     WorkoutSessionCreate,
+    WorkoutSessionUpdate,
     WorkoutSetCreate,
 )
 
@@ -17,14 +18,16 @@ def create_session(
     *,
     user_id: int,
     session_in: WorkoutSessionCreate,
-) -> WorkoutSession:
-    db_session = WorkoutSession(
-        user_id=user_id,
-        session_date=session_in.session_date,
-        plan_id=session_in.plan_id,
-        day_id=session_in.day_id,
-        notes=session_in.notes,
-    )
+    ) -> WorkoutSession:
+        db_session = WorkoutSession(
+            user_id=user_id,
+            session_date=session_in.session_date,
+            plan_id=session_in.plan_id,
+            day_id=session_in.day_id,
+            notes=session_in.notes,
+            energy_level=session_in.energy_level,
+            sleep_quality=session_in.sleep_quality,
+        )
     db.add(db_session)
     db.commit()
     db.refresh(db_session)
@@ -150,21 +153,6 @@ def delete_set(
 ) -> None:
     db.delete(db_set)
     db.commit()
-    
-    
-def get_session_by_id(
-    db: Session,
-    user_id: int,
-    session_id: int,
-) -> WorkoutSession | None:
-    return (
-        db.query(WorkoutSession)
-        .filter(
-            WorkoutSession.id == session_id,
-            WorkoutSession.user_id == user_id,
-        )
-        .first()
-    )
 
 
 def delete_session(
@@ -173,3 +161,20 @@ def delete_session(
 ) -> None:
     db.delete(db_session)
     db.commit()
+
+
+def update_session(
+    db: Session,
+    db_session: WorkoutSession,
+    session_in: WorkoutSessionUpdate,
+) -> WorkoutSession:
+    db_session.session_date = session_in.session_date or db_session.session_date
+    db_session.plan_id = session_in.plan_id
+    db_session.day_id = session_in.day_id
+    db_session.notes = session_in.notes
+    db_session.energy_level = session_in.energy_level
+    db_session.sleep_quality = session_in.sleep_quality
+
+    db.commit()
+    db.refresh(db_session)
+    return db_session

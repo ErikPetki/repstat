@@ -25,6 +25,7 @@ class MuscleGroupRead(MuscleGroupBase):
 class ExerciseBase(BaseModel):
     name: str
     muscle_group_id: int
+    is_favorite: bool = False
 
 
 class ExerciseCreate(ExerciseBase):
