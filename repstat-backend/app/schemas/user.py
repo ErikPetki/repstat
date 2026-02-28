@@ -27,7 +27,7 @@ class UserCreate(UserBase):
         # TODO: Írd át ezt a saját email címedre!
         allowed_emails = ["petkierik@gmail.com"]
         
-        if value not in allowed_emails:
+        if value.lower() not in allowed_emails:
             raise ValueError("A regisztráció jelenleg csak az adminisztrátor számára engedélyezett.")
         return value
 
