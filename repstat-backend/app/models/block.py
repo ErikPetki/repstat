@@ -8,6 +8,8 @@ class WorkoutBlock(Base):
     __tablename__ = "workout_blocks"
 
     id = Column(Integer, primary_key=True, index=True)
+    # Nullable for backward compatibility with legacy global records.
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
     name = Column(String, nullable=False)
     description = Column(Text, nullable=True)
 

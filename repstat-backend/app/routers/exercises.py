@@ -1,6 +1,7 @@
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, Query, HTTPException
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_db
@@ -46,7 +47,7 @@ def create_muscle_group_endpoint(
       "name": "Chest"
     }
     """
-    return create_muscle_group(db, mg_in)
+    return create_muscle_group(db, mg_in, user_id=current_user.id)
 
 
 @router.get(
@@ -60,7 +61,7 @@ def list_muscle_groups(
     """
     Izomcsoportok listázása.
     """
-    return get_muscle_groups(db)
+    return get_muscle_groups(db, user_id=current_user.id)
 
 
 # ---------- Exercises ----------
@@ -83,7 +84,7 @@ def list_exercises(
     - Ha nincs query paraméter → minden gyakorlat.
     - Ha megadod a muscle_group_id-t → csak az adott csoport gyakorlatai.
     """
-    return get_exercises(db, muscle_group_id=muscle_group_id)
+    return get_exercises(db, user_id=current_user.id, muscle_group_id=muscle_group_id)
 
 
 @router.post(
@@ -104,7 +105,18 @@ def create_exercise_endpoint(
       "muscle_group_id": 1
     }
     """
-    return create_exercise(db, ex_in)
+    db_group = (
+        db.query(MuscleGroup)
+        .filter(
+            MuscleGroup.id == ex_in.muscle_group_id,
+            or_(MuscleGroup.user_id == current_user.id, MuscleGroup.user_id.is_(None)),
+        )
+        .first()
+    )
+    if not db_group:
+        raise HTTPException(status_code=404, detail="Muscle group not found")
+
+    return create_exercise(db, ex_in, user_id=current_user.id)
 
 
 # ---------- Muscle Group UPDATE / DELETE ----------
@@ -117,7 +129,14 @@ def update_muscle_group(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    db_group = db.query(MuscleGroup).filter(MuscleGroup.id == group_id).first()
+    db_group = (
+        db.query(MuscleGroup)
+        .filter(
+            MuscleGroup.id == group_id,
+            or_(MuscleGroup.user_id == current_user.id, MuscleGroup.user_id.is_(None)),
+        )
+        .first()
+    )
     if not db_group:
         raise HTTPException(status_code=404, detail="Muscle group not found")
 
@@ -130,7 +149,14 @@ def delete_muscle_group(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    db_group = db.query(MuscleGroup).filter(MuscleGroup.id == group_id).first()
+    db_group = (
+        db.query(MuscleGroup)
+        .filter(
+            MuscleGroup.id == group_id,
+            or_(MuscleGroup.user_id == current_user.id, MuscleGroup.user_id.is_(None)),
+        )
+        .first()
+    )
     if not db_group:
         raise HTTPException(status_code=404, detail="Muscle group not found")
 
@@ -148,9 +174,27 @@ def update_exercise(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    db_ex = db.query(Exercise).filter(Exercise.id == exercise_id).first()
+    db_ex = (
+        db.query(Exercise)
+        .filter(
+            Exercise.id == exercise_id,
+            or_(Exercise.user_id == current_user.id, Exercise.user_id.is_(None)),
+        )
+        .first()
+    )
     if not db_ex:
         raise HTTPException(status_code=404, detail="Exercise not found")
+
+    db_group = (
+        db.query(MuscleGroup)
+        .filter(
+            MuscleGroup.id == ex_in.muscle_group_id,
+            or_(MuscleGroup.user_id == current_user.id, MuscleGroup.user_id.is_(None)),
+        )
+        .first()
+    )
+    if not db_group:
+        raise HTTPException(status_code=404, detail="Muscle group not found")
 
     return crud_update_exercise(db, db_ex, ex_in)
 
@@ -161,12 +205,18 @@ def delete_exercise(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    db_ex = db.query(Exercise).filter(Exercise.id == exercise_id).first()
+    db_ex = (
+        db.query(Exercise)
+        .filter(
+            Exercise.id == exercise_id,
+            or_(Exercise.user_id == current_user.id, Exercise.user_id.is_(None)),
+        )
+        .first()
+    )
     if not db_ex:
         raise HTTPException(status_code=404, detail="Exercise not found")
 
     crud_delete_exercise(db, db_ex)
     return
-
 
 

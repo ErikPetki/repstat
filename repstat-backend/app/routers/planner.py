@@ -1,11 +1,13 @@
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_db
 from app.core.auth import get_current_user
 from app.models.user import User
+from app.models.exercise import Exercise
 from app.schemas.planner import (
     WorkoutPlanCreate,
     WorkoutPlanRead,
@@ -140,6 +142,17 @@ def add_exercise_to_day(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Day not found",
         )
+
+    db_exercise = (
+        db.query(Exercise)
+        .filter(
+            Exercise.id == ex_in.exercise_id,
+            or_(Exercise.user_id == current_user.id, Exercise.user_id.is_(None)),
+        )
+        .first()
+    )
+    if not db_exercise:
+        raise HTTPException(status_code=404, detail="Exercise not found")
 
     return planner_crud.create_plan_exercise(
         db,

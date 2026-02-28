@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { apiFetch, getToken, clearToken } from "@/lib/api";
+import { apiFetch } from "@/lib/api";
 import { AppShell } from "@/components/layout/AppShell";
 
 interface WorkoutSession {
@@ -24,12 +24,6 @@ export default function DashboardPage() {
 
   // Sessionök betöltése
   useEffect(() => {
-    const token = getToken();
-    if (!token) {
-      router.push("/login");
-      return;
-    }
-
     async function loadSessions() {
       try {
         setError(null);
@@ -43,7 +37,6 @@ export default function DashboardPage() {
       } catch (err) {
         console.error(err);
         setError("Nem sikerült betölteni az edzéseket.");
-        clearToken();
         router.push("/login");
       } finally {
         setLoading(false);
@@ -199,7 +192,6 @@ export default function DashboardPage() {
     </AppShell>
   );
 }
-
 
 
 

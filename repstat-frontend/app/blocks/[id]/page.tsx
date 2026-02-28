@@ -2,7 +2,7 @@
 
 import { useEffect, useState, use } from "react";
 import { useRouter } from "next/navigation";
-import { apiFetch, getToken } from "@/lib/api";
+import { apiFetch } from "@/lib/api";
 import { WorkoutBlock, WorkoutBlockCreate, BlockExercise } from "../types";
 
 // Segéd típus a gyakorlatok betöltéséhez
@@ -42,12 +42,6 @@ export default function BlockEditorPage({ params }: PageProps) {
   const [selectedExerciseId, setSelectedExerciseId] = useState<number | "">("");
 
   useEffect(() => {
-    const token = getToken();
-    if (!token) {
-      router.push("/login");
-      return;
-    }
-
     async function loadData() {
       try {
         setLoading(true);

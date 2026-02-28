@@ -9,6 +9,8 @@ class Exercise(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String, index=True, nullable=False)
+    # Nullable for backward compatibility with legacy global records.
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
 
     muscle_group_id = Column(Integer, ForeignKey("muscle_groups.id"), nullable=False)
 

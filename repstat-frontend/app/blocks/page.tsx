@@ -2,7 +2,7 @@
 
 import { useEffect, useState, FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { apiFetch, getToken, clearToken } from "@/lib/api";
+import { apiFetch } from "@/lib/api";
 import { WorkoutBlock, WorkoutBlockCreate } from "./types";
 import { AppShell } from "@/components/layout/AppShell";
 
@@ -20,12 +20,6 @@ export default function BlocksPage() {
 
   // Blokkok betöltése
   useEffect(() => {
-    const token = getToken();
-    if (!token) {
-      router.push("/login");
-      return;
-    }
-
     async function loadBlocks() {
       try {
         setError(null);
@@ -39,7 +33,6 @@ export default function BlocksPage() {
       } catch (err) {
         console.error(err);
         setError("Nem sikerült betölteni a blokkokat.");
-        clearToken();
         router.push("/login");
       } finally {
         setLoading(false);
@@ -192,12 +185,7 @@ export default function BlocksPage() {
                     </div>
 
                     <div className="mt-3 flex items-center justify-between text-xs text-slate-500">
-                      {/* Ha a WorkoutBlock tartalmaz exercises tömböt, ez jól fog működni */}
-                      {"exercises" in block && Array.isArray((block as any).exercises) && (
-                        <span>
-                          {((block as any).exercises as any[]).length} gyakorlat
-                        </span>
-                      )}
+                      <span>{block.exercises.length} gyakorlat</span>
 
                       <button
                         type="button"
@@ -221,5 +209,3 @@ export default function BlocksPage() {
     </AppShell>
   );
 }
-
-

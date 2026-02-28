@@ -146,18 +146,6 @@ def get_day_exercises(
     )
 
 
-def get_day_by_id(db: Session, user_id: int, day_id: int):
-    return (
-        db.query(PlanDay)
-        .join(WorkoutPlan)
-        .filter(
-            PlanDay.id == day_id,
-            WorkoutPlan.user_id == user_id
-        )
-        .first()
-    )
-
-
 def get_plan_exercise_by_id(db: Session, user_id: int, plan_exercise_id: int):
     return (
         db.query(PlanExercise)

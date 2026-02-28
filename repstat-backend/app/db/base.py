@@ -7,3 +7,4 @@ from app.models.exercise import Exercise
 from app.models.planner import WorkoutPlan, PlanDay, PlanExercise
 from app.models.workout import WorkoutSession, WorkoutSet
 from app.models.block import WorkoutBlock, BlockExercise
+from app.models.refresh_token import RefreshToken

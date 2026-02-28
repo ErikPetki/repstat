@@ -1,11 +1,13 @@
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_db
 from app.core.auth import get_current_user
 from app.models.user import User
+from app.models.exercise import Exercise
 from app.schemas.workout import (
     WorkoutSessionCreate,
     WorkoutSessionRead,
@@ -126,6 +128,18 @@ def add_set_to_session(
             detail="Session not found",
         )
 
+    # Ensure users can only link sets to their own (or legacy) exercises.
+    db_exercise = (
+        db.query(Exercise)
+        .filter(
+            Exercise.id == set_in.exercise_id,
+            or_(Exercise.user_id == current_user.id, Exercise.user_id.is_(None)),
+        )
+        .first()
+    )
+    if not db_exercise:
+        raise HTTPException(status_code=404, detail="Exercise not found")
+
     return workout_crud.create_set(
         db,
         session=session,
@@ -245,6 +259,17 @@ def update_workout_set(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    db_exercise = (
+        db.query(Exercise)
+        .filter(
+            Exercise.id == set_in.exercise_id,
+            or_(Exercise.user_id == current_user.id, Exercise.user_id.is_(None)),
+        )
+        .first()
+    )
+    if not db_exercise:
+        raise HTTPException(status_code=404, detail="Exercise not found")
+
     db_set = workout_crud.get_set_by_id(
         db,
         user_id=current_user.id,
@@ -279,4 +304,3 @@ def delete_workout_set(
 
     workout_crud.delete_set(db, db_set)
     return
-

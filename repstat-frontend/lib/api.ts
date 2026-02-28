@@ -3,27 +3,27 @@
 export const API_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";
 
-export function getToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem("repstat_token");
-}
-
-export function setToken(token: string) {
-  if (typeof window === "undefined") return;
-  localStorage.setItem("repstat_token", token);
-}
-
-export function clearToken() {
-  if (typeof window === "undefined") return;
-  localStorage.removeItem("repstat_token");
-}
-
 type HttpMethod = "GET" | "POST" | "PUT" | "DELETE";
 
 interface ApiOptions {
   method?: HttpMethod;
-  body?: any;
+  body?: unknown;
   auth?: boolean;
+  _retry?: boolean;
+}
+
+// Backward-compatibility helpers. JWT is now stored in HttpOnly cookies,
+// so these functions are intentionally no-ops.
+export function getToken(): string | null {
+  return null;
+}
+
+export function setToken(): void {
+  // no-op: tokens are handled via secure HttpOnly cookies
+}
+
+export function clearToken(): void {
+  // no-op: logout is handled by /auth/logout endpoint
 }
 
 export async function apiFetch<T>(
@@ -35,30 +35,54 @@ export async function apiFetch<T>(
     "Content-Type": "application/json",
   };
 
-  if (options.auth) {
-    const token = getToken();
-    if (token) {
-      headers["Authorization"] = `Bearer ${token}`;
-    }
-  }
-
   const res = await fetch(url, {
     method: options.method ?? "GET",
     headers,
+    credentials: "include",
     body: options.body ? JSON.stringify(options.body) : undefined,
   });
 
+  // Access token might be expired. Try refresh flow once, then retry original request.
+  if (
+    options.auth &&
+    res.status === 401 &&
+    !options._retry &&
+    path !== "/auth/refresh" &&
+    path !== "/auth/login"
+  ) {
+    const refreshResponse = await fetch(`${API_URL}/auth/refresh`, {
+      method: "POST",
+      credentials: "include",
+    });
+
+    if (refreshResponse.ok) {
+      return apiFetch<T>(path, { ...options, _retry: true });
+    }
+  }
+
   if (!res.ok) {
-  if (res.status === 401) clearToken();
-  const err = await res.text();
-  throw new Error(err || `API error: ${res.status}`);
-}
+    let errorMessage = `API error: ${res.status}`;
+    try {
+      const maybeJson = await res.json();
+      if (typeof maybeJson?.detail === "string") {
+        errorMessage = maybeJson.detail;
+      } else if (Array.isArray(maybeJson?.detail)) {
+        errorMessage = maybeJson.detail
+          .map((item: { msg?: string }) => item.msg)
+          .filter(Boolean)
+          .join(", ");
+      }
+    } catch {
+      const rawText = await res.text();
+      if (rawText.trim()) errorMessage = rawText;
+    }
 
-// 204 No Content – nincs mit JSON-ként olvasni
-if (res.status === 204 || res.status === 205) {
-  return undefined as T;
-}
+    throw new Error(errorMessage);
+  }
 
-return res.json() as Promise<T>;
-}
+  if (res.status === 204 || res.status === 205) {
+    return undefined as T;
+  }
 
+  return res.json() as Promise<T>;
+}
