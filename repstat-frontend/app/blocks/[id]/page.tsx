@@ -257,7 +257,7 @@ export default function BlockEditorPage({ params }: PageProps) {
             <ul className="space-y-3">
               {exercises.map((ex, idx) => (
                 <li
-                  key={idx} // Itt az indexet használjuk key-nek, mert új hozzáadásnál az ID lehet ütköző vagy temp
+                  key={ex.id}
                   className="bg-slate-950 border border-slate-800 rounded-xl p-3 flex flex-col sm:flex-row gap-3 sm:items-center"
                 >
                   <div className="flex items-center gap-3 flex-1">
