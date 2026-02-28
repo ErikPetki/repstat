@@ -13,6 +13,8 @@ app = FastAPI(
 bootstrap_database()
 
 origins = [
+    "https://repstat.fit",
+    "https://www.repstat.fit",
     "http://localhost:3000",
     "http://localhost:3001",
     "http://127.0.0.1:3000",
