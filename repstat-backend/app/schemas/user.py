@@ -21,6 +21,16 @@ class UserCreate(UserBase):
             )
         return value
 
+    @field_validator("email")
+    @classmethod
+    def validate_allowed_email(cls, value: str) -> str:
+        # TODO: Írd át ezt a saját email címedre!
+        allowed_emails = ["petkierik@gmail.com"]
+        
+        if value not in allowed_emails:
+            raise ValueError("A regisztráció jelenleg csak az adminisztrátor számára engedélyezett.")
+        return value
+
 
 class UserRead(UserBase):
     id: int
