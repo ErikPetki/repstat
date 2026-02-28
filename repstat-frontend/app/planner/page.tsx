@@ -229,7 +229,7 @@ export default function PlannerPage() {
 
   async function handleAddExerciseToDay(dayId: number) {
     const selectedExercise = newExerciseByDay[dayId];
-    if (!selectedExercise || selectedExercise === "") return;
+    if (!selectedExercise) return;
 
     const dayDetail = selectedPlanDetail?.days.find((day) => day.id === dayId);
     const orderIndex = (dayDetail?.exercises.length ?? 0) + 1;
