@@ -33,7 +33,7 @@ def _validate_block_exercises_access(
             raise HTTPException(status_code=404, detail="Exercise not found")
 
 
-@router.get("/", response_model=List[WorkoutBlockRead])
+@router.get("", response_model=List[WorkoutBlockRead])
 def read_blocks(
     skip: int = 0,
     limit: int = 100,
@@ -43,7 +43,7 @@ def read_blocks(
     return crud_block.get_blocks(db, user_id=current_user.id, skip=skip, limit=limit)
 
 
-@router.post("/", response_model=WorkoutBlockRead, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=WorkoutBlockRead, status_code=status.HTTP_201_CREATED)
 def create_block(
     block: WorkoutBlockCreate,
     db: Session = Depends(get_db),
