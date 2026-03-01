@@ -39,3 +39,7 @@ repstat-frontend/out/
 # System files
 Thumbs.db
 
+# PWA files
+repstat-frontend/public/sw.js
+repstat-frontend/public/workbox-*.js
+repstat-frontend/public/swe-worker-*.js

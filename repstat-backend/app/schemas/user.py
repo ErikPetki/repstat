@@ -1,3 +1,4 @@
+import os
 from pydantic import BaseModel, EmailStr, ConfigDict, Field, field_validator
 
 
@@ -24,8 +25,8 @@ class UserCreate(UserBase):
     @field_validator("email")
     @classmethod
     def validate_allowed_email(cls, value: str) -> str:
-        # TODO: Írd át ezt a saját email címedre!
-        allowed_emails = ["petkierik@gmail.com"]
+        # Környezeti változóból olvassuk, alapértelmezettként a te címeddel
+        allowed_emails = [os.getenv("ADMIN_EMAIL", "petkierik@gmail.com").lower()]
         
         if value.lower() not in allowed_emails:
             raise ValueError("A regisztráció jelenleg csak az adminisztrátor számára engedélyezett.")
