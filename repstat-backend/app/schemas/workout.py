@@ -1,7 +1,7 @@
 from typing import Optional
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 # --------- WorkoutSession ---------
@@ -34,8 +34,9 @@ class WorkoutSessionRead(WorkoutSessionBase):
 class WorkoutSetBase(BaseModel):
     exercise_id: int
     set_index: int = 1
-    weight: float
-    reps: int
+    # ⚠️ KRITIKUS RÉSZ: Ezeknek Optional-nak KELL lenniük!
+    weight: Optional[float] = None
+    reps: Optional[int] = None
     rir: Optional[int] = None
     notes: Optional[str] = None
 
@@ -50,3 +51,4 @@ class WorkoutSetRead(WorkoutSetBase):
     session_id: int
 
     model_config = ConfigDict(from_attributes=True)
+

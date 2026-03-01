@@ -16,7 +16,6 @@ export default function DashboardPage() {
 
   const [sessions, setSessions] = useState<WorkoutSession[]>([]);
   const [loading, setLoading] = useState(true);
-  const [creating, setCreating] = useState(false);
   const [deletingSessionId, setDeletingSessionId] = useState<number | null>(
     null
   );
@@ -45,30 +44,6 @@ export default function DashboardPage() {
 
     loadSessions();
   }, [router]);
-
-  // Új session létrehozása (üres edzésnap)
-  async function handleCreateSession() {
-    try {
-      setCreating(true);
-      setError(null);
-
-      const created = await apiFetch<WorkoutSession>("/workouts/sessions", {
-        method: "POST",
-        auth: true,
-        body: {
-          notes: null,
-        },
-      });
-
-      // új session bekerül a lista elejére
-      setSessions((prev) => [created, ...prev]);
-    } catch (err) {
-      console.error(err);
-      setError("Nem sikerült új edzést létrehozni.");
-    } finally {
-      setCreating(false);
-    }
-  }
 
   // Session törlése
   async function handleDeleteSession(id: number) {
@@ -122,11 +97,10 @@ export default function DashboardPage() {
               Edzés blokkok
             </button>
             <button
-              onClick={handleCreateSession}
-              disabled={creating}
-              className="px-4 py-2 rounded-lg bg-emerald-500 text-slate-900 font-semibold text-sm hover:bg-emerald-400 disabled:bg-emerald-800 disabled:cursor-not-allowed"
+              onClick={() => router.push("/workout")}
+              className="px-4 py-2 rounded-lg bg-emerald-500 text-slate-900 font-semibold text-sm hover:bg-emerald-400 shadow-lg shadow-emerald-900/20"
             >
-              {creating ? "Létrehozás..." : "Új edzés naplózása"}
+              Edzés Indítása ⚡️
             </button>
           </div>
         </div>
@@ -192,7 +166,3 @@ export default function DashboardPage() {
     </AppShell>
   );
 }
-
-
-
-

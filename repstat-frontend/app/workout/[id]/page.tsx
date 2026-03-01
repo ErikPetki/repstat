@@ -9,8 +9,9 @@ import { AppShell } from "@/components/layout/AppShell";
 
 interface WorkoutSet {
   id: number;
+  session_id?: number;
   exercise_id: number;
-  exercise_name: string;
+  exercise_name?: string;
   set_index: number;
   weight: number | null;
   reps: number | null;
@@ -42,6 +43,8 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
 
   const [detail, setDetail] = useState<WorkoutSessionDetail | null>(null);
   const [allExercises, setAllExercises] = useState<Exercise[]>([]);
+  const [history, setHistory] = useState<Record<number, WorkoutSet[]>>({}); // exercise_id -> sets
+  const [currentExerciseIndex, setCurrentExerciseIndex] = useState(0); // Fókusz módhoz
   const [loading, setLoading] = useState(true);
   const [addingSet, setAddingSet] = useState(false);
 
@@ -76,7 +79,7 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
 
     detail.sets.forEach((set) => {
       if (!groups.has(set.exercise_id)) {
-        groups.set(set.exercise_id, { name: set.exercise_name, sets: [] });
+        groups.set(set.exercise_id, { name: set.exercise_name || "Gyakorlat", sets: [] });
       }
       groups.get(set.exercise_id)!.sets.push(set);
     });
@@ -87,6 +90,47 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
         sets: group.sets.sort((a, b) => a.id - b.id)
     }));
   }, [detail]);
+
+  // History betöltése a gyakorlatokhoz
+  useEffect(() => {
+    if (!detail) return;
+
+    // Kigyűjtjük az egyedi gyakorlat ID-kat
+    const exerciseIds = Array.from(new Set(detail.sets.map(s => s.exercise_id)));
+
+    async function loadHistory() {
+      const historyData: Record<number, WorkoutSet[]> = {};
+      
+      await Promise.all(exerciseIds.map(async (exId) => {
+        try {
+          // Csak akkor kérjük le, ha még nincs betöltve
+          if (!history[exId]) {
+             const sets = await apiFetch<WorkoutSet[]>(`/workouts/history/`, { auth: true });
+             // Szűrjük ki a mostani session szettjeit (ha véletlenül visszajönne)
+             const previousSets = sets.filter(s => s.session_id !== sessionId); 
+             if (previousSets.length > 0) {
+                historyData[exId] = previousSets;
+             }
+          }
+        } catch (e) { 
+            // Csendben nyeljük el a hibát, ha nincs history (pl. 404)
+        }
+      }));
+
+      setHistory(prev => ({ ...prev, ...historyData }));
+    }
+
+    if (exerciseIds.length > 0) {
+        loadHistory();
+    }
+  }, [detail?.sets.length, sessionId]); // Ha változik a szettek száma (pl új gyakorlat), újratöltjük
+
+  // Ha új gyakorlatot adunk hozzá, ugorjunk rá
+  useEffect(() => {
+    if (groupedSets.length > 0 && currentExerciseIndex >= groupedSets.length) {
+      setCurrentExerciseIndex(groupedSets.length - 1);
+    }
+  }, [groupedSets.length]);
 
   // --- Műveletek ---
 
@@ -100,7 +144,7 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
       // Előző szett adatainak másolása (kényelmi funkció)
       const lastSet = currentSets[currentSets.length - 1];
       
-      const newSet = await apiFetch<WorkoutSet>(`/workouts/sessions/${sessionId}/sets`, {
+      const newSet = await apiFetch<WorkoutSet>(`/workouts/sessions//sets`, {
         method: "POST",
         auth: true,
         body: {
@@ -136,7 +180,7 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
 
     // Mentés a háttérben (debounce nélkül most, egyszerűség kedvéért)
     try {
-        await apiFetch(`/workouts/sessions/${sessionId}/sets/${set.id}`, {
+        await apiFetch(`/workouts/sessions//sets/${set.id}`, {
             method: "PUT",
             auth: true,
             body: {
@@ -150,7 +194,6 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
         });
     } catch (err) {
         console.error("Mentési hiba", err);
-        // Itt lehetne visszavonni a változtatást, de most egyszerűsítünk
     }
   }
 
@@ -158,7 +201,7 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
     if (!selectedNewExerciseId) return;
     await handleAddSet(Number(selectedNewExerciseId));
     setSelectedNewExerciseId("");
-    // Görgetés az aljára?
+    // A useEffect majd átugrik az újra
   }
 
   async function finishWorkout() {
@@ -167,116 +210,168 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
     }
   }
 
+  // Navigáció a gyakorlatok között
+  function nextExercise() {
+    if (currentExerciseIndex < groupedSets.length - 1) {
+      setCurrentExerciseIndex(prev => prev + 1);
+    }
+  }
+
+  function prevExercise() {
+    if (currentExerciseIndex > 0) {
+      setCurrentExerciseIndex(prev => prev - 1);
+    }
+  }
+
   if (loading) return <div className="p-8 text-center text-slate-400">Edzés betöltése...</div>;
+
+  const currentGroup = groupedSets[currentExerciseIndex];
 
   return (
     <AppShell title="Aktív Edzés">
-      <div className="pb-24 space-y-6 max-w-lg mx-auto">
+      <div className="flex flex-col h-[calc(100vh-140px)] max-w-lg mx-auto relative">
         
-        {/* Fejléc infó */}
-        <div className="flex items-center justify-between bg-slate-900/50 p-4 rounded-xl border border-slate-800">
-            <div>
-                <p className="text-xs text-slate-400">Dátum</p>
-                <p className="font-mono text-emerald-400">
-                    {new Date(detail?.session.session_date || "").toLocaleDateString()}
-                </p>
-            </div>
-            <button 
-                onClick={finishWorkout}
-                className="bg-emerald-500 text-slate-950 px-4 py-2 rounded-lg font-bold text-sm hover:bg-emerald-400"
-            >
-                Befejezés
-            </button>
+        {/* Progress Bar & Info */}
+        <div className="flex items-center justify-between mb-4 px-1">
+          <div className="text-xs text-slate-400 font-mono">
+            {groupedSets.length > 0 ? `${currentExerciseIndex + 1} / ${groupedSets.length} gyakorlat` : "Nincs gyakorlat"}
+          </div>
+          <div className="text-xs text-emerald-500 font-bold">
+            {new Date(detail?.session.session_date || "").toLocaleDateString()}
+          </div>
         </div>
 
-        {/* Gyakorlatok listája */}
-        {groupedSets.length === 0 ? (
-            <div className="text-center py-10 text-slate-500">
-                Még nincsenek gyakorlatok. Adj hozzá egyet alul!
+        {/* Fókuszált Gyakorlat Kártya */}
+        {!currentGroup ? (
+            <div className="flex-1 flex flex-col items-center justify-center text-slate-500 space-y-4">
+                <p>Még nincsenek gyakorlatok ebben az edzésben.</p>
+                <p className="text-sm">Válassz egyet alul a listából!</p>
             </div>
         ) : (
-            groupedSets.map((group, gIdx) => (
-                <div key={gIdx} className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
-                    <div className="bg-slate-800/50 px-4 py-3 border-b border-slate-800 flex justify-between items-center">
-                        <h3 className="font-bold text-slate-100">{group.name}</h3>
-                    </div>
+            <div className="flex-1 flex flex-col gap-4 overflow-y-auto pb-20">
+                
+                {/* Gyakorlat Fejléc */}
+                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg">
+                    <h2 className="text-2xl font-bold text-white mb-2">{currentGroup.name}</h2>
                     
-                    <div className="p-2 space-y-1">
-                        {/* Fejléc a szettekhez */}
-                        <div className="grid grid-cols-10 gap-2 text-xs text-slate-500 text-center px-2 mb-1">
-                            <div className="col-span-1">#</div>
-                            <div className="col-span-3">Súly (kg)</div>
-                            <div className="col-span-3">Ism.</div>
-                            <div className="col-span-3">RIR</div>
+                    {/* History */}
+                    {history[currentGroup.sets[0].exercise_id] ? (
+                        <div className="text-sm text-slate-400 bg-slate-950/50 p-3 rounded-lg border border-slate-800/50">
+                            <span className="text-emerald-500 font-semibold mr-2">Legutóbb:</span>
+                            {history[currentGroup.sets[0].exercise_id].map((hSet, i) => (
+                                <span key={i} className="mr-2">
+                                    {hSet.weight}kg × {hSet.reps}
+                                </span>
+                            ))}
                         </div>
+                    ) : (
+                        <p className="text-xs text-slate-600 italic">Nincs előző adat.</p>
+                    )}
+                </div>
 
-                        {group.sets.map((set, sIdx) => (
-                            <div key={set.id} className="grid grid-cols-10 gap-2 items-center bg-slate-950/50 p-2 rounded-lg">
-                                <div className="col-span-1 text-center text-slate-500 font-mono text-sm">
-                                    {sIdx + 1}
-                                </div>
-                                <div className="col-span-3">
+                {/* Szettek Listája */}
+                <div className="space-y-3">
+                    {currentGroup.sets.map((set, sIdx) => (
+                        <div key={set.id} className="flex items-center gap-3 bg-slate-900 border border-slate-800 p-3 rounded-xl">
+                            <div className="w-8 text-center font-mono text-slate-500 text-sm">#{sIdx + 1}</div>
+                            
+                            <div className="flex-1 grid grid-cols-3 gap-3">
+                                <div className="flex flex-col">
+                                    <label className="text-[10px] text-slate-500 uppercase text-center mb-1">Súly</label>
                                     <input 
                                         type="number" 
                                         placeholder="-"
-                                        className="w-full bg-slate-800 border border-slate-700 rounded p-2 text-center text-white focus:border-emerald-500 focus:outline-none"
+                                        className="bg-slate-950 border border-slate-700 rounded-lg p-3 text-center text-lg font-bold text-white focus:border-emerald-500 focus:outline-none"
                                         value={set.weight ?? ""}
                                         onChange={(e) => handleUpdateSet(set, "weight", e.target.value)}
                                     />
                                 </div>
-                                <div className="col-span-3">
+                                <div className="flex flex-col">
+                                    <label className="text-[10px] text-slate-500 uppercase text-center mb-1">Ism.</label>
                                     <input 
                                         type="number" 
                                         placeholder="-"
-                                        className="w-full bg-slate-800 border border-slate-700 rounded p-2 text-center text-white focus:border-emerald-500 focus:outline-none"
+                                        className="bg-slate-950 border border-slate-700 rounded-lg p-3 text-center text-lg font-bold text-white focus:border-emerald-500 focus:outline-none"
                                         value={set.reps ?? ""}
                                         onChange={(e) => handleUpdateSet(set, "reps", e.target.value)}
                                     />
                                 </div>
-                                <div className="col-span-3">
+                                <div className="flex flex-col">
+                                    <label className="text-[10px] text-slate-500 uppercase text-center mb-1">RIR</label>
                                     <input 
                                         type="number" 
                                         placeholder="-"
-                                        className="w-full bg-slate-800 border border-slate-700 rounded p-2 text-center text-white focus:border-emerald-500 focus:outline-none"
+                                        className="bg-slate-950 border border-slate-700 rounded-lg p-3 text-center text-lg font-bold text-white focus:border-emerald-500 focus:outline-none"
                                         value={set.rir ?? ""}
                                         onChange={(e) => handleUpdateSet(set, "rir", e.target.value)}
                                     />
                                 </div>
                             </div>
-                        ))}
+                        </div>
+                    ))}
 
-                        <button 
-                            onClick={() => handleAddSet(group.sets[0].exercise_id)}
-                            disabled={addingSet}
-                            className="w-full py-3 mt-2 text-sm text-emerald-400 hover:bg-emerald-950/30 rounded-lg transition-colors flex items-center justify-center gap-2"
-                        >
-                            <span>+</span> Szett hozzáadása
-                        </button>
-                    </div>
+                    <button 
+                        onClick={() => handleAddSet(currentGroup.sets[0].exercise_id)}
+                        disabled={addingSet}
+                        className="w-full py-4 rounded-xl border-2 border-dashed border-slate-800 text-slate-400 hover:text-emerald-400 hover:border-emerald-500/50 transition-colors font-semibold"
+                    >
+                        + Szett Hozzáadása
+                    </button>
                 </div>
-            ))
+            </div>
         )}
 
-        {/* Új gyakorlat hozzáadása (Sticky Bottom) */}
-        <div className="fixed bottom-0 left-0 right-0 p-4 bg-slate-950/90 backdrop-blur border-t border-slate-800">
-            <div className="max-w-lg mx-auto flex gap-2">
-                <select 
-                    className="flex-1 bg-slate-900 border border-slate-700 text-white rounded-lg px-3 py-3 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
-                    value={selectedNewExerciseId}
-                    onChange={(e) => setSelectedNewExerciseId(e.target.value === "" ? "" : Number(e.target.value))}
-                >
-                    <option value="">+ Új gyakorlat hozzáadása...</option>
-                    {allExercises.map(ex => (
-                        <option key={ex.id} value={ex.id}>{ex.name}</option>
-                    ))}
-                </select>
-                <button 
-                    onClick={handleAddNewExercise}
-                    disabled={!selectedNewExerciseId || addingSet}
-                    className="bg-emerald-600 text-white px-4 rounded-lg font-bold disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                    Hozzáad
-                </button>
+        {/* Alsó Navigációs Sáv (Sticky) */}
+        <div className="fixed bottom-0 left-0 right-0 bg-slate-950 border-t border-slate-800 p-4 pb-6 z-10">
+            <div className="max-w-lg mx-auto space-y-3">
+                
+                {/* Navigációs Gombok */}
+                <div className="flex gap-3">
+                    <button 
+                        onClick={prevExercise}
+                        disabled={currentExerciseIndex === 0}
+                        className="flex-1 py-3 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 font-semibold disabled:opacity-30 disabled:cursor-not-allowed active:scale-95 transition-transform"
+                    >
+                        ← Előző
+                    </button>
+                    
+                    {currentExerciseIndex < groupedSets.length - 1 ? (
+                        <button 
+                            onClick={nextExercise}
+                            className="flex-[2] py-3 rounded-xl bg-emerald-600 text-white font-bold shadow-lg shadow-emerald-900/20 active:scale-95 transition-transform"
+                        >
+                            Következő Gyakorlat →
+                        </button>
+                    ) : (
+                        <button 
+                            onClick={finishWorkout}
+                            className="flex-[2] py-3 rounded-xl bg-emerald-500 text-slate-950 font-bold shadow-lg shadow-emerald-900/20 active:scale-95 transition-transform"
+                        >
+                            Edzés Befejezése ✅
+                        </button>
+                    )}
+                </div>
+
+                {/* Új gyakorlat hozzáadása (Kicsiben) */}
+                <div className="flex gap-2">
+                    <select 
+                        className="flex-1 bg-slate-900 border border-slate-800 text-slate-400 rounded-lg px-3 py-2 text-xs outline-none"
+                        value={selectedNewExerciseId}
+                        onChange={(e) => setSelectedNewExerciseId(e.target.value === "" ? "" : Number(e.target.value))}
+                    >
+                        <option value="">+ Új gyakorlat felvétele...</option>
+                        {allExercises.map(ex => (
+                            <option key={ex.id} value={ex.id}>{ex.name}</option>
+                        ))}
+                    </select>
+                    <button 
+                        onClick={handleAddNewExercise}
+                        disabled={!selectedNewExerciseId || addingSet}
+                        className="bg-slate-800 text-slate-300 px-3 rounded-lg text-xs font-bold disabled:opacity-50"
+                    >
+                        OK
+                    </button>
+                </div>
             </div>
         </div>
 

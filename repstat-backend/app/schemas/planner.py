@@ -1,49 +1,17 @@
-from typing import Optional, List
-
+from typing import List, Optional
 from pydantic import BaseModel, ConfigDict
 
 
-# --------- WorkoutPlan ---------
-
+# --------- Base Models ---------
 
 class WorkoutPlanBase(BaseModel):
     name: str
     description: Optional[str] = None
 
 
-class WorkoutPlanCreate(WorkoutPlanBase):
-    """Új edzésterv létrehozásához."""
-    pass
-
-
-class WorkoutPlanRead(WorkoutPlanBase):
-    id: int
-    is_active: bool
-
-    model_config = ConfigDict(from_attributes=True)
-
-
-# --------- PlanDay ---------
-
-
 class PlanDayBase(BaseModel):
     name: str
     order_index: int = 0
-
-
-class PlanDayCreate(PlanDayBase):
-    """Új nap létrehozásához egy terven belül."""
-    pass
-
-
-class PlanDayRead(PlanDayBase):
-    id: int
-    plan_id: int
-
-    model_config = ConfigDict(from_attributes=True)
-
-
-# --------- PlanExercise ---------
 
 
 class PlanExerciseBase(BaseModel):
@@ -54,25 +22,57 @@ class PlanExerciseBase(BaseModel):
     notes: Optional[str] = None
 
 
-class PlanExerciseCreate(PlanExerciseBase):
-    """Új gyakorlat egy naphoz."""
+# --------- Create Models ---------
+
+class WorkoutPlanCreate(WorkoutPlanBase):
     pass
 
+
+class PlanDayCreate(PlanDayBase):
+    pass
+
+
+class PlanExerciseCreate(PlanExerciseBase):
+    pass
+
+
+# --------- Read Models ---------
 
 class PlanExerciseRead(PlanExerciseBase):
     id: int
     day_id: int
+    # exercise_id már benne van a Base-ben, de biztos ami biztos:
+    exercise_id: int
 
     model_config = ConfigDict(from_attributes=True)
-    
-    
-# --------- Nested struktúra: Plan + Days + Exercises ---------
 
+
+class PlanDayRead(PlanDayBase):
+    id: int
+    plan_id: int
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class WorkoutPlanRead(WorkoutPlanBase):
+    id: int
+    is_active: bool
+    # user_id lehet None a gyári terveknél
+    user_id: Optional[int] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+# --------- Detail Models (Nested) ---------
 
 class PlanDayWithExercises(PlanDayRead):
     exercises: List[PlanExerciseRead] = []
 
+    model_config = ConfigDict(from_attributes=True)
+
 
 class WorkoutPlanDetail(WorkoutPlanRead):
     days: List[PlanDayWithExercises] = []
+
+    model_config = ConfigDict(from_attributes=True)
 

@@ -50,8 +50,8 @@ class WorkoutSet(Base):
     exercise_id = Column(Integer, ForeignKey("exercises.id"), nullable=False)
 
     set_index = Column(Integer, default=1)  # hanyadik sorozat az adott gyakorlatból
-    weight = Column(Float, nullable=False)
-    reps = Column(Integer, nullable=False)
+    weight = Column(Float, nullable=True)
+    reps = Column(Integer, nullable=True)
 
     rir = Column(Integer, nullable=True)  # "reps in reserve" – opcionális
     notes = Column(String, nullable=True)

@@ -1,5 +1,6 @@
 from typing import List, Optional
 
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.models.planner import WorkoutPlan, PlanDay, PlanExercise
@@ -37,7 +38,9 @@ def get_user_plans(
 ) -> List[WorkoutPlan]:
     return (
         db.query(WorkoutPlan)
-        .filter(WorkoutPlan.user_id == user_id)
+        .filter(
+            or_(WorkoutPlan.user_id == user_id, WorkoutPlan.user_id.is_(None))
+        )
         .order_by(WorkoutPlan.created_at.desc())
         .all()
     )
@@ -53,7 +56,7 @@ def get_plan_by_id(
         db.query(WorkoutPlan)
         .filter(
             WorkoutPlan.id == plan_id,
-            WorkoutPlan.user_id == user_id,
+            or_(WorkoutPlan.user_id == user_id, WorkoutPlan.user_id.is_(None)),
         )
         .first()
     )

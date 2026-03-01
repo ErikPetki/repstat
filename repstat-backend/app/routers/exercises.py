@@ -216,7 +216,9 @@ def delete_exercise(
     if not db_ex:
         raise HTTPException(status_code=404, detail="Exercise not found")
 
+    # Védelem: Csak a saját gyakorlatot törölheti (ahol van user_id)
+    if db_ex.user_id is None:
+        raise HTTPException(status_code=403, detail="Gyári gyakorlat nem törölhető.")
+
     crud_delete_exercise(db, db_ex)
     return
-
-

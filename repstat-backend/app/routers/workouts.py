@@ -1,12 +1,13 @@
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import or_
+from sqlalchemy import or_, desc
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_db
 from app.core.auth import get_current_user
 from app.models.user import User
+from app.models.workout import WorkoutSession, WorkoutSet
 from app.models.exercise import Exercise
 from app.schemas.workout import (
     WorkoutSessionCreate,
@@ -304,3 +305,40 @@ def delete_workout_set(
 
     workout_crud.delete_set(db, db_set)
     return
+
+
+@router.get("/history/{exercise_id}", response_model=List[WorkoutSetRead])
+def get_exercise_history(
+    exercise_id: int,
+    limit: int = 1,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Visszaadja a legutóbbi szetteket egy adott gyakorlathoz a korábbi edzésekből.
+    """
+    # 1. Keressük meg a legutóbbi session-t, ahol ez a gyakorlat szerepelt
+    last_session_subquery = (
+        db.query(WorkoutSession.id)
+        .join(WorkoutSet, WorkoutSet.session_id == WorkoutSession.id)
+        .filter(
+            WorkoutSession.user_id == current_user.id,
+            WorkoutSet.exercise_id == exercise_id
+        )
+        .order_by(desc(WorkoutSession.session_date))
+        .limit(limit)
+        .subquery()
+    )
+
+    # 2. Kérjük le a szetteket ahhoz a session-höz
+    sets = (
+        db.query(WorkoutSet)
+        .filter(
+            WorkoutSet.session_id.in_(last_session_subquery),
+            WorkoutSet.exercise_id == exercise_id
+        )
+        .order_by(WorkoutSet.set_index)
+        .all()
+    )
+
+    return sets
