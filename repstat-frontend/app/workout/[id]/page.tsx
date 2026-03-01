@@ -263,7 +263,7 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
                 <select 
                     className="flex-1 bg-slate-900 border border-slate-700 text-white rounded-lg px-3 py-3 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
                     value={selectedNewExerciseId}
-                    onChange={(e) => setSelectedNewExerciseId(e.target.value)}
+                    onChange={(e) => setSelectedNewExerciseId(e.target.value === "" ? "" : Number(e.target.value))}
                 >
                     <option value="">+ Új gyakorlat hozzáadása...</option>
                     {allExercises.map(ex => (
