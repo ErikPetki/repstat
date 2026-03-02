@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, use, useMemo } from "react";
+import { useState, useEffect, use, useMemo, TouchEvent } from "react";
 import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api";
 import { AppShell } from "@/components/layout/AppShell";
@@ -54,6 +54,10 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
   const [numpadOpen, setNumpadOpen] = useState(false);
   const [activeSetId, setActiveSetId] = useState<number | null>(null);
   const [activeField, setActiveField] = useState<"weight" | "reps" | "rir" | null>(null);
+
+  // Swipe state
+  const [touchStart, setTouchStart] = useState<number | null>(null);
+  const [touchEnd, setTouchEnd] = useState<number | null>(null);
 
   // Új gyakorlat hozzáadásához state
   const [selectedNewExerciseId, setSelectedNewExerciseId] = useState<number | "">("");
@@ -150,6 +154,47 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
       }
     }
   }, [activeSetId, currentExerciseIndex, groupedSets, detail]);
+
+  // --- Swipe Handlers ---
+  const minSwipeDistance = 50;
+
+  const onTouchStart = (e: TouchEvent) => {
+    setTouchEnd(null);
+    setTouchStart(e.targetTouches[0].clientX);
+  };
+
+  const onTouchMove = (e: TouchEvent) => {
+    setTouchEnd(e.targetTouches[0].clientX);
+  };
+
+  const onTouchEnd = () => {
+    if (!touchStart || !touchEnd) return;
+    const distance = touchStart - touchEnd;
+    const isLeftSwipe = distance > minSwipeDistance;
+    const isRightSwipe = distance < -minSwipeDistance;
+    const currentGroup = groupedSets[currentExerciseIndex];
+
+    if (isLeftSwipe) {
+      // Swipe Left -> Next Set
+      if (currentGroup && viewSetIndex < currentGroup.sets.length - 1) {
+         const nextIndex = viewSetIndex + 1;
+         setViewSetIndex(nextIndex);
+         if (numpadOpen && activeField) {
+             openNumpad(currentGroup.sets[nextIndex], activeField);
+         }
+      }
+    }
+    if (isRightSwipe) {
+      // Swipe Right -> Prev Set
+      if (viewSetIndex > 0 && currentGroup) {
+         const prevIndex = viewSetIndex - 1;
+         setViewSetIndex(prevIndex);
+         if (numpadOpen && activeField) {
+             openNumpad(currentGroup.sets[prevIndex], activeField);
+         }
+      }
+    }
+  };
 
   // --- Műveletek ---
 
@@ -405,7 +450,12 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
 
                 {/* Egyetlen Aktív Szett Kártya */}
                 {currentSet && (
-                    <div className="flex flex-col gap-4 bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl">
+                    <div 
+                        className="flex flex-col gap-4 bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl touch-pan-y"
+                        onTouchStart={onTouchStart}
+                        onTouchMove={onTouchMove}
+                        onTouchEnd={onTouchEnd}
+                    >
                         <div className="text-center">
                             <span className="text-4xl font-black text-emerald-500 font-mono">#{viewSetIndex + 1}</span>
                             <span className="text-sm text-slate-500 uppercase tracking-widest ml-2">Szett</span>
