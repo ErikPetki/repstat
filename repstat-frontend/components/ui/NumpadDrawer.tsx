@@ -7,11 +7,10 @@ interface NumpadDrawerProps {
   onClose: () => void;
   value: string | number | null;
   onChange: (value: string) => void;
-  onNext?: () => void; // Új prop a Tab funkcióhoz
-  onPrev?: () => void; // Új prop az Előző funkcióhoz
+  onConfirm?: () => void;
 }
 
-export function NumpadDrawer({ isOpen, onClose, value, onChange, onNext, onPrev }: NumpadDrawerProps) {
+export function NumpadDrawer({ isOpen, onClose, value, onChange, onConfirm }: NumpadDrawerProps) {
   const [localValue, setLocalValue] = useState(value?.toString() || "");
 
   // Szinkronizálás a külső value-val, de okosan (hogy a "12." ne vesszen el)
@@ -43,21 +42,9 @@ export function NumpadDrawer({ isOpen, onClose, value, onChange, onNext, onPrev 
     onChange(newValue);
   };
 
-  const handleSave = () => { // Ez most már csak bezárás
-    onClose();
-  };
-
-  const handleNext = () => {
-    if (onNext) {
-        onNext(); // És ugrunk
-    } else {
-        onClose();
-    }
-  };
-
-  const handlePrev = () => {
-    if (onPrev) {
-        onPrev();
+  const handleConfirm = () => {
+    if (onConfirm) {
+        onConfirm();
     }
   };
 
@@ -82,28 +69,6 @@ export function NumpadDrawer({ isOpen, onClose, value, onChange, onNext, onPrev 
             </button>
           ))}
           
-          {/* 0 és pont */}
-          <button
-            onClick={() => handleNumberClick(".")}
-            className="h-16 rounded-xl bg-slate-800 text-2xl font-bold text-white active:bg-slate-700 transition-colors"
-          >
-            .
-          </button>
-          <button
-            onClick={() => handleNumberClick("0")}
-            className="h-16 rounded-xl bg-slate-800 text-2xl font-bold text-white active:bg-slate-700 transition-colors"
-          >
-            0
-          </button>
-
-          {/* Előző (Balra nyíl) - Új gomb a 0 mellett */}
-          <button
-            onClick={handlePrev}
-            className="h-16 rounded-xl bg-slate-800 text-white font-bold active:bg-slate-700 transition-colors flex items-center justify-center"
-          >
-            <span className="text-3xl">←</span>
-          </button>
-
           {/* Törlés (Backspace) - Jobb oldali oszlop */}
           <button
             onClick={handleDelete}
@@ -112,20 +77,26 @@ export function NumpadDrawer({ isOpen, onClose, value, onChange, onNext, onPrev 
             ⌫
           </button>
 
-          {/* Bezárás (Kész - Pipa) - Jobb oldali oszlop, 2. és 3. sor */}
+          {/* Bezárás (Kész - Pipa) - Jobb oldali oszlop, 2., 3. és 4. sor (hatalmas gomb) */}
           <button
-            onClick={handleSave}
-            className="h-full rounded-xl bg-emerald-600 text-2xl font-bold text-white active:bg-emerald-500 transition-colors col-start-4 row-start-2 row-span-2 flex items-center justify-center"
+            onClick={handleConfirm}
+            className="h-full rounded-xl bg-emerald-600 text-4xl font-bold text-white active:bg-emerald-500 transition-colors col-start-4 row-start-2 row-span-3 flex items-center justify-center"
           >
             ✓
           </button>
 
-          {/* NEXT Gomb (Jobbra nyíl) - Jobb oldali oszlop, alul (4. sor) */}
+          {/* 0 (széles) és pont - Alsó sor */}
           <button
-            onClick={handleNext}
-            className="h-16 rounded-xl bg-slate-800 text-white font-bold active:bg-slate-700 transition-colors flex items-center justify-center col-start-4 row-start-4"
+            onClick={() => handleNumberClick("0")}
+            className="h-16 rounded-xl bg-slate-800 text-2xl font-bold text-white active:bg-slate-700 transition-colors col-span-2"
           >
-            <span className="text-3xl">→</span>
+            0
+          </button>
+          <button
+            onClick={() => handleNumberClick(".")}
+            className="h-16 rounded-xl bg-slate-800 text-2xl font-bold text-white active:bg-slate-700 transition-colors"
+          >
+            .
           </button>
         </div>
       </div>

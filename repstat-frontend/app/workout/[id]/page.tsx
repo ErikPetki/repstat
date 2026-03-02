@@ -216,7 +216,7 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
       // Előző szett adatainak másolása (kényelmi funkció)
       const lastSet = currentSets[currentSets.length - 1];
       
-      const newSet = await apiFetch<WorkoutSet>(`/workouts/sessions//sets`, {
+      const newSet = await apiFetch<WorkoutSet>(`/workouts/sessions/${sessionId}/sets`, {
         method: "POST",
         auth: true,
         body: {
@@ -228,8 +228,15 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
         },
       });
 
+      // Ha nincs előző szett (új gyakorlat), keressük meg a nevét a listából
+      let exerciseName = lastSet?.exercise_name;
+      if (!exerciseName) {
+        const exercise = allExercises.find(e => e.id === exerciseId);
+        exerciseName = exercise?.name || "Gyakorlat";
+      }
+
       // UI frissítése
-      setDetail((prev) => prev ? { ...prev, sets: [...prev.sets, { ...newSet, exercise_name: lastSet?.exercise_name || "Gyakorlat" }] } : null);
+      setDetail((prev) => prev ? { ...prev, sets: [...prev.sets, { ...newSet, exercise_name: exerciseName }] } : null);
       
       return newSet; // Visszaadjuk az új szettet a láncoláshoz
     } catch (err) {
@@ -248,59 +255,25 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
     setNumpadOpen(true);
   }
 
-  // Következő mező keresése (Tab funkció)
-  async function handleNumpadNext() {
+  // Pipa gomb logikája (Kész / Új szett)
+  async function handleNumpadConfirm() {
     if (activeSetId === null || !activeField || !detail) return;
 
     const currentGroup = groupedSets[currentExerciseIndex];
     const currentSetIndex = currentGroup.sets.findIndex(s => s.id === activeSetId);
-    if (currentSetIndex === -1) return;
-
-    // Logika: Weight -> Reps -> RIR -> Következő sor Weight
-    if (activeField === "weight") {
-        openNumpad(currentGroup.sets[currentSetIndex], "reps");
-    } else if (activeField === "reps") {
-        openNumpad(currentGroup.sets[currentSetIndex], "rir");
-    } else if (activeField === "rir") {
-        // Ha van következő szett, ugrás annak a súlyára
-        if (currentSetIndex < currentGroup.sets.length - 1) {
-            openNumpad(currentGroup.sets[currentSetIndex + 1], "weight");
-        } else {
-            // Ha nincs több szett, automatikusan hozzáadunk egy újat
-            await saveCurrentExerciseSets(); 
-            const newSet = await handleAddSet(currentGroup.sets[0].exercise_id);
-            // A useEffect (activeSetId változás) majd kezeli a viewSetIndex frissítését
-            if (newSet) {
-                // Azonnal megnyitjuk az új szettet
-                setActiveSetId(newSet.id);
-                setActiveField("weight");
-                // Numpad marad nyitva
-            }
+    
+    // Ha az utolsó szettnél vagyunk, adjunk hozzá egy újat
+    if (currentSetIndex === currentGroup.sets.length - 1) {
+        await saveCurrentExerciseSets();
+        const newSet = await handleAddSet(currentGroup.sets[0].exercise_id);
+        if (newSet) {
+            setActiveSetId(newSet.id);
+            setActiveField("weight");
+            // Numpad marad nyitva
         }
-    }
-  }
-
-  // Előző mező keresése (Vissza funkció)
-  function handleNumpadPrev() {
-    if (activeSetId === null || !activeField || !detail) return;
-
-    const currentGroup = groupedSets[currentExerciseIndex];
-    const currentSetIndex = currentGroup.sets.findIndex(s => s.id === activeSetId);
-    if (currentSetIndex === -1) return;
-
-    // Logika visszafelé: Weight <- Reps <- RIR <- Előző sor RIR
-    if (activeField === "rir") {
-        openNumpad(currentGroup.sets[currentSetIndex], "reps");
-    } else if (activeField === "reps") {
-        openNumpad(currentGroup.sets[currentSetIndex], "weight");
-    } else if (activeField === "weight") {
-        // Ha van előző szett, ugrás annak a RIR-jére
-        if (currentSetIndex > 0) {
-            openNumpad(currentGroup.sets[currentSetIndex - 1], "rir");
-        } else {
-            // Ha nincs előző szett, bezárjuk (vagy maradunk itt)
-            setNumpadOpen(false);
-        }
+    } else {
+        // Ha nem az utolsó, csak zárjuk be (a felhasználó koppintással vált)
+        setNumpadOpen(false);
     }
   }
 
@@ -325,7 +298,7 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
 
     // Párhuzamosan mentjük a szetteket
     const promises = currentGroup.sets.map(set => 
-        apiFetch(`/workouts/sessions//sets/${set.id}`, {
+        apiFetch(`/workouts/sessions/${sessionId}/sets/${set.id}`, {
             method: "PUT",
             auth: true,
             body: {
@@ -608,12 +581,10 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
                     if (set) handleUpdateSetLocal(set, activeField, val);
                 }
             }}
-            onNext={handleNumpadNext}
-            onPrev={handleNumpadPrev}
+            onConfirm={handleNumpadConfirm}
         />
 
       </div>
     </AppShell>
   );
 }
-
