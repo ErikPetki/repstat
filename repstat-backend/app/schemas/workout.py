@@ -16,7 +16,7 @@ class WorkoutSessionBase(BaseModel):
 
 class WorkoutSessionCreate(WorkoutSessionBase):
     """
-    Új edzésalkalom létrehozásához.
+    Új edzésalkalom létrehozása.
     Minden mező opcionális – ha nem adsz session_date-et, akkor mostani idő lesz.
     """
     pass
@@ -24,6 +24,8 @@ class WorkoutSessionCreate(WorkoutSessionBase):
 
 class WorkoutSessionRead(WorkoutSessionBase):
     id: int
+    plan_name: Optional[str] = None
+    day_name: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
 

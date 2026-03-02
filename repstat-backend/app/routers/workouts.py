@@ -9,6 +9,7 @@ from app.core.auth import get_current_user
 from app.models.user import User
 from app.models.workout import WorkoutSession, WorkoutSet
 from app.models.exercise import Exercise
+from app.models.planner import WorkoutPlan, PlanDay
 from app.schemas.workout import (
     WorkoutSessionCreate,
     WorkoutSessionRead,
@@ -38,15 +39,6 @@ def create_workout_session(
 ):
     """
     Új edzésalkalom létrehozása.
-
-    Példa body:
-    {
-      "session_date": "2025-12-05T18:00:00",
-      "plan_id": 1,
-      "day_id": 2,
-      "notes": "Push nap, jó energiaszint"
-    }
-    (minden mező opcionális)
     """
     return workout_crud.create_session(
         db,
@@ -68,12 +60,31 @@ def list_workout_sessions(
     """
     Aktuális user edzéseinek listázása (legutóbbi elöl).
     """
-    return workout_crud.get_user_sessions(
+    sessions = workout_crud.get_user_sessions(
         db,
         user_id=current_user.id,
         limit=limit,
         skip=skip,
     )
+
+    results = []
+    for session in sessions:
+        plan_name = None
+        day_name = None
+        if session.plan_id:
+            p = db.query(WorkoutPlan).filter(WorkoutPlan.id == session.plan_id).first()
+            if p: plan_name = p.name
+        if session.day_id:
+            d = db.query(PlanDay).filter(PlanDay.id == session.day_id).first()
+            if d: day_name = d.name
+        
+        session_dict = {
+            "id": session.id, "session_date": session.session_date,
+            "notes": session.notes, "plan_id": session.plan_id,
+            "day_id": session.day_id, "plan_name": plan_name, "day_name": day_name,
+        }
+        results.append(session_dict)
+    return results
 
 
 @router.get(
@@ -98,7 +109,25 @@ def get_workout_session(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Session not found",
         )
-    return session
+
+    plan_name = None
+    day_name = None
+    if session.plan_id:
+        p = db.query(WorkoutPlan).filter(WorkoutPlan.id == session.plan_id).first()
+        if p: plan_name = p.name
+    if session.day_id:
+        d = db.query(PlanDay).filter(PlanDay.id == session.day_id).first()
+        if d: day_name = d.name
+
+    return {
+        "id": session.id,
+        "session_date": session.session_date,
+        "notes": session.notes,
+        "plan_id": session.plan_id,
+        "day_id": session.day_id,
+        "plan_name": plan_name,
+        "day_name": day_name,
+    }
 
 
 # ---------- Workout Sets ----------
@@ -215,13 +244,24 @@ def get_workout_session_detail(
             "notes": s.notes
         })
 
+    plan_name = None
+    day_name = None
+    if session.plan_id:
+        p = db.query(WorkoutPlan).filter(WorkoutPlan.id == session.plan_id).first()
+        if p: plan_name = p.name
+    if session.day_id:
+        d = db.query(PlanDay).filter(PlanDay.id == session.day_id).first()
+        if d: day_name = d.name
+
     return {
         "session": {
             "id": session.id,
             "session_date": session.session_date,
             "notes": session.notes,
             "plan_id": session.plan_id,
-            "day_id": session.day_id
+            "day_id": session.day_id,
+            "plan_name": plan_name,
+            "day_name": day_name
         },
         "sets": sets_with_exercise
     }

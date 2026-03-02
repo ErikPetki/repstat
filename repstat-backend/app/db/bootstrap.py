@@ -106,12 +106,12 @@ def seed_initial_data():
                 return ex.id if ex else None
 
             # --- PPL (Push/Pull/Legs) ---
-            ppl = WorkoutPlan(name="PPL (Push/Pull/Legs)", description="Klasszikus felosztás: Nyomó, Húzó, Láb.", user_id=None)
+            ppl = WorkoutPlan(name="PPL", description="Klasszikus felosztás: Nyomó, Húzó, Láb.", user_id=None)
             db.add(ppl)
             db.flush()
 
             # Push Nap (Mell, Váll, Tricepsz)
-            push_day = PlanDay(plan_id=ppl.id, name="Push (Nyomó)", order_index=1)
+            push_day = PlanDay(plan_id=ppl.id, name="Push", order_index=1)
             db.add(push_day)
             db.flush()
             
@@ -126,7 +126,7 @@ def seed_initial_data():
                 if eid: db.add(PlanExercise(day_id=push_day.id, exercise_id=eid, order_index=idx+1, target_sets=sets, target_reps=reps))
 
             # Pull Nap (Hát, Bicepsz)
-            pull_day = PlanDay(plan_id=ppl.id, name="Pull (Húzó)", order_index=2)
+            pull_day = PlanDay(plan_id=ppl.id, name="Pull", order_index=2)
             db.add(pull_day)
             db.flush()
 
@@ -141,7 +141,7 @@ def seed_initial_data():
                 if eid: db.add(PlanExercise(day_id=pull_day.id, exercise_id=eid, order_index=idx+1, target_sets=sets, target_reps=reps))
 
             # Legs Nap (Láb)
-            legs_day = PlanDay(plan_id=ppl.id, name="Legs (Láb)", order_index=3)
+            legs_day = PlanDay(plan_id=ppl.id, name="Legs", order_index=3)
             db.add(legs_day)
             db.flush()
 
@@ -226,4 +226,3 @@ def bootstrap_database() -> None:
 
     _sqlite_add_column_if_missing("muscle_groups", "user_id INTEGER", "user_id")
     _sqlite_add_column_if_missing("exercises", "user_id INTEGER", "user_id")
-    _sqlite_add_column_if_missing("workout_blocks", "user_id INTEGER", "user_id")

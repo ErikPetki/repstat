@@ -24,6 +24,8 @@ interface WorkoutSessionDetail {
     id: number;
     session_date: string;
     notes: string | null;
+    plan_name?: string | null;
+    day_name?: string | null;
   };
   sets: WorkoutSet[];
 }
@@ -296,7 +298,11 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
 
   // Csak a helyi state-et frissíti, nem küld kérést
   function handleUpdateSetLocal(set: WorkoutSet, field: keyof WorkoutSet, value: string | number) {
-    const updatedSet = { ...set, [field]: value === "" ? null : Number(value) };
+    // Biztosítjuk, hogy a vesszőt pontként kezeljük a számkonverziónál
+    const normalizedValue = typeof value === "string" ? value.replace(",", ".") : value;
+    const numValue = normalizedValue === "" ? null : Number(normalizedValue);
+
+    const updatedSet = { ...set, [field]: numValue };
     
     setDetail((prev) => {
         if (!prev) return null;
@@ -390,8 +396,15 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
             </button>
 
             {/* Középen: Progress */}
-            <span className="text-sm font-mono font-bold text-slate-400 tracking-widest">
-                {groupedSets.length > 0 ? `${currentExerciseIndex + 1} / ${groupedSets.length}` : ""}
+            <span className="text-xs font-bold text-slate-400 tracking-wide flex flex-col items-center leading-tight">
+                <span className="text-emerald-500 uppercase text-[10px]">
+                  {detail?.session.plan_name
+                    ? `${detail.session.plan_name}${detail.session.day_name ? ` - ${detail.session.day_name}` : ""}`
+                    : "Szabad edzés"}
+                </span>
+                <span className="font-mono">
+                  {groupedSets.length > 0 ? `${currentExerciseIndex + 1} / ${groupedSets.length}` : ""}
+                </span>
             </span>
 
             {/* Jobbra: Befejezés */}
@@ -558,7 +571,7 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
                                         onClick={() => openNumpad(currentSet, "weight")}
                                         className={`h-24 bg-slate-950 border-2 rounded-2xl text-3xl font-bold transition-all flex flex-col items-center justify-center ${activeSetId === currentSet.id && activeField === "weight" ? "border-emerald-500 text-white shadow-[0_0_20px_rgba(16,185,129,0.2)]" : "border-slate-800 text-slate-300"}`}
                                     >
-                                        <span>{currentSet.weight ?? <span className="text-slate-700">-</span>}</span>
+                                    <span>{currentSet.weight !== null ? currentSet.weight.toString().replace(".", ",") : <span className="text-slate-700">-</span>}</span>
                                         {currentSet.weight !== null && <span className="text-xs font-normal text-slate-500 mt-1">kg</span>}
                                     </button>
                                 </div>

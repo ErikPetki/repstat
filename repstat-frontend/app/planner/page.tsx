@@ -43,6 +43,11 @@ interface Exercise {
   muscle_group_id: number;
 }
 
+interface MuscleGroup {
+  id: number;
+  name: string;
+}
+
 export default function PlannerPage() {
   const router = useRouter();
 
@@ -51,21 +56,23 @@ export default function PlannerPage() {
   const [selectedPlanDetail, setSelectedPlanDetail] =
     useState<WorkoutPlanDetail | null>(null);
   const [allExercises, setAllExercises] = useState<Exercise[]>([]);
+  const [muscleGroups, setMuscleGroups] = useState<MuscleGroup[]>([]);
 
   const [newPlanName, setNewPlanName] = useState("");
   const [newPlanDescription, setNewPlanDescription] = useState("");
   const [newDayName, setNewDayName] = useState("");
   const [newExerciseByDay, setNewExerciseByDay] = useState<Record<number, number | "">>({});
-  const [newSetsByDay, setNewSetsByDay] = useState<Record<number, string>>({});
-  const [newRepsByDay, setNewRepsByDay] = useState<Record<number, string>>({});
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isEditing, setIsEditing] = useState(false);
+  const [expandedDayIds, setExpandedDayIds] = useState<number[]>([]);
+  const [addingExerciseDayId, setAddingExerciseDayId] = useState<number | null>(null);
 
-  const exercisesById = useMemo(
-    () => new Map(allExercises.map((exercise) => [exercise.id, exercise.name])),
-    [allExercises]
+  const muscleGroupsById = useMemo(
+    () => new Map(muscleGroups.map((mg) => [mg.id, mg.name])),
+    [muscleGroups]
   );
 
   useEffect(() => {
@@ -74,13 +81,15 @@ export default function PlannerPage() {
         setLoading(true);
         setError(null);
 
-        const [plansData, exercisesData] = await Promise.all([
+        const [plansData, exercisesData, muscleGroupsData] = await Promise.all([
           apiFetch<WorkoutPlan[]>("/planner/plans", { auth: true }),
           apiFetch<Exercise[]>("/exercises", { auth: true }),
+          apiFetch<MuscleGroup[]>("/exercises/muscle-groups", { auth: true }),
         ]);
 
         setPlans(plansData);
         setAllExercises(exercisesData);
+        setMuscleGroups(muscleGroupsData);
         if (plansData.length > 0) {
           setSelectedPlanId(plansData[0].id);
         }
@@ -117,6 +126,7 @@ export default function PlannerPage() {
     }
 
     loadPlanDetail();
+    setExpandedDayIds([]); // Reset expanded days when plan changes
   }, [selectedPlanId]);
 
   async function handleCreatePlan(event: FormEvent) {
@@ -243,8 +253,8 @@ export default function PlannerPage() {
         body: {
           exercise_id: Number(selectedExercise),
           order_index: orderIndex,
-          target_sets: newSetsByDay[dayId] ? Number(newSetsByDay[dayId]) : null,
-          target_reps: newRepsByDay[dayId] ? Number(newRepsByDay[dayId]) : null,
+          target_sets: null,
+          target_reps: null,
           notes: null,
         },
       });
@@ -258,8 +268,7 @@ export default function PlannerPage() {
       }
 
       setNewExerciseByDay((prev) => ({ ...prev, [dayId]: "" }));
-      setNewSetsByDay((prev) => ({ ...prev, [dayId]: "" }));
-      setNewRepsByDay((prev) => ({ ...prev, [dayId]: "" }));
+      setAddingExerciseDayId(null);
     } catch (saveError) {
       console.error(saveError);
       setError("Nem sikerült gyakorlatot hozzáadni a naphoz.");
@@ -294,6 +303,12 @@ export default function PlannerPage() {
     }
   }
 
+  const toggleDay = (dayId: number) => {
+    setExpandedDayIds((prev) =>
+      prev.includes(dayId) ? prev.filter((id) => id !== dayId) : [...prev, dayId]
+    );
+  };
+
   return (
     <AppShell title="Edzésterv tervező">
       {error && (
@@ -307,32 +322,46 @@ export default function PlannerPage() {
       ) : (
         <div className="grid gap-6 lg:grid-cols-3">
           <section className="bg-slate-900 rounded-2xl border border-slate-800 p-4 space-y-4">
-            <h2 className="text-lg font-semibold">Tervek</h2>
-
-            <form onSubmit={handleCreatePlan} className="space-y-2">
-              <input
-                type="text"
-                value={newPlanName}
-                onChange={(event) => setNewPlanName(event.target.value)}
-                placeholder="Új terv neve"
-                className="w-full rounded-lg px-3 py-2 bg-slate-950 text-white border border-slate-700 text-sm"
-                required
-              />
-              <textarea
-                value={newPlanDescription}
-                onChange={(event) => setNewPlanDescription(event.target.value)}
-                placeholder="Leírás (opcionális)"
-                rows={2}
-                className="w-full rounded-lg px-3 py-2 bg-slate-950 text-white border border-slate-700 text-sm"
-              />
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-semibold">Tervek</h2>
               <button
-                type="submit"
-                disabled={saving || !newPlanName.trim()}
-                className="w-full px-3 py-2 rounded-lg bg-emerald-500 text-slate-900 text-sm font-semibold disabled:bg-emerald-800"
+                onClick={() => setIsEditing(!isEditing)}
+                className={`text-xs px-3 py-1.5 rounded-lg border transition-colors ${
+                  isEditing
+                    ? "bg-emerald-600 border-emerald-500 text-white"
+                    : "border-slate-700 bg-slate-950 text-slate-400 hover:text-white"
+                }`}
               >
-                Terv létrehozása
+                {isEditing ? "Kész" : "Szerkesztés"}
               </button>
-            </form>
+            </div>
+
+            {isEditing && (
+              <form onSubmit={handleCreatePlan} className="space-y-2">
+                <input
+                  type="text"
+                  value={newPlanName}
+                  onChange={(event) => setNewPlanName(event.target.value)}
+                  placeholder="Új terv neve"
+                  className="w-full rounded-lg px-3 py-2 bg-slate-950 text-white border border-slate-700 text-sm"
+                  required
+                />
+                <textarea
+                  value={newPlanDescription}
+                  onChange={(event) => setNewPlanDescription(event.target.value)}
+                  placeholder="Leírás (opcionális)"
+                  rows={2}
+                  className="w-full rounded-lg px-3 py-2 bg-slate-950 text-white border border-slate-700 text-sm"
+                />
+                <button
+                  type="submit"
+                  disabled={saving || !newPlanName.trim()}
+                  className="w-full px-3 py-2 rounded-lg bg-emerald-500 text-slate-900 text-sm font-semibold disabled:bg-emerald-800"
+                >
+                  Terv létrehozása
+                </button>
+              </form>
+            )}
 
             <ul className="space-y-2">
               {plans.map((plan) => (
@@ -349,13 +378,15 @@ export default function PlannerPage() {
                   >
                     {plan.name}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDeletePlan(plan.id)}
-                    className="px-2 py-2 rounded bg-red-600 hover:bg-red-500 text-xs"
-                  >
-                    Törlés
-                  </button>
+                  {isEditing && (
+                    <button
+                      type="button"
+                      onClick={() => handleDeletePlan(plan.id)}
+                      className="px-2 py-2 rounded bg-red-600 hover:bg-red-500 text-xs"
+                    >
+                      Törlés
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>
@@ -373,23 +404,25 @@ export default function PlannerPage() {
                   )}
                 </div>
 
-                <form onSubmit={handleCreateDay} className="flex flex-col sm:flex-row gap-2">
-                  <input
-                    type="text"
-                    value={newDayName}
-                    onChange={(event) => setNewDayName(event.target.value)}
-                    placeholder="Új nap neve (pl. Push)"
-                    className="flex-1 rounded-lg px-3 py-2 bg-slate-950 text-white border border-slate-700 text-sm"
-                    required
-                  />
-                  <button
-                    type="submit"
-                    disabled={saving || !newDayName.trim()}
-                    className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-sm font-semibold disabled:bg-blue-900"
-                  >
-                    Nap hozzáadása
-                  </button>
-                </form>
+                {isEditing && (
+                  <form onSubmit={handleCreateDay} className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      type="text"
+                      value={newDayName}
+                      onChange={(event) => setNewDayName(event.target.value)}
+                      placeholder="Új nap neve (pl. Push)"
+                      className="flex-1 rounded-lg px-3 py-2 bg-slate-950 text-white border border-slate-700 text-sm"
+                      required
+                    />
+                    <button
+                      type="submit"
+                      disabled={saving || !newDayName.trim()}
+                      className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-sm font-semibold disabled:bg-blue-900"
+                    >
+                      Nap hozzáadása
+                    </button>
+                  </form>
+                )}
 
                 <div className="space-y-3">
                   {selectedPlanDetail.days.length === 0 ? (
@@ -401,105 +434,128 @@ export default function PlannerPage() {
                       .map((day) => (
                         <div
                           key={day.id}
-                          className="rounded-xl border border-slate-800 bg-slate-950/60 p-3 space-y-3"
+                          className="rounded-xl border border-slate-800 bg-slate-950/60 overflow-hidden"
                         >
-                          <div className="flex items-center justify-between">
-                            <h3 className="font-semibold text-emerald-400">
-                              #{day.order_index} - {day.name}
-                            </h3>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteDay(day.id)}
-                              className="text-xs px-2 py-1 rounded bg-red-600 hover:bg-red-500"
-                            >
-                              Nap törlése
-                            </button>
-                          </div>
-
-                          <div className="grid gap-2 sm:grid-cols-4">
-                            <select
-                              value={newExerciseByDay[day.id] ?? ""}
-                              onChange={(event) =>
-                                setNewExerciseByDay((prev) => ({
-                                  ...prev,
-                                  [day.id]:
-                                    event.target.value === "" ? "" : Number(event.target.value),
-                                }))
-                              }
-                              className="sm:col-span-2 rounded-lg px-3 py-2 bg-slate-900 text-white border border-slate-700 text-sm"
-                            >
-                              <option value="">Gyakorlat választás</option>
-                              {allExercises.map((exercise) => (
-                                <option key={exercise.id} value={exercise.id}>
-                                  {exercise.name}
-                                </option>
-                              ))}
-                            </select>
-                            <input
-                              type="number"
-                              min="1"
-                              value={newSetsByDay[day.id] ?? ""}
-                              onChange={(event) =>
-                                setNewSetsByDay((prev) => ({ ...prev, [day.id]: event.target.value }))
-                              }
-                              placeholder="Set"
-                              className="rounded-lg px-3 py-2 bg-slate-900 text-white border border-slate-700 text-sm"
-                            />
-                            <div className="flex gap-2">
-                              <input
-                                type="number"
-                                min="1"
-                                value={newRepsByDay[day.id] ?? ""}
-                                onChange={(event) =>
-                                  setNewRepsByDay((prev) => ({
-                                    ...prev,
-                                    [day.id]: event.target.value,
-                                  }))
-                                }
-                                placeholder="Reps"
-                                className="w-full rounded-lg px-3 py-2 bg-slate-900 text-white border border-slate-700 text-sm"
-                              />
+                          <div
+                            className="flex items-center justify-between p-3 cursor-pointer hover:bg-slate-900/50 transition-colors"
+                            onClick={() => toggleDay(day.id)}
+                          >
+                            <div className="flex items-center gap-2">
+                              <span className="text-slate-500 text-xs transition-transform duration-200 transform" style={{ rotate: expandedDayIds.includes(day.id) ? '90deg' : '0deg' }}>
+                                ▶
+                              </span>
+                              <h3 className="font-semibold text-emerald-400">
+                                {day.name}
+                              </h3>
+                            </div>
+                            {isEditing && (
                               <button
                                 type="button"
-                                onClick={() => handleAddExerciseToDay(day.id)}
-                                disabled={saving || !newExerciseByDay[day.id]}
-                                className="px-3 py-2 rounded-lg bg-emerald-500 text-slate-900 text-sm font-semibold disabled:bg-emerald-800"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleDeleteDay(day.id);
+                                }}
+                                className="text-xs px-2 py-1 rounded bg-red-600 hover:bg-red-500 text-white"
                               >
-                                +
+                                Törlés
                               </button>
-                            </div>
+                            )}
                           </div>
 
-                          <ul className="space-y-1 text-sm">
-                            {day.exercises.length === 0 ? (
-                              <li className="text-slate-400">Nincs gyakorlat ehhez a naphoz.</li>
-                            ) : (
-                              day.exercises
-                                .slice()
-                                .sort((a, b) => a.order_index - b.order_index)
-                                .map((item) => (
-                                  <li
-                                    key={item.id}
-                                    className="flex items-center justify-between border-b border-slate-800 py-1"
+                          {expandedDayIds.includes(day.id) && (
+                            <div className="p-3 pt-0 space-y-3">
+                              {isEditing && addingExerciseDayId === day.id ? (
+                                <div className="flex gap-2 animate-in fade-in slide-in-from-top-2">
+                                  <select
+                                    value={newExerciseByDay[day.id] ?? ""}
+                                    onChange={(event) =>
+                                      setNewExerciseByDay((prev) => ({
+                                        ...prev,
+                                        [day.id]:
+                                          event.target.value === "" ? "" : Number(event.target.value),
+                                      }))
+                                    }
+                                    className="flex-1 rounded-lg px-3 py-2 bg-slate-900 text-white border border-slate-700 text-sm"
+                                    autoFocus
                                   >
-                                    <span>
-                                      #{item.order_index}{" "}
-                                      {exercisesById.get(item.exercise_id) ??
-                                        `Gyakorlat #${item.exercise_id}`}
-                                      {" - "}
-                                      {item.target_sets ?? "-"} x {item.target_reps ?? "-"}
-                                    </span>
-                                    <button
-                                      type="button"
-                                      onClick={() => handleDeletePlanExercise(item.id)}
-                                      className="text-xs px-2 py-1 rounded bg-red-600 hover:bg-red-500"
-                                    >
-                                      Törlés
-                                    </button>
-                                  </li>
-                                ))
-                            )}
-                          </ul>
+                                    <option value="">Válassz gyakorlatot...</option>
+                                    {allExercises.map((exercise) => (
+                                      <option key={exercise.id} value={exercise.id}>
+                                        {exercise.name}
+                                      </option>
+                                    ))}
+                                  </select>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleAddExerciseToDay(day.id)}
+                                    disabled={saving || !newExerciseByDay[day.id]}
+                                    className="px-3 py-2 rounded-lg bg-emerald-500 text-slate-900 text-sm font-semibold disabled:bg-emerald-800"
+                                  >
+                                    OK
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setAddingExerciseDayId(null)}
+                                    className="px-3 py-2 rounded-lg bg-slate-800 text-slate-300 text-sm hover:bg-slate-700"
+                                  >
+                                    Mégse
+                                  </button>
+                                </div>
+                              ) : isEditing ? (
+                              <button
+                                type="button"
+                                  onClick={() => setAddingExerciseDayId(day.id)}
+                                  className="w-full py-2 border border-dashed border-slate-700 rounded-lg text-slate-500 text-xs hover:text-emerald-400 hover:border-emerald-500/50 transition-colors"
+                              >
+                                  + Gyakorlat hozzáadása
+                              </button>
+                              ) : null}
+
+                              <ul className="space-y-1 text-sm">
+                                {day.exercises.length === 0 ? (
+                                  <li className="text-slate-500 italic text-xs">Nincs gyakorlat ehhez a naphoz.</li>
+                                ) : (
+                                  day.exercises
+                                    .slice()
+                                    .sort((a, b) => a.order_index - b.order_index)
+                                    .map((item) => {
+                                      const exercise = allExercises.find(e => e.id === item.exercise_id);
+                                      const muscleGroup = muscleGroupsById.get(exercise?.muscle_group_id || 0);
+                                      
+                                      return (
+                                        <li
+                                          key={item.id}
+                                          className="flex items-center justify-between border-b border-slate-800/50 py-2 last:border-0"
+                                        >
+                                          <div className="flex items-center gap-3">
+                                            <span className="text-slate-500 font-mono text-xs w-4">
+                                              {item.order_index}.
+                                            </span>
+                                            <span className="text-slate-200 font-medium">
+                                              {exercise?.name ?? `Gyakorlat #${item.exercise_id}`}
+                                            </span>
+                                            {muscleGroup && (
+                                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">
+                                                {muscleGroup}
+                                              </span>
+                                            )}
+                                          </div>
+                                          {isEditing && (
+                                            <button
+                                              type="button"
+                                              onClick={() => handleDeletePlanExercise(item.id)}
+                                              className="text-xs px-2 py-1 rounded bg-red-600/20 text-red-400 hover:bg-red-600 hover:text-white transition-colors"
+                                            >
+                                              ✕
+                                            </button>
+                                          )}
+                                        </li>
+                                      );
+                                    })
+                                )}
+                              </ul>
+                            </div>
+                          )}
                         </div>
                       ))
                   )}

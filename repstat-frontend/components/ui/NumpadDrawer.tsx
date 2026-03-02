@@ -100,10 +100,10 @@ export function NumpadDrawer({ isOpen, onClose, value, onChange, onConfirm, conf
             0
           </button>
           <button
-            onClick={() => handleNumberClick(".")}
+            onClick={() => handleNumberClick(".")} // Belsőleg pontot küldünk, hogy valid szám legyen
             className="h-16 rounded-xl bg-slate-800 text-2xl font-bold text-white active:bg-slate-700 transition-colors"
           >
-            .
+            ,
           </button>
         </div>
       </div>

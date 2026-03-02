@@ -9,6 +9,8 @@ interface WorkoutSession {
   id: number;
   session_date: string;
   notes: string | null;
+  plan_name?: string | null;
+  day_name?: string | null;
 }
 
 export default function DashboardPage() {
@@ -91,12 +93,6 @@ export default function DashboardPage() {
               Gyakorlatok &amp; izomcsoportok
             </button>
             <button
-              onClick={() => router.push("/blocks")}
-              className="px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm text-slate-200 hover:bg-slate-800"
-            >
-              Edzés blokkok
-            </button>
-            <button
               onClick={() => router.push("/workout")}
               className="px-4 py-2 rounded-lg bg-emerald-500 text-slate-900 font-semibold text-sm hover:bg-emerald-400 shadow-lg shadow-emerald-900/20"
             >
@@ -134,7 +130,9 @@ export default function DashboardPage() {
                 >
                   <div>
                     <p className="font-semibold text-slate-100">
-                      Session #{s.id}
+                      {s.plan_name 
+                        ? `${s.plan_name}${s.day_name ? ` - ${s.day_name}` : ''}` 
+                        : `Szabad edzés #${s.id}`}
                     </p>
                     <p className="text-sm text-slate-400">
                       {new Date(s.session_date).toLocaleString()}

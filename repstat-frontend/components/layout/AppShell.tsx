@@ -12,7 +12,6 @@ interface AppShellProps {
 const navItems = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/planner", label: "Tervező" },
-  { href: "/blocks", label: "Blokkok" },
   { href: "/exercises", label: "Gyakorlatok" },
 ];
 
