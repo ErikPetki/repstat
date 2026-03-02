@@ -194,6 +194,32 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
     }
   }
 
+  // Következő mező keresése (Tab funkció)
+  function handleNumpadNext() {
+    if (activeSetId === null || !activeField || !detail) return;
+
+    const currentGroup = groupedSets[currentExerciseIndex];
+    const currentSetIndex = currentGroup.sets.findIndex(s => s.id === activeSetId);
+    if (currentSetIndex === -1) return;
+
+    // Logika: Weight -> Reps -> RIR -> Következő sor Weight
+    if (activeField === "weight") {
+        openNumpad(currentGroup.sets[currentSetIndex], "reps");
+    } else if (activeField === "reps") {
+        openNumpad(currentGroup.sets[currentSetIndex], "rir");
+    } else if (activeField === "rir") {
+        // Ha van következő szett, ugrás annak a súlyára
+        if (currentSetIndex < currentGroup.sets.length - 1) {
+            openNumpad(currentGroup.sets[currentSetIndex + 1], "weight");
+        } else {
+            // Ha nincs több szett, bezárjuk és mentünk
+            setNumpadOpen(false);
+            // Opcionális: automatikusan új szett hozzáadása?
+            // handleAddSet(currentGroup.sets[0].exercise_id);
+        }
+    }
+  }
+
   // Csak a helyi state-et frissíti, nem küld kérést
   function handleUpdateSetLocal(set: WorkoutSet, field: keyof WorkoutSet, value: string | number) {
     const updatedSet = { ...set, [field]: value === "" ? null : Number(value) };
@@ -311,7 +337,14 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
                 {/* Szettek Listája */}
                 <div className="space-y-3">
                     {currentGroup.sets.map((set, sIdx) => (
-                        <div key={set.id} className="flex items-center gap-3 bg-slate-900 border border-slate-800 p-3 rounded-xl">
+                        <div 
+                            key={set.id} 
+                            className={`flex items-center gap-3 bg-slate-900 border border-slate-800 p-3 rounded-xl transition-all duration-300 ${
+                                numpadOpen && activeSetId === set.id 
+                                    ? "relative z-50 ring-2 ring-emerald-500/50 scale-[1.02] bg-slate-800" 
+                                    : ""
+                            }`}
+                        >
                             <div className="w-8 text-center font-mono text-slate-500 text-sm">#{sIdx + 1}</div>
                             
                             <div className="flex-1 grid grid-cols-3 gap-3">
@@ -411,10 +444,16 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
             </div>
         </div>
 
+        {/* Sötétítő háttér (Spotlight effekt) */}
+        {numpadOpen && (
+            <div className="fixed inset-0 bg-black/70 backdrop-blur-[2px] z-40 transition-opacity duration-300" onClick={() => setNumpadOpen(false)} />
+        )}
+
         <NumpadDrawer 
             isOpen={numpadOpen} 
             onClose={() => setNumpadOpen(false)} 
             onSave={handleNumpadSave}
+            onNext={handleNumpadNext}
             initialValue={numpadInitialValue}
             title={numpadTitle}
         />

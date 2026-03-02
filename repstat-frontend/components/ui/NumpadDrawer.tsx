@@ -8,9 +8,10 @@ interface NumpadDrawerProps {
   onSave: (value: string) => void;
   initialValue: string | number | null;
   title: string;
+  onNext?: () => void; // Új prop a Tab funkcióhoz
 }
 
-export function NumpadDrawer({ isOpen, onClose, onSave, initialValue, title }: NumpadDrawerProps) {
+export function NumpadDrawer({ isOpen, onClose, onSave, initialValue, title, onNext }: NumpadDrawerProps) {
   const [value, setValue] = useState("");
 
   useEffect(() => {
@@ -33,72 +34,85 @@ export function NumpadDrawer({ isOpen, onClose, onSave, initialValue, title }: N
     onClose();
   };
 
+  const handleNext = () => {
+    onSave(value); // Elmentjük a jelenlegit
+    if (onNext) {
+        onNext(); // És ugrunk
+    } else {
+        onClose();
+    }
+  };
+
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-sm" onClick={onClose}>
+    <div className="fixed inset-x-0 bottom-0 z-[60] flex flex-col bg-slate-900 border-t border-slate-800 pb-safe shadow-2xl animate-in slide-in-from-bottom duration-200">
       <div 
-        className="w-full max-w-lg bg-slate-900 rounded-t-2xl border-t border-slate-800 p-4 pb-8 animate-in slide-in-from-bottom duration-200"
+        className="w-full max-w-lg mx-auto p-2"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Fejléc */}
-        <div className="flex justify-between items-center mb-4">
-          <h3 className="text-slate-400 text-sm font-medium uppercase tracking-wider">{title}</h3>
-          <div className="text-3xl font-bold text-white font-mono min-h-[40px]">
+        <div className="flex justify-between items-center mb-2 px-2">
+          <h3 className="text-emerald-500 text-xs font-bold uppercase tracking-wider">{title}</h3>
+          <div className="text-2xl font-bold text-white font-mono">
             {value || <span className="text-slate-600">0</span>}
           </div>
         </div>
 
         {/* Gombok */}
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-4 gap-1">
+          {/* Számok 1-9 */}
           {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((num) => (
             <button
               key={num}
               onClick={() => handleNumberClick(num.toString())}
-              className="h-16 rounded-xl bg-slate-800 text-2xl font-bold text-white active:bg-slate-700 active:scale-95 transition-all"
+              className="h-12 rounded-lg bg-slate-800 text-xl font-bold text-white active:bg-slate-700 transition-colors"
             >
               {num}
             </button>
           ))}
           
+          {/* 0 és pont */}
           <button
             onClick={() => handleNumberClick(".")}
-            className="h-16 rounded-xl bg-slate-800 text-2xl font-bold text-white active:bg-slate-700 active:scale-95 transition-all"
+            className="h-12 rounded-lg bg-slate-800 text-xl font-bold text-white active:bg-slate-700 transition-colors"
           >
             .
           </button>
-          
           <button
             onClick={() => handleNumberClick("0")}
-            className="h-16 rounded-xl bg-slate-800 text-2xl font-bold text-white active:bg-slate-700 active:scale-95 transition-all"
+            className="h-12 rounded-lg bg-slate-800 text-xl font-bold text-white active:bg-slate-700 transition-colors"
           >
             0
           </button>
 
+          {/* Törlés (Backspace) - Jobb oldali oszlop */}
           <button
             onClick={handleDelete}
-            className="h-16 rounded-xl bg-slate-800/50 text-2xl font-bold text-red-400 active:bg-slate-800 active:scale-95 transition-all flex items-center justify-center"
+            className="h-12 rounded-lg bg-slate-800/50 text-xl font-bold text-red-400 active:bg-slate-800 transition-colors flex items-center justify-center col-start-4 row-start-1"
           >
             ⌫
           </button>
-        </div>
 
-        {/* Műveleti gombok */}
-        <div className="grid grid-cols-2 gap-2 mt-2">
-            <button
-                onClick={onClose}
-                className="h-14 rounded-xl bg-slate-800 text-slate-300 font-bold active:scale-95 transition-all"
-            >
-                Mégse
-            </button>
-            <button
-                onClick={handleSave}
-                className="h-14 rounded-xl bg-emerald-600 text-white font-bold active:scale-95 transition-all"
-            >
-                Kész
-            </button>
+          {/* Bezárás (Kész) - Jobb oldali oszlop */}
+          <button
+            onClick={handleSave}
+            className="h-12 rounded-lg bg-slate-800 text-sm font-bold text-slate-300 active:bg-slate-700 transition-colors col-start-4 row-start-2"
+          >
+            Kész
+          </button>
+
+          {/* NEXT Gomb (Dupla magas) - Jobb oldali oszlop */}
+          <button
+            onClick={handleNext}
+            className="h-full rounded-lg bg-emerald-600 text-white font-bold active:bg-emerald-500 transition-colors flex items-center justify-center col-start-4 row-start-3 row-span-2"
+          >
+            Next 
+            <br/>
+            ⬇
+          </button>
         </div>
       </div>
-    </div>
+    </div> 
   );
 }
