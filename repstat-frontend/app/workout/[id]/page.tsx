@@ -222,8 +222,8 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
         body: {
           exercise_id: exerciseId,
           set_index: nextIndex,
-          weight: lastSet?.weight || null,
-          reps: lastSet?.reps || null,
+          weight: null,
+          reps: null,
           rir: null,
         },
       });
