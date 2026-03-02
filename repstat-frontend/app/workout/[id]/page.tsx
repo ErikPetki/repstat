@@ -169,10 +169,7 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
     const currentSetIndex = currentGroup.sets.findIndex(s => s.id === activeSetId);
     if (currentSetIndex === -1) return false;
 
-    // Ha nem az utolsó szett, akkor a pipa csak bezárja a numpadot -> engedélyezzük
-    if (currentSetIndex < currentGroup.sets.length - 1) return false;
-
-    // Ha az utolsó szett, akkor a pipa új szettet hoz létre -> ellenőrizzük a kitöltöttséget
+    // Ellenőrizzük a kitöltöttséget minden esetben (nem csak az utolsó szettnél)
     const set = currentGroup.sets[currentSetIndex];
     return set.weight === null || set.reps === null || set.rir === null;
   }, [activeSetId, detail, groupedSets, currentExerciseIndex]);
@@ -537,12 +534,7 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
                             );
                         })}
                         {/* + Gomb a végére */}
-                        <button
-                            onClick={() => handleAddSet(currentGroup.sets[0].exercise_id)}
-                            className="w-8 h-8 rounded-full bg-slate-900 border border-slate-800 flex items-center justify-center text-slate-500 hover:text-emerald-500 hover:border-emerald-500/50 transition-colors"
-                        >
-                            +
-                        </button>
+                        
                     </div>
 
                     {/* Egyetlen Aktív Szett Kártya */}
