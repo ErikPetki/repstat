@@ -58,6 +58,7 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
   // Swipe state
   const [touchStart, setTouchStart] = useState<number | null>(null);
   const [touchEnd, setTouchEnd] = useState<number | null>(null);
+  const [slideDirection, setSlideDirection] = useState<"left" | "right">("right");
 
   // Új gyakorlat hozzáadásához state
   const [selectedNewExerciseId, setSelectedNewExerciseId] = useState<number | "">("");
@@ -150,7 +151,11 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
       const currentGroup = groupedSets[currentExerciseIndex];
       if (currentGroup) {
         const idx = currentGroup.sets.findIndex(s => s.id === activeSetId);
-        if (idx !== -1) setViewSetIndex(idx);
+        if (idx !== -1) {
+            if (idx > viewSetIndex) setSlideDirection("right");
+            else if (idx < viewSetIndex) setSlideDirection("left");
+            setViewSetIndex(idx);
+        }
       }
     }
   }, [activeSetId, currentExerciseIndex, groupedSets, detail]);
@@ -178,6 +183,7 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
       // Swipe Left -> Next Set
       if (currentGroup && viewSetIndex < currentGroup.sets.length - 1) {
          const nextIndex = viewSetIndex + 1;
+         setSlideDirection("right");
          setViewSetIndex(nextIndex);
          if (numpadOpen && activeField) {
              openNumpad(currentGroup.sets[nextIndex], activeField);
@@ -188,6 +194,7 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
       // Swipe Right -> Prev Set
       if (viewSetIndex > 0 && currentGroup) {
          const prevIndex = viewSetIndex - 1;
+         setSlideDirection("left");
          setViewSetIndex(prevIndex);
          if (numpadOpen && activeField) {
              openNumpad(currentGroup.sets[prevIndex], activeField);
@@ -353,6 +360,7 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
   async function nextExercise() {
     if (currentExerciseIndex < groupedSets.length - 1) {
       await saveCurrentExerciseSets(); // Automatikus mentés lapozáskor
+      setSlideDirection("right");
       setCurrentExerciseIndex(prev => prev + 1);
       setViewSetIndex(0); // Új gyakorlatnál az első szettre ugrunk
       setActiveSetId(null); // Reseteljük a fókuszt
@@ -362,6 +370,7 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
   async function prevExercise() {
     if (currentExerciseIndex > 0) {
       await saveCurrentExerciseSets(); // Automatikus mentés lapozáskor
+      setSlideDirection("left");
       setCurrentExerciseIndex(prev => prev - 1);
       setViewSetIndex(0);
       setActiveSetId(null); // Reseteljük a fókuszt
@@ -425,6 +434,8 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
                             <button
                                 key={set.id}
                                 onClick={() => {
+                                    if (idx > viewSetIndex) setSlideDirection("right");
+                                    else if (idx < viewSetIndex) setSlideDirection("left");
                                     setViewSetIndex(idx);
                                     // Ha kattintunk, nyissuk meg a súlyt
                                     openNumpad(set, "weight");
@@ -451,7 +462,8 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
                 {/* Egyetlen Aktív Szett Kártya */}
                 {currentSet && (
                     <div 
-                        className="flex flex-col gap-4 bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl touch-pan-y"
+                        key={currentSet.id}
+                        className={`flex flex-col gap-4 bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl touch-pan-y animate-in fade-in duration-300 ${slideDirection === "right" ? "slide-in-from-right-8" : "slide-in-from-left-8"}`}
                         onTouchStart={onTouchStart}
                         onTouchMove={onTouchMove}
                         onTouchEnd={onTouchEnd}

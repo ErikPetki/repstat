@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useState } from "react";
+
 interface NumpadDrawerProps {
   isOpen: boolean;
   onClose: () => void;
@@ -10,15 +12,35 @@ interface NumpadDrawerProps {
 }
 
 export function NumpadDrawer({ isOpen, onClose, value, onChange, onNext, onPrev }: NumpadDrawerProps) {
-  const currentValue = value?.toString() || "";
+  const [localValue, setLocalValue] = useState(value?.toString() || "");
+
+  // Szinkronizálás a külső value-val, de okosan (hogy a "12." ne vesszen el)
+  useEffect(() => {
+    const stringVal = value?.toString() ?? "";
+    
+    // Ha a számérték megegyezik, és a helyi értékben van pont (pl. "12." vs 12),
+    // akkor NE írjuk felül, mert épp gépel a felhasználó.
+    if (localValue.endsWith(".") && parseFloat(localValue) === parseFloat(stringVal)) {
+        return;
+    }
+    if (localValue === "0." && stringVal === "0") return;
+
+    if (stringVal !== localValue) {
+        setLocalValue(stringVal);
+    }
+  }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleNumberClick = (num: string) => {
-    if (num === "." && currentValue.includes(".")) return;
-    onChange(currentValue + num);
+    if (num === "." && localValue.includes(".")) return;
+    const newValue = localValue + num;
+    setLocalValue(newValue);
+    onChange(newValue);
   };
 
   const handleDelete = () => {
-    onChange(currentValue.slice(0, -1));
+    const newValue = localValue.slice(0, -1);
+    setLocalValue(newValue);
+    onChange(newValue);
   };
 
   const handleSave = () => { // Ez most már csak bezárás
