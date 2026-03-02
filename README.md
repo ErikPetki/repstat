@@ -1,39 +1,112 @@
-# repstat
+# RepStat - Edzésnapló Webalkalmazás
 
-RepStat full-stack project (`repstat-backend` + `repstat-frontend`).
+A RepStat egy Progressive Web App (PWA) edzésnapló, amely lehetővé teszi a felhasználók számára, hogy edzésterveket hozzanak létre, rögzítsék az elvégzett szetteket, és nyomon kövessék a fejlődésüket. A projekt egy FastAPI backendre és egy Next.js frontendre épül.
 
-## Recommended local setup
+## Főbb Funkciók
 
-- Backend: Python 3.11
-- Frontend: Node.js LTS (18+)
+- **Mobilbarát PWA:** Telepíthető a telefon kezdőképernyőjére, app-szerű élményt nyújtva.
+- **Fókuszált Edzésnézet:** Egyszerre csak egy gyakorlatra koncentrál, nagy, könnyen kezelhető gombokkal, ideális edzés közbeni használatra.
+- **Alap Adatbázis:** A rendszer alapból tartalmazza a leggyakoribb izomcsoportokat, gyakorlatokat és két népszerű edzéstervet (PPL, Arnold Split).
+- **Előző Teljesítmény (History):** Edzés közben mutatja az adott gyakorlatnál legutóbb elért eredményeket.
+- **Biztonságos Fiókkezelés:** JWT token alapú authentikáció és autorizáció.
 
-## Backend run (FastAPI)
+---
 
+## 🚀 Technológiai Stukktúra
+
+- **Backend:**
+  - **Framework:** FastAPI
+  - **Adatbázis:** SQLAlchemy ORM, SQLite
+  - **Szerver:** Uvicorn
+- **Frontend:**
+  - **Framework:** Next.js (App Router)
+  - **Nyelv:** TypeScript
+  - **Stílus:** Tailwind CSS
+  - **PWA:** `@ducanh2912/next-pwa`
+- **Deployment:**
+  - **Konténerizáció:** Docker, Docker Compose
+  - **Reverse Proxy & HTTPS:** Caddy
+
+---
+
+## 💻 1. Lokális Fejlesztés (Saját Gép)
+
+A kód írása és a gyors tesztelés itt történik.
+
+### Indítás
+
+Két külön terminál ablakra van szükség.
+
+**1. Backend indítása:**
 ```bash
+# Lépj a backend mappába
 cd repstat-backend
-python3.11 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
+
+# (Ha szükséges) Virtuális környezet aktiválása
+source venv/bin/activate
+
+# Szerver indítása "hot-reload" módban
 uvicorn app.main:app --reload
 ```
 
-Backend URL: `http://127.0.0.1:8000`
-Health check: `http://127.0.0.1:8000/health`
-
-## Frontend run (Next.js)
-
+**2. Frontend indítása:**
 ```bash
+# Lépj a frontend mappába
 cd repstat-frontend
-npm install
+
+# Szerver indítása "hot-reload" módban
 npm run dev
 ```
 
-Frontend URL: `http://localhost:3000`
+**3. `.env.local` beállítása:**
+A `repstat-frontend` mappában hozz létre egy `.env.local` fájlt, hogy a frontend tudja, hol keresse a backendet:
+```
+NEXT_PUBLIC_API_URL=http://127.0.0.1:8000
+```
 
-## Auth test flow
+### Adatbázis Törlése (Reset)
+Ha tiszta lappal akarsz indulni (pl. újra akarod futtatni az alap adatfeltöltést):
+1. Állítsd le a Backend terminált (`Ctrl+C`).
+2. Töröld a fájlt: `rm repstat-backend/repstat.db`
+3. Indítsd újra a Backendet.
 
-1. Open `http://localhost:3000/register` and create a user.
-2. You should be redirected to `/dashboard` automatically.
-3. Logout with `Kijelentkezés`.
-4. Login again at `http://localhost:3000/login`.
-5. Try a wrong password and verify error handling.
+---
+
+## 🌍 2. Éles Szerver (VPS - repstat.fit)
+
+Itt fut a publikus alkalmazás.
+
+### Frissítés (Deploy)
+Miután a lokális módosításokat feltöltötted Git-re (`git push`), így tudod élesíteni:
+
+```bash
+# 1. Belépés a szerverre
+ssh erik@135.181.91.198
+
+# 2. Belépés a projekt mappába
+cd ~/apps/repstat
+
+# 3. Kód frissítése
+git pull origin add-project-overview-doc-2053880949419369410
+
+# 4. Konténerek újraépítése és indítása
+docker compose up -d --build
+```
+
+### Adatbázis Törlése a Szerveren (⚠️ VIGYÁZAT!)
+Ez minden éles adatot töröl! Csak akkor használd, ha a `seeding` scriptet újra kell futtatni.
+
+```bash
+# 1. Belépés és a projekt mappa
+ssh erik@135.181.91.198
+cd ~/apps/repstat
+
+# 2. Konténerek leállítása és a kötetek törlése
+docker compose down -v
+
+# 3. Biztonsági törlés (ha a fájl máshol lenne)
+find . -name "repstat.db" -delete
+
+# 4. Újraindítás
+docker compose up -d
+```

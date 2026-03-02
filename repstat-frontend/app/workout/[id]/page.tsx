@@ -4,6 +4,7 @@ import { useState, useEffect, use, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api";
 import { AppShell } from "@/components/layout/AppShell";
+import { NumpadDrawer } from "@/components/ui/NumpadDrawer";
 
 // --- Típusok ---
 
@@ -47,6 +48,13 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
   const [currentExerciseIndex, setCurrentExerciseIndex] = useState(0); // Fókusz módhoz
   const [loading, setLoading] = useState(true);
   const [addingSet, setAddingSet] = useState(false);
+
+  // Numpad state
+  const [numpadOpen, setNumpadOpen] = useState(false);
+  const [activeSetId, setActiveSetId] = useState<number | null>(null);
+  const [activeField, setActiveField] = useState<"weight" | "reps" | "rir" | null>(null);
+  const [numpadInitialValue, setNumpadInitialValue] = useState<string | number | null>(null);
+  const [numpadTitle, setNumpadTitle] = useState("");
 
   // Új gyakorlat hozzáadásához state
   const [selectedNewExerciseId, setSelectedNewExerciseId] = useState<number | "">("");
@@ -166,8 +174,28 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
     }
   }
 
-  async function handleUpdateSet(set: WorkoutSet, field: keyof WorkoutSet, value: string | number) {
-    // Optimista UI frissítés (hogy gyorsnak érezd)
+  // Numpad megnyitása
+  function openNumpad(set: WorkoutSet, field: "weight" | "reps" | "rir") {
+    setActiveSetId(set.id);
+    setActiveField(field);
+    setNumpadInitialValue(set[field]);
+    setNumpadTitle(field === "weight" ? "Súly (kg)" : field === "reps" ? "Ismétlés" : "RIR");
+    setNumpadOpen(true);
+  }
+
+  // Numpad mentés
+  function handleNumpadSave(value: string) {
+    if (activeSetId !== null && activeField) {
+        // Megkeressük a szettet a state-ben
+        const set = detail?.sets.find(s => s.id === activeSetId);
+        if (set) {
+            handleUpdateSetLocal(set, activeField, value);
+        }
+    }
+  }
+
+  // Csak a helyi state-et frissíti, nem küld kérést
+  function handleUpdateSetLocal(set: WorkoutSet, field: keyof WorkoutSet, value: string | number) {
     const updatedSet = { ...set, [field]: value === "" ? null : Number(value) };
     
     setDetail((prev) => {
@@ -177,28 +205,36 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
             sets: prev.sets.map((s) => (s.id === set.id ? updatedSet : s)),
         };
     });
+  }
 
-    // Mentés a háttérben (debounce nélkül most, egyszerűség kedvéért)
-    try {
-        await apiFetch(`/workouts/sessions/${sessionId}/sets/${set.id}`, {
+  // Ez menti el az aktuális gyakorlat összes szettjét a szerverre
+  async function saveCurrentExerciseSets() {
+    if (!detail) return;
+    const currentGroup = groupedSets[currentExerciseIndex];
+    if (!currentGroup) return;
+
+    // Párhuzamosan mentjük a szetteket
+    const promises = currentGroup.sets.map(set => 
+        apiFetch(`/workouts/sessions/${sessionId}/sets/${set.id}`, {
             method: "PUT",
             auth: true,
             body: {
                 exercise_id: set.exercise_id,
                 set_index: set.set_index,
-                weight: updatedSet.weight,
-                reps: updatedSet.reps,
-                rir: updatedSet.rir,
-                notes: updatedSet.notes
+                weight: set.weight,
+                reps: set.reps,
+                rir: set.rir,
+                notes: set.notes
             }
-        });
-    } catch (err) {
-        console.error("Mentési hiba", err);
-    }
+        }).catch(err => console.error(`Hiba a ${set.id} szett mentésekor`, err))
+    );
+
+    await Promise.all(promises);
   }
 
   async function handleAddNewExercise() {
     if (!selectedNewExerciseId) return;
+    await saveCurrentExerciseSets(); // Mentsük a jelenlegit, mielőtt újat adunk hozzá
     await handleAddSet(Number(selectedNewExerciseId));
     setSelectedNewExerciseId("");
     // A useEffect majd átugrik az újra
@@ -206,19 +242,22 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
 
   async function finishWorkout() {
     if (confirm("Befejezed az edzést?")) {
+        await saveCurrentExerciseSets(); // Utolsó mentés
         router.push("/dashboard");
     }
   }
 
   // Navigáció a gyakorlatok között
-  function nextExercise() {
+  async function nextExercise() {
     if (currentExerciseIndex < groupedSets.length - 1) {
+      await saveCurrentExerciseSets(); // Automatikus mentés lapozáskor
       setCurrentExerciseIndex(prev => prev + 1);
     }
   }
 
-  function prevExercise() {
+  async function prevExercise() {
     if (currentExerciseIndex > 0) {
+      await saveCurrentExerciseSets(); // Automatikus mentés lapozáskor
       setCurrentExerciseIndex(prev => prev - 1);
     }
   }
@@ -278,33 +317,30 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
                             <div className="flex-1 grid grid-cols-3 gap-3">
                                 <div className="flex flex-col">
                                     <label className="text-[10px] text-slate-500 uppercase text-center mb-1">Súly</label>
-                                    <input 
-                                        type="number" 
-                                        placeholder="-"
-                                        className="bg-slate-950 border border-slate-700 rounded-lg p-3 text-center text-lg font-bold text-white focus:border-emerald-500 focus:outline-none"
-                                        value={set.weight ?? ""}
-                                        onChange={(e) => handleUpdateSet(set, "weight", e.target.value)}
-                                    />
+                                    <button 
+                                        onClick={() => openNumpad(set, "weight")}
+                                        className={`bg-slate-950 border border-slate-700 rounded-lg p-3 text-center text-lg font-bold focus:outline-none active:border-emerald-500 transition-colors ${set.weight === null ? "text-slate-600" : "text-white"}`}
+                                    >
+                                        {set.weight ?? "-"}
+                                    </button>
                                 </div>
                                 <div className="flex flex-col">
                                     <label className="text-[10px] text-slate-500 uppercase text-center mb-1">Ism.</label>
-                                    <input 
-                                        type="number" 
-                                        placeholder="-"
-                                        className="bg-slate-950 border border-slate-700 rounded-lg p-3 text-center text-lg font-bold text-white focus:border-emerald-500 focus:outline-none"
-                                        value={set.reps ?? ""}
-                                        onChange={(e) => handleUpdateSet(set, "reps", e.target.value)}
-                                    />
+                                    <button 
+                                        onClick={() => openNumpad(set, "reps")}
+                                        className={`bg-slate-950 border border-slate-700 rounded-lg p-3 text-center text-lg font-bold focus:outline-none active:border-emerald-500 transition-colors ${set.reps === null ? "text-slate-600" : "text-white"}`}
+                                    >
+                                        {set.reps ?? "-"}
+                                    </button>
                                 </div>
                                 <div className="flex flex-col">
                                     <label className="text-[10px] text-slate-500 uppercase text-center mb-1">RIR</label>
-                                    <input 
-                                        type="number" 
-                                        placeholder="-"
-                                        className="bg-slate-950 border border-slate-700 rounded-lg p-3 text-center text-lg font-bold text-white focus:border-emerald-500 focus:outline-none"
-                                        value={set.rir ?? ""}
-                                        onChange={(e) => handleUpdateSet(set, "rir", e.target.value)}
-                                    />
+                                    <button 
+                                        onClick={() => openNumpad(set, "rir")}
+                                        className={`bg-slate-950 border border-slate-700 rounded-lg p-3 text-center text-lg font-bold focus:outline-none active:border-emerald-500 transition-colors ${set.rir === null ? "text-slate-600" : "text-white"}`}
+                                    >
+                                        {set.rir ?? "-"}
+                                    </button>
                                 </div>
                             </div>
                         </div>
@@ -374,6 +410,14 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
                 </div>
             </div>
         </div>
+
+        <NumpadDrawer 
+            isOpen={numpadOpen} 
+            onClose={() => setNumpadOpen(false)} 
+            onSave={handleNumpadSave}
+            initialValue={numpadInitialValue}
+            title={numpadTitle}
+        />
 
       </div>
     </AppShell>
