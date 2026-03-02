@@ -105,7 +105,7 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
         try {
           // Csak akkor kérjük le, ha még nincs betöltve
           if (!history[exId]) {
-             const sets = await apiFetch<WorkoutSet[]>(`/workouts/history/`, { auth: true });
+             const sets = await apiFetch<WorkoutSet[]>(`/workouts/history/${exId}`, { auth: true });
              // Szűrjük ki a mostani session szettjeit (ha véletlenül visszajönne)
              const previousSets = sets.filter(s => s.session_id !== sessionId); 
              if (previousSets.length > 0) {
@@ -144,7 +144,7 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
       // Előző szett adatainak másolása (kényelmi funkció)
       const lastSet = currentSets[currentSets.length - 1];
       
-      const newSet = await apiFetch<WorkoutSet>(`/workouts/sessions//sets`, {
+      const newSet = await apiFetch<WorkoutSet>(`/workouts/sessions/${sessionId}/sets`, {
         method: "POST",
         auth: true,
         body: {
@@ -180,7 +180,7 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
 
     // Mentés a háttérben (debounce nélkül most, egyszerűség kedvéért)
     try {
-        await apiFetch(`/workouts/sessions//sets/${set.id}`, {
+        await apiFetch(`/workouts/sessions/${sessionId}/sets/${set.id}`, {
             method: "PUT",
             auth: true,
             body: {
