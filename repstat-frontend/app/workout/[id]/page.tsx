@@ -380,54 +380,27 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
     <div className="bg-slate-950 text-white h-dvh flex flex-col">
       <div className="flex flex-col flex-1 max-w-lg mx-auto w-full relative">
         
-        {/* --- ÚJ HEADER --- */}
-        <div className="flex items-center justify-between mb-4 px-2 py-2 bg-slate-900/80 border-b border-slate-800 backdrop-blur-sm sticky top-0 z-20 pt-[env(safe-area-inset-top)]">
-            {/* Balra: Lista ikon (Áttekintés) */}
+        {/* --- TOP BAR (Műszerfal) --- */}
+        <div className="flex items-center justify-between px-4 py-3 bg-slate-900/90 border-b border-slate-800 backdrop-blur-md sticky top-0 z-20 pt-[calc(env(safe-area-inset-top)+12px)]">
+            {/* Balra: Lista */}
             <button 
                 onClick={() => setShowOverview(!showOverview)}
-                className="p-2 text-slate-400 hover:text-white transition-colors"
+                className="text-slate-400 hover:text-white transition-colors"
             >
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-6 h-6">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
                 </svg>
             </button>
 
-            {/* Középen: Navigáció */}
-            <div className="flex items-center gap-2">
-                <button 
-                    onClick={prevExercise} 
-                    disabled={currentExerciseIndex === 0}
-                    className="w-10 h-10 shrink-0 rounded-full bg-slate-800 flex items-center justify-center text-slate-200 hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                >
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-5 h-5">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" />
-                    </svg>
-                </button>
-
-                <div className="h-10 w-40 flex flex-col items-center justify-center text-center">
-                    <span className="font-bold text-white text-sm leading-tight line-clamp-2">
-                        {currentGroup?.name || "Betöltés..."}
-                    </span>
-                    <span className="text-[10px] text-slate-400 font-mono">
-                        {groupedSets.length > 0 ? `${currentExerciseIndex + 1} / ${groupedSets.length}` : ""}
-                    </span>
-                </div>
-
-                <button 
-                    onClick={nextExercise} 
-                    disabled={currentExerciseIndex >= groupedSets.length - 1}
-                    className="w-10 h-10 shrink-0 rounded-full bg-slate-800 flex items-center justify-center text-slate-200 hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                >
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-5 h-5">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
-                    </svg>
-                </button>
-            </div>
+            {/* Középen: Progress */}
+            <span className="text-sm font-mono font-bold text-slate-400 tracking-widest">
+                {groupedSets.length > 0 ? `${currentExerciseIndex + 1} / ${groupedSets.length}` : ""}
+            </span>
 
             {/* Jobbra: Befejezés */}
             <button 
                 onClick={finishWorkout}
-                className="p-2 text-emerald-500 hover:text-emerald-400 transition-colors"
+                className="text-emerald-500 hover:text-emerald-400 transition-colors"
             >
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-7 h-7">
                   <path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" />
@@ -493,8 +466,35 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
             ) : (
                 <div className="flex-1 flex flex-col gap-4 overflow-y-auto pb-20 px-1">
                     
-                    {/* History (diszkréten a kártya felett) */}
-                    <div className="text-center">
+                    {/* --- GYAKORLAT NAVIGÁTOR --- */}
+                    <div className="flex items-center justify-between py-2 px-2">
+                        <button 
+                            onClick={prevExercise} 
+                            disabled={currentExerciseIndex === 0}
+                            className="w-12 h-12 rounded-full bg-slate-800 flex items-center justify-center text-slate-200 hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors shrink-0"
+                        >
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-6 h-6">
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" />
+                            </svg>
+                        </button>
+
+                        <h2 className="text-xl sm:text-2xl font-black text-white text-center leading-tight px-2">
+                            {currentGroup.name}
+                        </h2>
+
+                        <button 
+                            onClick={nextExercise} 
+                            disabled={currentExerciseIndex >= groupedSets.length - 1}
+                            className="w-12 h-12 rounded-full bg-slate-800 flex items-center justify-center text-slate-200 hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors shrink-0"
+                        >
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-6 h-6">
+                              <path strokeLinecap="round" strokeLinejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
+                            </svg>
+                        </button>
+                    </div>
+
+                    {/* History */}
+                    <div className="text-center -mt-2">
                          {history[currentGroup.sets[0].exercise_id] ? (
                             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900/50 border border-slate-800/50 text-xs text-slate-400">
                                 <span className="text-emerald-500/80 font-bold uppercase text-[10px]">Last:</span>
