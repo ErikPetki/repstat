@@ -3,7 +3,6 @@
 import { useState, useEffect, use, useMemo, TouchEvent } from "react";
 import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api";
-import { AppShell } from "@/components/layout/AppShell";
 import { NumpadDrawer } from "@/components/ui/NumpadDrawer";
 
 // --- Típusok ---
@@ -161,6 +160,23 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
     }
   }, [activeSetId, currentExerciseIndex, groupedSets, detail]);
 
+  // Validáció: Pipa gomb engedélyezése
+  const isConfirmDisabled = useMemo(() => {
+    if (activeSetId === null || !detail) return false;
+    const currentGroup = groupedSets[currentExerciseIndex];
+    if (!currentGroup) return false;
+
+    const currentSetIndex = currentGroup.sets.findIndex(s => s.id === activeSetId);
+    if (currentSetIndex === -1) return false;
+
+    // Ha nem az utolsó szett, akkor a pipa csak bezárja a numpadot -> engedélyezzük
+    if (currentSetIndex < currentGroup.sets.length - 1) return false;
+
+    // Ha az utolsó szett, akkor a pipa új szettet hoz létre -> ellenőrizzük a kitöltöttséget
+    const set = currentGroup.sets[currentSetIndex];
+    return set.weight === null || set.reps === null || set.rir === null;
+  }, [activeSetId, detail, groupedSets, currentExerciseIndex]);
+
   // --- Swipe Handlers ---
   const minSwipeDistance = 50;
 
@@ -264,6 +280,10 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
     
     // Ha az utolsó szettnél vagyunk, adjunk hozzá egy újat
     if (currentSetIndex === currentGroup.sets.length - 1) {
+        // Validáció: csak akkor engedjük, ha minden mező ki van töltve
+        const set = currentGroup.sets[currentSetIndex];
+        if (set.weight === null || set.reps === null || set.rir === null) return;
+
         await saveCurrentExerciseSets();
         const newSet = await handleAddSet(currentGroup.sets[0].exercise_id);
         if (newSet) {
@@ -357,11 +377,11 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
   const currentSet = currentGroup?.sets[viewSetIndex];
 
   return (
-    <AppShell title="Aktív Edzés">
-      <div className="flex flex-col h-[calc(100vh-140px)] max-w-lg mx-auto relative">
+    <div className="bg-slate-950 text-white h-dvh flex flex-col">
+      <div className="flex flex-col flex-1 max-w-lg mx-auto w-full relative">
         
         {/* --- ÚJ HEADER --- */}
-        <div className="flex items-center justify-between mb-4 px-2 py-2 bg-slate-900/50 border-b border-slate-800/50 backdrop-blur-sm sticky top-0 z-10">
+        <div className="flex items-center justify-between mb-4 px-2 py-2 bg-slate-900/80 border-b border-slate-800 backdrop-blur-sm sticky top-0 z-20 pt-[env(safe-area-inset-top)]">
             {/* Balra: Lista ikon (Áttekintés) */}
             <button 
                 onClick={() => setShowOverview(!showOverview)}
@@ -373,23 +393,34 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
             </button>
 
             {/* Középen: Navigáció */}
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2">
                 <button 
                     onClick={prevExercise} 
                     disabled={currentExerciseIndex === 0}
-                    className="text-slate-400 hover:text-white disabled:opacity-30 transition-colors p-1"
+                    className="w-10 h-10 shrink-0 rounded-full bg-slate-800 flex items-center justify-center text-slate-200 hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
                 >
-                    ❮
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-5 h-5">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" />
+                    </svg>
                 </button>
-                <span className="font-bold text-white text-sm sm:text-base truncate max-w-[160px] text-center">
-                    {currentGroup?.name || "Betöltés..."}
-                </span>
+
+                <div className="h-10 w-40 flex flex-col items-center justify-center text-center">
+                    <span className="font-bold text-white text-sm leading-tight line-clamp-2">
+                        {currentGroup?.name || "Betöltés..."}
+                    </span>
+                    <span className="text-[10px] text-slate-400 font-mono">
+                        {groupedSets.length > 0 ? `${currentExerciseIndex + 1} / ${groupedSets.length}` : ""}
+                    </span>
+                </div>
+
                 <button 
                     onClick={nextExercise} 
                     disabled={currentExerciseIndex >= groupedSets.length - 1}
-                    className="text-slate-400 hover:text-white disabled:opacity-30 transition-colors p-1"
+                    className="w-10 h-10 shrink-0 rounded-full bg-slate-800 flex items-center justify-center text-slate-200 hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
                 >
-                    ❯
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-5 h-5">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
+                    </svg>
                 </button>
             </div>
 
@@ -582,9 +613,10 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
                 }
             }}
             onConfirm={handleNumpadConfirm}
+            confirmDisabled={isConfirmDisabled}
         />
 
       </div>
-    </AppShell>
+    </div>
   );
 }

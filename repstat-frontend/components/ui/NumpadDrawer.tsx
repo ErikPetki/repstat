@@ -8,9 +8,10 @@ interface NumpadDrawerProps {
   value: string | number | null;
   onChange: (value: string) => void;
   onConfirm?: () => void;
+  confirmDisabled?: boolean;
 }
 
-export function NumpadDrawer({ isOpen, onClose, value, onChange, onConfirm }: NumpadDrawerProps) {
+export function NumpadDrawer({ isOpen, onClose, value, onChange, onConfirm, confirmDisabled }: NumpadDrawerProps) {
   const [localValue, setLocalValue] = useState(value?.toString() || "");
 
   // Szinkronizálás a külső value-val, de okosan (hogy a "12." ne vesszen el)
@@ -43,6 +44,7 @@ export function NumpadDrawer({ isOpen, onClose, value, onChange, onConfirm }: Nu
   };
 
   const handleConfirm = () => {
+    if (confirmDisabled) return;
     if (onConfirm) {
         onConfirm();
     }
@@ -80,7 +82,12 @@ export function NumpadDrawer({ isOpen, onClose, value, onChange, onConfirm }: Nu
           {/* Bezárás (Kész - Pipa) - Jobb oldali oszlop, 2., 3. és 4. sor (hatalmas gomb) */}
           <button
             onClick={handleConfirm}
-            className="h-full rounded-xl bg-emerald-600 text-4xl font-bold text-white active:bg-emerald-500 transition-colors col-start-4 row-start-2 row-span-3 flex items-center justify-center"
+            disabled={confirmDisabled}
+            className={`h-full rounded-xl text-4xl font-bold transition-colors col-start-4 row-start-2 row-span-3 flex items-center justify-center ${
+                confirmDisabled 
+                ? "bg-slate-800 text-slate-600 cursor-not-allowed" 
+                : "bg-emerald-600 text-white active:bg-emerald-500"
+            }`}
           >
             ✓
           </button>
