@@ -10,7 +10,9 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import relationship
 
+from app.models.planner import WorkoutPlan, PlanDay
 from app.db.session import Base
+
 
 
 class WorkoutSession(Base):
@@ -40,6 +42,16 @@ class WorkoutSession(Base):
         back_populates="session",
         cascade="all, delete-orphan",
     )
+    plan = relationship("WorkoutPlan", lazy="joined")
+    day = relationship("PlanDay", lazy="joined")
+
+    @property
+    def plan_name(self):
+        return self.plan.name if self.plan else None
+
+    @property
+    def day_name(self):
+        return self.day.name if self.day else None
 
 
 class WorkoutSet(Base):

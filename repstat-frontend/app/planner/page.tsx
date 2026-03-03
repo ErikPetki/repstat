@@ -70,6 +70,7 @@ export default function PlannerPage() {
   const [isEditing, setIsEditing] = useState(false);
   const [expandedDayIds, setExpandedDayIds] = useState<number[]>([]);
   const [addingExerciseDayId, setAddingExerciseDayId] = useState<number | null>(null);
+  const [selectedPlanExerciseIds, setSelectedPlanExerciseIds] = useState<number[]>([]);
 
   const muscleGroupsById = useMemo(
     () => new Map(muscleGroups.map((mg) => [mg.id, mg.name])),
@@ -129,6 +130,13 @@ export default function PlannerPage() {
     loadPlanDetail();
     setExpandedDayIds([]); // Reset expanded days when plan changes
   }, [selectedPlanId]);
+
+  // Clear selection when exiting edit mode
+  useEffect(() => {
+    if (!isEditing) {
+      setSelectedPlanExerciseIds([]);
+    }
+  }, [isEditing]);
 
   async function handleCreatePlan(event: FormEvent) {
     event.preventDefault();
@@ -304,6 +312,70 @@ export default function PlannerPage() {
     }
   }
 
+  const handleToggleExerciseSelection = (id: number) => {
+    setSelectedPlanExerciseIds((prev) =>
+      prev.includes(id) ? prev.filter((exId) => exId !== id) : [...prev, id]
+    );
+  };
+
+  async function handleLinkSelected() {
+    if (selectedPlanExerciseIds.length < 2) return;
+    try {
+      setSaving(true);
+      setError(null);
+      await apiFetch("/planner/exercises/link", {
+        method: "POST",
+        auth: true,
+        body: { exercise_ids: selectedPlanExerciseIds },
+      });
+
+      if (selectedPlanDetail) {
+        const refreshed = await apiFetch<WorkoutPlanDetail>(
+          `/planner/plans/${selectedPlanDetail.id}/detail`,
+          { auth: true }
+        );
+        setSelectedPlanDetail(refreshed);
+      }
+      setSelectedPlanExerciseIds([]);
+    } catch (err) {
+      console.error(err);
+      setError("Nem sikerült összekapcsolni a gyakorlatokat.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDeleteSelected() {
+    if (selectedPlanExerciseIds.length === 0) return;
+    if (!confirm(`${selectedPlanExerciseIds.length} gyakorlat törlésére készülsz. Biztos vagy benne?`)) return;
+
+    try {
+      setSaving(true);
+      setError(null);
+      await Promise.all(
+        selectedPlanExerciseIds.map(id =>
+          apiFetch<void>(`/planner/exercises/${id}`, {
+            method: "DELETE",
+            auth: true,
+          })
+        )
+      );
+      if (selectedPlanDetail) {
+        const refreshed = await apiFetch<WorkoutPlanDetail>(
+          `/planner/plans/${selectedPlanDetail.id}/detail`,
+          { auth: true }
+        );
+        setSelectedPlanDetail(refreshed);
+      }
+      setSelectedPlanExerciseIds([]);
+    } catch (err) {
+      console.error(err);
+      setError("Nem sikerült törölni a gyakorlatokat.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function handleLinkExercises(exerciseId1: number, exerciseId2: number) {
     try {
       setError(null);
@@ -354,6 +426,28 @@ export default function PlannerPage() {
     } finally {
       setSaving(false);
     }
+  }
+
+  const unlinkableGroupId = useMemo(() => {
+    if (selectedPlanExerciseIds.length === 0 || !selectedPlanDetail) return null;
+
+    const allExercisesInPlan = selectedPlanDetail.days.flatMap(d => d.exercises);
+    const selectedExercises = selectedPlanExerciseIds.map(id => allExercisesInPlan.find(ex => ex.id === id));
+
+    if (selectedExercises.some(ex => !ex)) return null;
+
+    const firstGroupId = selectedExercises[0]!.superset_group_id;
+    if (!firstGroupId) return null;
+
+    const allInSameGroup = selectedExercises.every(ex => ex!.superset_group_id === firstGroupId);
+
+    return allInSameGroup ? firstGroupId : null;
+  }, [selectedPlanExerciseIds, selectedPlanDetail]);
+
+  async function handleUnlinkSelected() {
+    if (!unlinkableGroupId) return;
+    await handleUnlinkExercises(unlinkableGroupId);
+    setSelectedPlanExerciseIds([]);
   }
 
   const toggleDay = (dayId: number) => {
@@ -444,6 +538,39 @@ export default function PlannerPage() {
               ))}
             </ul>
           </section>
+
+          {isEditing && selectedPlanExerciseIds.length > 0 && (
+            <div className="fixed bottom-0 left-0 right-0 bg-slate-800/95 backdrop-blur-sm border-t border-slate-700 p-3 shadow-lg z-50 animate-in slide-in-from-bottom-5 duration-200">
+              <div className="max-w-4xl mx-auto flex items-center justify-between gap-4">
+                <span className="text-sm font-medium text-slate-300">
+                  {selectedPlanExerciseIds.length} kijelölve
+                </span>
+                <div className="flex items-center gap-2">
+                  {selectedPlanExerciseIds.length >= 2 && !unlinkableGroupId && (
+                    <button
+                      onClick={handleLinkSelected}
+                      disabled={saving}
+                      className="px-3 py-1.5 rounded-md bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-500 disabled:opacity-50"
+                    >
+                      Szuperszettbe
+                    </button>
+                  )}
+                  {unlinkableGroupId && (
+                    <button
+                      onClick={handleUnlinkSelected}
+                      disabled={saving}
+                      className="px-3 py-1.5 rounded-md bg-slate-700 text-white text-xs font-semibold hover:bg-slate-600 disabled:opacity-50"
+                    >
+                      Szétválasztás
+                    </button>
+                  )}
+                  <button onClick={handleDeleteSelected} disabled={saving} className="px-3 py-1.5 rounded-md bg-red-600 text-white text-xs font-semibold hover:bg-red-500 disabled:opacity-50">
+                    Törlés
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
 
           <section className="lg:col-span-2 bg-slate-900 rounded-2xl border border-slate-800 p-4 space-y-4">
             {!selectedPlanDetail ? (
@@ -574,19 +701,39 @@ export default function PlannerPage() {
                                   // A renderelő függvényt a cikluson KÍVÜLRE helyezzük, hogy elkerüljük a closure hibát.
                                   // Paraméterként kapja meg a szükséges adatokat.
                                   const renderExercise = (ex: PlanExercise, isGrouped: boolean = false) => {
-                                    const exerciseInfo = allExercises.find(e => e.id === ex.exercise_id);
-                                    const muscleGroup = muscleGroupsById.get(exerciseInfo?.muscle_group_id || 0);
+                                    const exerciseInfo = allExercises.find((e) => e.id === ex.exercise_id);
+                                    const muscleGroup = muscleGroupsById.get(
+                                      exerciseInfo?.muscle_group_id || 0
+                                    );
+                                    const isSelected = selectedPlanExerciseIds.includes(ex.id);
 
                                     return (
-                                      <div key={ex.id} className="flex items-center justify-between py-2">
+                                      <div
+                                        key={ex.id}
+                                        className={`flex items-center justify-between py-2 px-2 rounded-lg transition-colors ${isEditing ? 'cursor-pointer' : ''} ${isSelected ? "bg-emerald-900/50" : isEditing ? "hover:bg-slate-800/50" : ""}`}
+                                        onClick={() => isEditing && handleToggleExerciseSelection(ex.id)}
+                                      >
                                         <div className="flex items-center gap-3">
-                                          {!isGrouped && <span className="text-slate-500 font-mono text-xs w-4">{ex.order_index}.</span>}
-                                          <span className="text-slate-200 font-medium text-sm">{exerciseInfo?.name ?? `Gyakorlat #${ex.exercise_id}`}</span>
-                                          {muscleGroup && <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">{muscleGroup}</span>}
+                                          {isEditing ? (
+                                            <input
+                                              type="checkbox"
+                                              checked={isSelected}
+                                              onChange={() => handleToggleExerciseSelection(ex.id)}
+                                              className="form-checkbox h-4 w-4 rounded bg-slate-800 border-slate-600 text-emerald-500 focus:ring-emerald-500 focus:ring-offset-0"
+                                              onClick={(e) => e.stopPropagation()}
+                                            />
+                                          ) : (
+                                            <span className={`text-slate-500 font-mono text-xs w-4 text-center ${isGrouped ? '-ml-2' : ''}`}>{ex.order_index}.</span>
+                                          )}
+                                          <span className="text-slate-200 font-medium text-sm">
+                                            {exerciseInfo?.name ?? `Gyakorlat #${ex.exercise_id}`}
+                                          </span>
+                                          {muscleGroup && (
+                                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">
+                                              {muscleGroup}
+                                            </span>
+                                          )}
                                         </div>
-                                        {isEditing && (
-                                          <button type="button" onClick={() => handleDeletePlanExercise(ex.id)} className="text-xs px-2 py-1 rounded bg-red-600/20 text-red-400 hover:bg-red-600 hover:text-white transition-colors">✕</button>
-                                        )}
                                       </div>
                                     );
                                   };
@@ -594,7 +741,7 @@ export default function PlannerPage() {
                                   const elements: React.ReactNode[] = [];
                                   const processedSupersetGroups = new Set<number>();
 
-                                  sortedExercises.forEach((exercise, index) => {
+                                  sortedExercises.forEach((exercise) => {
                                     if (exercise.superset_group_id) {
                                       if (processedSupersetGroups.has(exercise.superset_group_id)) return;
 
@@ -602,36 +749,14 @@ export default function PlannerPage() {
                                       processedSupersetGroups.add(exercise.superset_group_id);
 
                                       elements.push(
-                                        <div key={`superset-group-${exercise.superset_group_id}`} className="relative border border-slate-700 rounded-lg bg-slate-900/50">
-                                          <div className="divide-y divide-slate-800/50 px-3">
-                                            {group.map(ex => renderExercise(ex, true))}
-                                          </div>
-                                          {isEditing && (
-                                            <div className="absolute -bottom-3 left-1/2 -translate-x-1/2">
-                                              <button onClick={() => handleUnlinkExercises(exercise.superset_group_id!)} className="h-6 w-6 flex items-center justify-center rounded-full bg-red-600/50 text-red-300 hover:bg-red-600 hover:text-white text-xs transition-colors" title="Szétválasztás">
-                                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-3 h-3"><path strokeLinecap="round" strokeLinejoin="round" d="M13.19 8.688a4.5 4.5 0 0 1 1.242 7.244l-4.5 4.5a4.5 4.5 0 0 1-6.364-6.364l1.757-1.757m13.35-.622 1.757-1.757a4.5 4.5 0 0 0-6.364-6.364l-4.5 4.5a4.5 4.5 0 0 0 1.242 7.244" /></svg>
-                                              </button>
-                                            </div>
-                                          )}
+                                        <div key={`superset-group-${exercise.superset_group_id}`} className="relative pl-3 my-1 border border-slate-800/50 rounded-lg">
+                                          <div className="absolute left-0 top-2 bottom-2 w-0.5 bg-emerald-500/30 rounded-full"></div>
+                                          <div className="space-y-0">{group.map(ex => renderExercise(ex, true))}</div>
                                         </div>
                                       );
-                                    } else {
-                                      elements.push(renderExercise(exercise));
                                     }
-
-                                    const nextExercise = sortedExercises[index + 1];
-                                    if (isEditing && !exercise.superset_group_id && nextExercise && !nextExercise.superset_group_id) {
-                                      elements.push(
-                                        <div key={`link-${exercise.id}`} className="relative h-0 flex justify-center">
-                                          <button
-                                            onClick={() => handleLinkExercises(exercise.id, nextExercise.id)}
-                                            className="absolute -top-3 h-6 w-6 flex items-center justify-center rounded-full bg-slate-700 text-slate-400 hover:bg-emerald-600 hover:text-white transition-colors"
-                                            title="Összekapcsolás szuperszettbe"
-                                          >
-                                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-3 h-3"><path strokeLinecap="round" strokeLinejoin="round" d="M13.19 8.688a4.5 4.5 0 0 1 1.242 7.244l-4.5 4.5a4.5 4.5 0 0 1-6.364-6.364l1.757-1.757m13.35-.622 1.757-1.757a4.5 4.5 0 0 0-6.364-6.364l-4.5 4.5a4.5 4.5 0 0 0 1.242 7.244" /></svg>
-                                          </button>
-                                        </div>
-                                      );
+                                    else {
+                                      elements.push(renderExercise(exercise));
                                     }
                                   });
 
@@ -652,4 +777,3 @@ export default function PlannerPage() {
     </AppShell>
   );
 }
-

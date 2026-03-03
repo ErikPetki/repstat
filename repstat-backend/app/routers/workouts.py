@@ -66,25 +66,9 @@ def list_workout_sessions(
         limit=limit,
         skip=skip,
     )
-
-    results = []
-    for session in sessions:
-        plan_name = None
-        day_name = None
-        if session.plan_id:
-            p = db.query(WorkoutPlan).filter(WorkoutPlan.id == session.plan_id).first()
-            if p: plan_name = p.name
-        if session.day_id:
-            d = db.query(PlanDay).filter(PlanDay.id == session.day_id).first()
-            if d: day_name = d.name
-        
-        session_dict = {
-            "id": session.id, "session_date": session.session_date,
-            "notes": session.notes, "plan_id": session.plan_id,
-            "day_id": session.day_id, "plan_name": plan_name, "day_name": day_name,
-        }
-        results.append(session_dict)
-    return results
+    # A modellre helyezett property-k miatt a Pydantic automatikusan
+    # kitölti a plan_name és day_name mezőket.
+    return sessions
 
 
 @router.get(
@@ -109,25 +93,7 @@ def get_workout_session(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Session not found",
         )
-
-    plan_name = None
-    day_name = None
-    if session.plan_id:
-        p = db.query(WorkoutPlan).filter(WorkoutPlan.id == session.plan_id).first()
-        if p: plan_name = p.name
-    if session.day_id:
-        d = db.query(PlanDay).filter(PlanDay.id == session.day_id).first()
-        if d: day_name = d.name
-
-    return {
-        "id": session.id,
-        "session_date": session.session_date,
-        "notes": session.notes,
-        "plan_id": session.plan_id,
-        "day_id": session.day_id,
-        "plan_name": plan_name,
-        "day_name": day_name,
-    }
+    return session
 
 
 # ---------- Workout Sets ----------
@@ -255,15 +221,6 @@ def get_workout_session_detail(
             "notes": s.notes
         })
 
-    plan_name = None
-    day_name = None
-    if session.plan_id:
-        p = db.query(WorkoutPlan).filter(WorkoutPlan.id == session.plan_id).first()
-        if p: plan_name = p.name
-    if session.day_id:
-        d = db.query(PlanDay).filter(PlanDay.id == session.day_id).first()
-        if d: day_name = d.name
-
     return {
         "session": {
             "id": session.id,
@@ -271,8 +228,9 @@ def get_workout_session_detail(
             "notes": session.notes,
             "plan_id": session.plan_id,
             "day_id": session.day_id,
-            "plan_name": plan_name,
-            "day_name": day_name
+            # Az új property-k használata
+            "plan_name": session.plan_name,
+            "day_name": session.day_name
         },
         "sets": sets_with_exercise
     }
