@@ -222,7 +222,7 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
 
   // --- Műveletek ---
 
-  async function handleAddSet(exerciseId: number) {
+  async function handleAddSet(exerciseId: number): Promise<WorkoutSet | undefined> {
     try {
       setAddingSet(true);
       // Megkeressük, hányadik szett lesz
@@ -258,7 +258,7 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
     } catch (err) {
       console.error(err);
       alert("Nem sikerült hozzáadni a szettet.");
-      return null;
+      return undefined;
     } finally {
       setAddingSet(false);
     }
