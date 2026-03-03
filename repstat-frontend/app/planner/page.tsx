@@ -70,7 +70,6 @@ export default function PlannerPage() {
   const [isEditing, setIsEditing] = useState(false);
   const [expandedDayIds, setExpandedDayIds] = useState<number[]>([]);
   const [addingExerciseDayId, setAddingExerciseDayId] = useState<number | null>(null);
-  const [linkingSourceId, setLinkingSourceId] = useState<number | null>(null);
 
   const muscleGroupsById = useMemo(
     () => new Map(muscleGroups.map((mg) => [mg.id, mg.name])),
@@ -302,18 +301,6 @@ export default function PlannerPage() {
       setError("Nem sikerült törölni a tervgyakorlatot.");
     } finally {
       setSaving(false);
-    }
-  }
-
-  function handleStartLinking(exerciseId: number) {
-    if (linkingSourceId === exerciseId) {
-      setLinkingSourceId(null); // Mégse
-    } else if (linkingSourceId === null) {
-      setLinkingSourceId(exerciseId); // Kijelölés
-    } else {
-      // Második kattintás -> Összekapcsolás
-      handleLinkExercises(linkingSourceId, exerciseId);
-      setLinkingSourceId(null);
     }
   }
 
@@ -584,14 +571,13 @@ export default function PlannerPage() {
                                     return <p className="text-slate-500 italic text-xs">Nincs gyakorlat ehhez a naphoz.</p>;
                                   }
 
-                                  const elements: React.ReactNode[] = [];
-                                  const processedSupersetGroups = new Set<number>();
-
-                                  sortedExercises.forEach((exercise, index) => {
-                                    const exerciseInfo = allExercises.find(e => e.id === exercise.exercise_id);
+                                  // A renderelő függvényt a cikluson KÍVÜLRE helyezzük, hogy elkerüljük a closure hibát.
+                                  // Paraméterként kapja meg a szükséges adatokat.
+                                  const renderExercise = (ex: PlanExercise, isGrouped: boolean = false) => {
+                                    const exerciseInfo = allExercises.find(e => e.id === ex.exercise_id);
                                     const muscleGroup = muscleGroupsById.get(exerciseInfo?.muscle_group_id || 0);
 
-                                    const renderExercise = (ex: PlanExercise, isGrouped: boolean = false) => (
+                                    return (
                                       <div key={ex.id} className="flex items-center justify-between py-2">
                                         <div className="flex items-center gap-3">
                                           {!isGrouped && <span className="text-slate-500 font-mono text-xs w-4">{ex.order_index}.</span>}
@@ -603,7 +589,12 @@ export default function PlannerPage() {
                                         )}
                                       </div>
                                     );
+                                  };
 
+                                  const elements: React.ReactNode[] = [];
+                                  const processedSupersetGroups = new Set<number>();
+
+                                  sortedExercises.forEach((exercise, index) => {
                                     if (exercise.superset_group_id) {
                                       if (processedSupersetGroups.has(exercise.superset_group_id)) return;
 
@@ -661,3 +652,4 @@ export default function PlannerPage() {
     </AppShell>
   );
 }
+

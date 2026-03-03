@@ -20,6 +20,7 @@ class PlanExerciseBase(BaseModel):
     target_sets: Optional[int] = None
     target_reps: Optional[int] = None
     notes: Optional[str] = None
+    superset_group_id: Optional[int] = None
 
 
 # --------- Create Models ---------
@@ -75,4 +76,3 @@ class WorkoutPlanDetail(WorkoutPlanRead):
     days: List[PlanDayWithExercises] = []
 
     model_config = ConfigDict(from_attributes=True)
-

@@ -9,7 +9,7 @@ from app.core.auth import get_current_user
 from app.models.user import User
 from app.models.workout import WorkoutSession, WorkoutSet
 from app.models.exercise import Exercise
-from app.models.planner import WorkoutPlan, PlanDay
+from app.models.planner import WorkoutPlan, PlanDay, PlanExercise
 from app.schemas.workout import (
     WorkoutSessionCreate,
     WorkoutSessionRead,

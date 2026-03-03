@@ -43,6 +43,7 @@ class PlanExercise(Base):
     target_sets = Column(Integer, nullable=True)
     target_reps = Column(Integer, nullable=True)
     notes = Column(String, nullable=True)
-
+    superset_group_id = Column(Integer, nullable=True, index=True)
+    
     day = relationship("PlanDay", back_populates="exercises")
     exercise = relationship("app.models.exercise.Exercise")
