@@ -27,6 +27,7 @@ interface PlanExercise {
   target_sets: number | null;
   target_reps: number | null;
   notes: string | null;
+  superset_group_id: number | null;
 }
 
 interface PlanDayWithExercises extends PlanDay {
@@ -303,6 +304,58 @@ export default function PlannerPage() {
     }
   }
 
+  async function handleLinkExercises(exerciseId1: number, exerciseId2: number) {
+    try {
+      setError(null);
+      setSaving(true);
+      await apiFetch<PlanExercise[]>("/planner/exercises/link", {
+        method: "POST",
+        auth: true,
+        body: { exercise_ids: [exerciseId1, exerciseId2] },
+      });
+
+      // Refetch the plan detail to update the UI
+      if (selectedPlanDetail) {
+        const refreshed = await apiFetch<WorkoutPlanDetail>(
+          `/planner/plans/${selectedPlanDetail.id}/detail`,
+          { auth: true }
+        );
+        setSelectedPlanDetail(refreshed);
+      }
+    } catch (err) {
+      console.error(err);
+      setError("Nem sikerült összekapcsolni a gyakorlatokat.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleUnlinkExercises(supersetGroupId: number) {
+    try {
+      setError(null);
+      setSaving(true);
+      await apiFetch<PlanExercise[]>("/planner/exercises/unlink", {
+        method: "POST",
+        auth: true,
+        body: { superset_group_id: supersetGroupId },
+      });
+
+      // Refetch
+      if (selectedPlanDetail) {
+        const refreshed = await apiFetch<WorkoutPlanDetail>(
+          `/planner/plans/${selectedPlanDetail.id}/detail`,
+          { auth: true }
+        );
+        setSelectedPlanDetail(refreshed);
+      }
+    } catch (err) {
+      console.error(err);
+      setError("Nem sikerült szétválasztani a gyakorlatokat.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   const toggleDay = (dayId: number) => {
     setExpandedDayIds((prev) =>
       prev.includes(dayId) ? prev.filter((id) => id !== dayId) : [...prev, dayId]
@@ -510,50 +563,77 @@ export default function PlannerPage() {
                                   + Gyakorlat hozzáadása
                               </button>
                               ) : null}
+                              
+                              <div className="space-y-2">
+                                {(() => {
+                                  const sortedExercises = day.exercises.slice().sort((a, b) => a.order_index - b.order_index);
+                                  if (sortedExercises.length === 0) {
+                                    return <p className="text-slate-500 italic text-xs">Nincs gyakorlat ehhez a naphoz.</p>;
+                                  }
 
-                              <ul className="space-y-1 text-sm">
-                                {day.exercises.length === 0 ? (
-                                  <li className="text-slate-500 italic text-xs">Nincs gyakorlat ehhez a naphoz.</li>
-                                ) : (
-                                  day.exercises
-                                    .slice()
-                                    .sort((a, b) => a.order_index - b.order_index)
-                                    .map((item) => {
-                                      const exercise = allExercises.find(e => e.id === item.exercise_id);
-                                      const muscleGroup = muscleGroupsById.get(exercise?.muscle_group_id || 0);
-                                      
-                                      return (
-                                        <li
-                                          key={item.id}
-                                          className="flex items-center justify-between border-b border-slate-800/50 py-2 last:border-0"
-                                        >
-                                          <div className="flex items-center gap-3">
-                                            <span className="text-slate-500 font-mono text-xs w-4">
-                                              {item.order_index}.
-                                            </span>
-                                            <span className="text-slate-200 font-medium">
-                                              {exercise?.name ?? `Gyakorlat #${item.exercise_id}`}
-                                            </span>
-                                            {muscleGroup && (
-                                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">
-                                                {muscleGroup}
-                                              </span>
-                                            )}
+                                  const elements: React.ReactNode[] = [];
+                                  const processedSupersetGroups = new Set<number>();
+
+                                  sortedExercises.forEach((exercise, index) => {
+                                    const exerciseInfo = allExercises.find(e => e.id === exercise.exercise_id);
+                                    const muscleGroup = muscleGroupsById.get(exerciseInfo?.muscle_group_id || 0);
+
+                                    const renderExercise = (ex: PlanExercise, isGrouped: boolean = false) => (
+                                      <div key={ex.id} className="flex items-center justify-between py-2">
+                                        <div className="flex items-center gap-3">
+                                          {!isGrouped && <span className="text-slate-500 font-mono text-xs w-4">{ex.order_index}.</span>}
+                                          <span className="text-slate-200 font-medium text-sm">{exerciseInfo?.name ?? `Gyakorlat #${ex.exercise_id}`}</span>
+                                          {muscleGroup && <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">{muscleGroup}</span>}
+                                        </div>
+                                        {isEditing && (
+                                          <button type="button" onClick={() => handleDeletePlanExercise(ex.id)} className="text-xs px-2 py-1 rounded bg-red-600/20 text-red-400 hover:bg-red-600 hover:text-white transition-colors">✕</button>
+                                        )}
+                                      </div>
+                                    );
+
+                                    if (exercise.superset_group_id) {
+                                      if (processedSupersetGroups.has(exercise.superset_group_id)) return;
+
+                                      const group = sortedExercises.filter(e => e.superset_group_id === exercise.superset_group_id);
+                                      processedSupersetGroups.add(exercise.superset_group_id);
+
+                                      elements.push(
+                                        <div key={`superset-group-${exercise.superset_group_id}`} className="relative border border-slate-700 rounded-lg bg-slate-900/50">
+                                          <div className="divide-y divide-slate-800/50 px-3">
+                                            {group.map(ex => renderExercise(ex, true))}
                                           </div>
                                           {isEditing && (
-                                            <button
-                                              type="button"
-                                              onClick={() => handleDeletePlanExercise(item.id)}
-                                              className="text-xs px-2 py-1 rounded bg-red-600/20 text-red-400 hover:bg-red-600 hover:text-white transition-colors"
-                                            >
-                                              ✕
-                                            </button>
+                                            <div className="absolute -bottom-3 left-1/2 -translate-x-1/2">
+                                              <button onClick={() => handleUnlinkExercises(exercise.superset_group_id!)} className="h-6 w-6 flex items-center justify-center rounded-full bg-red-600/50 text-red-300 hover:bg-red-600 hover:text-white text-xs transition-colors" title="Szétválasztás">
+                                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-3 h-3"><path strokeLinecap="round" strokeLinejoin="round" d="M13.19 8.688a4.5 4.5 0 0 1 1.242 7.244l-4.5 4.5a4.5 4.5 0 0 1-6.364-6.364l1.757-1.757m13.35-.622 1.757-1.757a4.5 4.5 0 0 0-6.364-6.364l-4.5 4.5a4.5 4.5 0 0 0 1.242 7.244" /></svg>
+                                              </button>
+                                            </div>
                                           )}
-                                        </li>
+                                        </div>
                                       );
-                                    })
-                                )}
-                              </ul>
+                                    } else {
+                                      elements.push(renderExercise(exercise));
+                                    }
+
+                                    const nextExercise = sortedExercises[index + 1];
+                                    if (isEditing && !exercise.superset_group_id && nextExercise && !nextExercise.superset_group_id) {
+                                      elements.push(
+                                        <div key={`link-${exercise.id}`} className="relative h-0 flex justify-center">
+                                          <button
+                                            onClick={() => handleLinkExercises(exercise.id, nextExercise.id)}
+                                            className="absolute -top-3 h-6 w-6 flex items-center justify-center rounded-full bg-slate-700 text-slate-400 hover:bg-emerald-600 hover:text-white transition-colors"
+                                            title="Összekapcsolás szuperszettbe"
+                                          >
+                                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-3 h-3"><path strokeLinecap="round" strokeLinejoin="round" d="M13.19 8.688a4.5 4.5 0 0 1 1.242 7.244l-4.5 4.5a4.5 4.5 0 0 1-6.364-6.364l1.757-1.757m13.35-.622 1.757-1.757a4.5 4.5 0 0 0-6.364-6.364l-4.5 4.5a4.5 4.5 0 0 0 1.242 7.244" /></svg>
+                                          </button>
+                                        </div>
+                                      );
+                                    }
+                                  });
+
+                                  return elements;
+                                })()}
+                              </div>
                             </div>
                           )}
                         </div>

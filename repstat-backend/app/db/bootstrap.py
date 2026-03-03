@@ -226,3 +226,4 @@ def bootstrap_database() -> None:
 
     _sqlite_add_column_if_missing("muscle_groups", "user_id INTEGER", "user_id")
     _sqlite_add_column_if_missing("exercises", "user_id INTEGER", "user_id")
+    _sqlite_add_column_if_missing("plan_exercises", "superset_group_id INTEGER", "superset_group_id")

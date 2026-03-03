@@ -129,6 +129,7 @@ def create_plan_exercise(
         target_sets=ex_in.target_sets,
         target_reps=ex_in.target_reps,
         notes=ex_in.notes,
+        superset_group_id=ex_in.superset_group_id,
     )
     db.add(db_ex)
     db.commit()
