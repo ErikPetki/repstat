@@ -230,13 +230,24 @@ def get_workout_session_detail(
 
     sets = workout_crud.get_session_sets(db, session=session)
 
-    # Exercise nevekkel együtt visszaadjuk
+    # Exercise nevekkel és superset infóval együtt visszaadjuk
     sets_with_exercise = []
     for s in sets:
+        # Keressük meg a megfelelő PlanExercise-t, ha van
+        plan_exercise = None
+        if session.day_id:
+            plan_exercise = (
+                db.query(PlanExercise)
+                .filter_by(day_id=session.day_id, exercise_id=s.exercise_id)
+                .first()
+            )
+
         sets_with_exercise.append({
             "id": s.id,
             "exercise_id": s.exercise_id,
             "exercise_name": s.exercise.name,
+            # Hozzáadjuk a superset group id-t, ha létezik
+            "superset_group_id": plan_exercise.superset_group_id if plan_exercise else None,
             "set_index": s.set_index,
             "weight": s.weight,
             "reps": s.reps,

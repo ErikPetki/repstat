@@ -16,6 +16,7 @@ interface WorkoutSet {
   weight: number | null;
   reps: number | null;
   rir: number | null;
+  superset_group_id: number | null;
   notes: string | null;
 }
 
@@ -277,22 +278,70 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
     const currentGroup = groupedSets[currentExerciseIndex];
     const currentSetIndex = currentGroup.sets.findIndex(s => s.id === activeSetId);
     
-    // Ha az utolsó szettnél vagyunk, adjunk hozzá egy újat
-    if (currentSetIndex === currentGroup.sets.length - 1) {
-        // Validáció: csak akkor engedjük, ha minden mező ki van töltve
-        const set = currentGroup.sets[currentSetIndex];
-        if (set.weight === null || set.reps === null || set.rir === null) return;
+    // Validáció: csak akkor engedjük tovább, ha minden mező ki van töltve
+    const currentSet = currentGroup.sets[currentSetIndex];
+    if (currentSet.weight === null || currentSet.reps === null || currentSet.rir === null) return;
 
-        await saveCurrentExerciseSets();
+    await saveCurrentExerciseSets();
+
+    // --- SZUPERSZETT LOGIKA ---
+    if (currentSet.superset_group_id) {
+        // Megkeressük az összes gyakorlatot ebben a szuperszettben
+        const supersetGroups = groupedSets.filter(g => 
+            g.sets.some(s => s.superset_group_id === currentSet.superset_group_id)
+        );
+        
+        // Megkeressük a jelenlegi gyakorlat indexét a szuperszetten belül
+        const currentGroupInSupersetIndex = supersetGroups.findIndex(g => g.sets[0].exercise_id === currentSet.exercise_id);
+        
+        // Ha van következő gyakorlat a szuperszettben
+        if (currentGroupInSupersetIndex < supersetGroups.length - 1) {
+            const nextGroup = supersetGroups[currentGroupInSupersetIndex + 1];
+            // Megnézzük, van-e már megfelelő sorszámú szettje (set_index)
+            const targetSetIndex = currentSet.set_index;
+            let nextSet = nextGroup.sets.find(s => s.set_index === targetSetIndex);
+
+            if (!nextSet) {
+                // Ha nincs, létrehozzuk
+                nextSet = await handleAddSet(nextGroup.sets[0].exercise_id);
+            }
+
+            if (nextSet) {
+                // Átugrunk a következő gyakorlatra
+                const nextExerciseGlobalIndex = groupedSets.findIndex(g => g.sets[0].exercise_id === nextGroup.sets[0].exercise_id);
+                setCurrentExerciseIndex(nextExerciseGlobalIndex);
+                // A viewSetIndex-et beállítjuk az új szett indexére a csoporton belül
+                const newSetIndexInGroup = nextGroup.sets.findIndex(s => s.id === nextSet!.id);
+                // Ha újat hoztunk létre, az az utolsó lesz, ha már volt, akkor megkeressük
+                setViewSetIndex(newSetIndexInGroup !== -1 ? newSetIndexInGroup : nextGroup.sets.length); 
+                
+                setActiveSetId(nextSet.id);
+                setActiveField("weight");
+                return;
+            }
+        } else {
+            // Ha a szuperszett végére értünk, visszaugrunk az elejére, de a KÖVETKEZŐ szettre
+            const firstGroup = supersetGroups[0];
+            // Itt a logika ugyanaz, mint a normál "következő szett" hozzáadásnál, csak a szuperszett első tagjára
+            // De mivel visszaugrunk, először oda kell navigálnunk
+             const firstExerciseGlobalIndex = groupedSets.findIndex(g => g.sets[0].exercise_id === firstGroup.sets[0].exercise_id);
+             setCurrentExerciseIndex(firstExerciseGlobalIndex);
+             // És hagyjuk, hogy a lenti "normál" logika adjon hozzá új szettet az első gyakorlathoz
+             // (vagy ugorjon a következőre, ha már van)
+        }
+    }
+
+    // --- NORMÁL LOGIKA (vagy szuperszett új kör) ---
+    // Ha van következő szett ebben a gyakorlatban, ugorjunk rá
+    if (currentSetIndex < currentGroup.sets.length - 1) {
+        setNumpadOpen(false); // Vagy ugorhatnánk a következőre: openNumpad(currentGroup.sets[currentSetIndex + 1], "weight");
+    } else {
+        // Ha nincs, adjunk hozzá újat
         const newSet = await handleAddSet(currentGroup.sets[0].exercise_id);
         if (newSet) {
             setActiveSetId(newSet.id);
             setActiveField("weight");
-            // Numpad marad nyitva
         }
-    } else {
-        // Ha nem az utolsó, csak zárjuk be (a felhasználó koppintással vált)
-        setNumpadOpen(false);
     }
   }
 
