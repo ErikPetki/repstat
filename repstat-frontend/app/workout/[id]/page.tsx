@@ -51,6 +51,7 @@ export default function ActiveWorkoutPage() {
   const [loading, setLoading] = useState(true);
   const [addingSet, setAddingSet] = useState(false);
   const [showOverview, setShowOverview] = useState(false); // Áttekintő nézet állapota
+  const [showQuickMenu, setShowQuickMenu] = useState(false);
 
   // Numpad state
   const [numpadOpen, setNumpadOpen] = useState(false);
@@ -335,6 +336,13 @@ export default function ActiveWorkoutPage() {
     }
   }
 
+  async function handleQuickNavigate(path: string) {
+    const ok = confirm("Kilépsz az aktív edzésből? Előtte mentjük a jelenlegi gyakorlatot.");
+    if (!ok) return;
+    await saveCurrentExerciseSets();
+    router.push(path);
+  }
+
   // Navigáció a gyakorlatok között
   async function nextExercise() {
     if (currentExerciseIndex < groupedSets.length - 1) {
@@ -354,29 +362,41 @@ export default function ActiveWorkoutPage() {
     }
   }
 
-  if (loading) return <div className="p-8 text-center text-slate-400">Edzés betöltése...</div>;
+  if (loading) return <div className="p-8 text-center app-muted">Edzés betöltése...</div>;
 
   const currentGroup = groupedSets[currentExerciseIndex];
 
   return (
-    <div className="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white h-dvh flex flex-col">
-      <div className="flex flex-col flex-1 max-w-full mx-auto w-full relative">
+    <div className="bg-[var(--background)] text-[var(--foreground)] h-dvh flex flex-col">
+      <div className="flex flex-col flex-1 max-w-full mx-auto w-full relative min-h-0">
         
         {/* --- TOP BAR (Műszerfal) --- */}
-        <div className="flex items-center justify-between px-4 py-3 bg-white/90 dark:bg-slate-900/90 border-b border-slate-200 dark:border-slate-800 backdrop-blur-md sticky top-0 z-20 pt-[calc(env(safe-area-inset-top)+12px)]">
+        <div className="relative flex items-center justify-between px-4 py-3 border-b border-[var(--border)] bg-[var(--surface)]/88 backdrop-blur-md sticky top-0 z-20 pt-[calc(env(safe-area-inset-top)+12px)]">
             {/* Balra: Lista */}
-            <button 
-                onClick={() => setShowOverview(!showOverview)}
-                className="text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
-            >
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-6 h-6">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+            <div className="flex items-center gap-1.5">
+              <button 
+                  onClick={() => setShowOverview(!showOverview)}
+                  className="h-9 w-9 inline-flex items-center justify-center rounded-full border border-[var(--border)] app-muted hover:text-[var(--foreground)] hover:border-[var(--accent)]/50 transition-colors"
+                  title="Gyakorlatok"
+              >
+                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+                  </svg>
+              </button>
+              <button
+                onClick={() => setShowQuickMenu((prev) => !prev)}
+                className="h-9 w-9 inline-flex items-center justify-center rounded-full border border-[var(--border)] app-muted hover:text-[var(--foreground)] hover:border-[var(--accent)]/50 transition-colors"
+                title="App menü"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5">
+                  <path d="M12 7a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM12 13.5A1.5 1.5 0 1 0 12 10.5a1.5 1.5 0 0 0 0 3ZM12 20a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z" />
                 </svg>
-            </button>
+              </button>
+            </div>
 
             {/* Középen: Progress */}
-            <span className="text-xs font-bold text-slate-500 dark:text-slate-400 tracking-wide flex flex-col items-center leading-tight">
-                <span className="text-emerald-500 uppercase text-[10px]">
+            <span className="text-xs font-bold app-muted tracking-wide flex flex-col items-center leading-tight">
+                <span className="text-[var(--accent)] uppercase text-[10px]">
                   {detail?.session.plan_name
                     ? `${detail.session.plan_name}${detail.session.day_name ? ` - ${detail.session.day_name}` : ""}`
                     : "Szabad edzés"}
@@ -389,96 +409,77 @@ export default function ActiveWorkoutPage() {
             {/* Jobbra: Befejezés */}
             <button 
                 onClick={finishWorkout}
-                className="text-emerald-600 dark:text-emerald-500 hover:text-emerald-500 dark:hover:text-emerald-400 transition-colors"
+                className="text-[var(--accent)] hover:text-[var(--accent-strong)] transition-colors"
             >
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-7 h-7">
                   <path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" />
                 </svg>
             </button>
+
+            {showQuickMenu && (
+              <div className="absolute left-4 top-[calc(100%+8px)] z-30 w-48 rounded-lg border border-[var(--border)] bg-[var(--background)]/95 backdrop-blur p-1 shadow-lg shadow-black/10">
+                <button onClick={() => { setShowQuickMenu(false); void handleQuickNavigate("/dashboard"); }} className="w-full text-left px-3 py-2 rounded-md text-sm text-[var(--foreground)] hover:bg-[color:color-mix(in_oklab,var(--surface)_88%,transparent)]">Dashboard</button>
+                <button onClick={() => { setShowQuickMenu(false); void handleQuickNavigate("/workout"); }} className="w-full text-left px-3 py-2 rounded-md text-sm text-[var(--foreground)] hover:bg-[color:color-mix(in_oklab,var(--surface)_88%,transparent)]">Edzés választó</button>
+                <button onClick={() => { setShowQuickMenu(false); void handleQuickNavigate("/planner"); }} className="w-full text-left px-3 py-2 rounded-md text-sm text-[var(--foreground)] hover:bg-[color:color-mix(in_oklab,var(--surface)_88%,transparent)]">Tervező</button>
+                <button onClick={() => { setShowQuickMenu(false); void handleQuickNavigate("/history"); }} className="w-full text-left px-3 py-2 rounded-md text-sm text-[var(--foreground)] hover:bg-[color:color-mix(in_oklab,var(--surface)_88%,transparent)]">History</button>
+              </div>
+            )}
         </div>
 
-        {/* --- TARTALOM --- */}
-        {showOverview ? (
-            // ÁTTEKINTŐ NÉZET
-            <div className="flex-1 overflow-y-auto p-4 space-y-4 animate-in fade-in slide-in-from-left-4 duration-200">
-                <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-4">Edzés áttekintése</h3>
-                <div className="space-y-2">
-                    {groupedSets.map((group, idx) => (
-                        <button 
-                            key={idx} 
-                            onClick={() => { 
-                                setCurrentExerciseIndex(idx); 
-                                setShowOverview(false); 
-                            }}
-                            className={`w-full text-left p-4 rounded-xl border transition-all ${idx === currentExerciseIndex ? "bg-emerald-100 dark:bg-emerald-900/20 border-emerald-500/50 text-emerald-700 dark:text-emerald-400" : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"}`}
-                        >
-                            <div className="flex justify-between items-center">
-                                <span className="font-semibold">{group.name}</span>
-                                <span className="text-xs text-slate-500">{group.sets.length} szett</span>
-                            </div>
-                        </button>
-                    ))}
-                </div>
-
-                {/* Új gyakorlat hozzáadása az áttekintőben */}
-                <div className="pt-6 border-t border-slate-200 dark:border-slate-800 mt-4">
-                    <label className="text-xs text-slate-500 uppercase font-bold mb-2 block">Új gyakorlat hozzáadása</label>
-                    <div className="flex gap-2">
-                        <select 
-                            className="flex-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-300 rounded-lg px-3 py-3 text-sm outline-none focus:border-emerald-500 transition-colors"
-                            value={selectedNewExerciseId}
-                            onChange={(e) => setSelectedNewExerciseId(e.target.value === "" ? "" : Number(e.target.value))}
-                        >
-                            <option value="">Válassz gyakorlatot...</option>
-                            {allExercises.map(ex => (
-                                <option key={ex.id} value={ex.id}>{ex.name}</option>
-                            ))}
-                        </select>
-                        <button 
-                            onClick={() => { handleAddNewExercise(); setShowOverview(false); }}
-                            disabled={!selectedNewExerciseId || addingSet}
-                            className="bg-emerald-600 text-white px-4 rounded-lg font-bold disabled:opacity-50 hover:bg-emerald-500"
-                        >
-                            +
-                        </button>
-                    </div>
-                </div>
-            </div>
-        ) : (
-            // LOGBOOK NÉZET (Listás)
-            !currentGroup ? (
-                <div className="flex-1 flex flex-col items-center justify-center text-slate-500 space-y-4">
-                    <p>Még nincsenek gyakorlatok ebben az edzésben.</p>
-                    <button onClick={() => setShowOverview(true)} className="text-emerald-500 underline">Gyakorlat hozzáadása</button>
-                </div>
-            ) : (
-                <div 
-                    className="flex-1 flex flex-col overflow-y-auto pb-20"
-                    onTouchStart={onTouchStart}
-                    onTouchMove={onTouchMove}
-                    onTouchEnd={onTouchEnd}
+        {groupedSets.length > 0 && (
+          <div className="border-b border-[var(--border)] bg-[var(--background)]/88 backdrop-blur-sm px-3 py-2 overflow-x-auto">
+            <div className="flex items-center gap-2 min-w-max">
+              {groupedSets.map((group, idx) => (
+                <button
+                  key={`${group.name}-${idx}`}
+                  onClick={() => setCurrentExerciseIndex(idx)}
+                  className={`h-8 px-3 rounded-full border text-xs font-semibold transition-colors ${
+                    idx === currentExerciseIndex
+                      ? "border-[var(--accent)]/50 text-[var(--accent)] bg-[color:color-mix(in_oklab,var(--accent)_12%,transparent)]"
+                      : "border-[var(--border)] text-[var(--foreground)] hover:border-[var(--accent)]/40 hover:text-[var(--accent)]"
+                  }`}
                 >
+                  {idx + 1}. {group.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* --- TARTALOM --- */}
+        {!currentGroup ? (
+          <div className="flex-1 flex flex-col items-center justify-center app-muted space-y-4">
+            <p>Még nincsenek gyakorlatok ebben az edzésben.</p>
+            <button onClick={() => setShowOverview(true)} className="text-[var(--accent)] underline">Gyakorlat hozzáadása</button>
+          </div>
+        ) : (
+            <div 
+                className={`flex-1 flex flex-col overflow-y-auto pb-20 transition-[padding] duration-200 ${showOverview ? "md:pr-[22rem]" : ""}`}
+                onTouchStart={onTouchStart}
+                onTouchMove={onTouchMove}
+                onTouchEnd={onTouchEnd}
+            >
                     
                     {/* --- GYAKORLAT NAVIGÁTOR --- */}
-                    <div className="flex items-center justify-between p-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50 sticky top-0 z-10 backdrop-blur-sm">
+                    <div className="flex items-center justify-between p-4 border-b border-[var(--border)] bg-[var(--surface)]/65 sticky top-0 z-10 backdrop-blur-sm">
                         <button 
                             onClick={prevExercise} 
                             disabled={currentExerciseIndex === 0}
-                            className="p-2 rounded-full text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white disabled:opacity-30 transition-colors"
+                            className="p-2 rounded-full app-muted hover:text-[var(--foreground)] disabled:opacity-30 transition-colors"
                         >
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-6 h-6">
                               <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" />
                             </svg>
                         </button>
 
-                        <h2 className="text-xl font-bold text-slate-900 dark:text-white text-center leading-tight px-2">
+                        <h2 className="text-xl font-bold text-[var(--foreground)] text-center leading-tight px-2">
                             {currentGroup.name}
                         </h2>
 
                         <button 
                             onClick={nextExercise} 
                             disabled={currentExerciseIndex >= groupedSets.length - 1}
-                            className="p-2 rounded-full text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white disabled:opacity-30 transition-colors"
+                            className="p-2 rounded-full app-muted hover:text-[var(--foreground)] disabled:opacity-30 transition-colors"
                         >
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-6 h-6">
                               <path strokeLinecap="round" strokeLinejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
@@ -487,9 +488,9 @@ export default function ActiveWorkoutPage() {
                     </div>
 
                     {/* --- SZETTEK LISTÁJA --- */}
-                    <div className="divide-y divide-slate-200 dark:divide-slate-800">
+                    <div className="divide-y divide-[var(--border)]">
                         {/* Fejléc sor */}
-                        <div className="grid grid-cols-[3rem_1fr_1fr_1fr_3rem] gap-2 px-4 py-2 text-[10px] uppercase font-bold text-slate-500 tracking-wider text-center">
+                        <div className="grid grid-cols-[3rem_1fr_1fr_1fr_3rem] gap-2 px-4 py-2 text-[10px] uppercase font-bold app-muted tracking-wider text-center">
                             <div>Szett</div>
                             <div>Súly</div>
                             <div>Ism.</div>
@@ -505,15 +506,15 @@ export default function ActiveWorkoutPage() {
                             return (
                                 <div 
                                     key={set.id} 
-                                    className={`grid grid-cols-[3rem_1fr_1fr_1fr_3rem] gap-2 px-4 py-3 items-center transition-colors ${isActive ? 'bg-slate-100 dark:bg-slate-900' : ''}`}
+                                    className={`grid grid-cols-[3rem_1fr_1fr_1fr_3rem] gap-2 px-4 py-3 items-center transition-colors ${isActive ? 'bg-[color:color-mix(in_oklab,var(--surface)_88%,transparent)]' : ''}`}
                                 >
                                     {/* Sorszám + History */}
                                     <div className="flex flex-col items-center justify-center">
-                                        <span className={`text-lg font-bold font-mono ${isCompleted ? 'text-emerald-600 dark:text-emerald-500' : 'text-slate-400'}`}>
+                                        <span className={`text-lg font-bold font-mono ${isCompleted ? 'text-[var(--accent)]' : 'app-muted'}`}>
                                             {idx + 1}
                                         </span>
                                         {prevSet && (
-                                            <span className="text-[10px] text-slate-600 whitespace-nowrap">
+                                            <span className="text-[10px] app-muted whitespace-nowrap">
                                                 {prevSet.weight}x{prevSet.reps}
                                             </span>
                                         )}
@@ -522,9 +523,9 @@ export default function ActiveWorkoutPage() {
                                     {/* Súly */}
                                     <button
                                         onClick={() => openNumpad(set, "weight")}
-                                        className={`h-12 rounded-lg font-bold text-xl flex items-center justify-center transition-all ${
-                                            set.weight !== null ? 'text-slate-900 dark:text-white bg-slate-200 dark:bg-slate-800' : 'text-slate-400 dark:text-slate-600 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800'
-                                        } ${isActive && activeField === 'weight' ? 'ring-2 ring-emerald-500 bg-slate-200 dark:bg-slate-800' : ''}`}
+                                        className={`h-12 rounded-lg font-bold text-xl flex items-center justify-center transition-all border ${
+                                            set.weight !== null ? 'text-[var(--foreground)] border-[var(--border)] bg-[color:color-mix(in_oklab,var(--surface)_90%,transparent)]' : 'app-muted border-[var(--border)] bg-transparent'
+                                        } ${isActive && activeField === 'weight' ? 'ring-2 ring-[var(--accent)]' : ''}`}
                                     >
                                         {set.weight !== null ? set.weight : '-'}
                                     </button>
@@ -532,9 +533,9 @@ export default function ActiveWorkoutPage() {
                                     {/* Ismétlés */}
                                     <button
                                         onClick={() => openNumpad(set, "reps")}
-                                        className={`h-12 rounded-lg font-bold text-xl flex items-center justify-center transition-all ${
-                                            set.reps !== null ? 'text-slate-900 dark:text-white bg-slate-200 dark:bg-slate-800' : 'text-slate-400 dark:text-slate-600 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800'
-                                        } ${isActive && activeField === 'reps' ? 'ring-2 ring-emerald-500 bg-slate-200 dark:bg-slate-800' : ''}`}
+                                        className={`h-12 rounded-lg font-bold text-xl flex items-center justify-center transition-all border ${
+                                            set.reps !== null ? 'text-[var(--foreground)] border-[var(--border)] bg-[color:color-mix(in_oklab,var(--surface)_90%,transparent)]' : 'app-muted border-[var(--border)] bg-transparent'
+                                        } ${isActive && activeField === 'reps' ? 'ring-2 ring-[var(--accent)]' : ''}`}
                                     >
                                         {set.reps !== null ? set.reps : '-'}
                                     </button>
@@ -542,9 +543,9 @@ export default function ActiveWorkoutPage() {
                                     {/* RIR */}
                                     <button
                                         onClick={() => openNumpad(set, "rir")}
-                                        className={`h-12 rounded-lg font-bold text-xl flex items-center justify-center transition-all ${
-                                            set.rir !== null ? 'text-slate-900 dark:text-white bg-slate-200 dark:bg-slate-800' : 'text-slate-400 dark:text-slate-600 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800'
-                                        } ${isActive && activeField === 'rir' ? 'ring-2 ring-emerald-500 bg-slate-200 dark:bg-slate-800' : ''}`}
+                                        className={`h-12 rounded-lg font-bold text-xl flex items-center justify-center transition-all border ${
+                                            set.rir !== null ? 'text-[var(--foreground)] border-[var(--border)] bg-[color:color-mix(in_oklab,var(--surface)_90%,transparent)]' : 'app-muted border-[var(--border)] bg-transparent'
+                                        } ${isActive && activeField === 'rir' ? 'ring-2 ring-[var(--accent)]' : ''}`}
                                     >
                                         {set.rir !== null ? set.rir : '-'}
                                     </button>
@@ -553,7 +554,7 @@ export default function ActiveWorkoutPage() {
                                     <div className="flex justify-center">
                                         <button 
                                             onClick={() => handleRowCheck(set)}
-                                            className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all active:scale-90 ${isCompleted ? 'bg-emerald-600 text-white dark:bg-emerald-500 dark:text-slate-900 shadow-lg shadow-emerald-900/20' : 'bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-600 hover:bg-slate-300 dark:hover:bg-slate-700'}`}
+                                            className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all active:scale-90 border ${isCompleted ? 'border-[var(--accent)] text-[var(--accent)] bg-[color:color-mix(in_oklab,var(--accent)_10%,transparent)]' : 'border-[var(--border)] app-muted hover:text-[var(--foreground)]'}`}
                                         >
                                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={3} stroke="currentColor" className="w-5 h-5">
                                                 <path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" />
@@ -569,15 +570,66 @@ export default function ActiveWorkoutPage() {
                     <div className="p-4">
                         <button 
                             onClick={() => handleAddSet(currentGroup.sets[0].exercise_id)}
-                            className="w-full py-3 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-500 hover:border-emerald-500/50 hover:bg-slate-50 dark:hover:bg-slate-900 transition-all flex items-center justify-center gap-2 text-sm font-semibold"
+                            className="w-full py-3 rounded-xl border border-dashed border-[var(--border)] app-muted hover:text-[var(--accent)] hover:border-[var(--accent)]/50 transition-all flex items-center justify-center gap-2 text-sm font-semibold"
                         >
                             + Szett hozzáadása
                         </button>
                     </div>
 
                     <div className="h-64"></div> {/* Spacer */}
+            </div>
+        )}
+
+        {showOverview && (
+          <div className="pointer-events-none absolute inset-0 z-30">
+            <div className="pointer-events-auto absolute inset-x-0 bottom-0 max-h-[58dvh] overflow-y-auto rounded-t-2xl border-t border-[var(--border)] bg-[var(--background)]/96 backdrop-blur-xl p-4 space-y-4 animate-in slide-in-from-bottom duration-200 md:inset-y-0 md:right-0 md:left-auto md:w-[22rem] md:max-h-none md:rounded-none md:border-t-0 md:border-l">
+              <div className="mx-auto h-1.5 w-14 rounded-full bg-[var(--border)] md:hidden" />
+              <div className="flex items-center justify-between">
+                <h3 className="text-lg font-bold text-[var(--foreground)]">Edzés áttekintése</h3>
+                <button onClick={() => setShowOverview(false)} className="app-muted hover:text-[var(--foreground)] text-sm">Bezárás</button>
+              </div>
+              <div className="space-y-2">
+                {groupedSets.map((group, idx) => (
+                  <button
+                    key={idx}
+                    onClick={() => {
+                      setCurrentExerciseIndex(idx);
+                      setShowOverview(false);
+                    }}
+                    className={`w-full text-left p-4 rounded-xl border transition-all ${idx === currentExerciseIndex ? "border-[var(--accent)]/50 text-[var(--accent)] bg-[color:color-mix(in_oklab,var(--accent)_12%,transparent)]" : "border-[var(--border)] text-[var(--foreground)] hover:bg-[color:color-mix(in_oklab,var(--surface)_84%,transparent)]"}`}
+                  >
+                    <div className="flex justify-between items-center">
+                      <span className="font-semibold">{group.name}</span>
+                      <span className="text-xs app-muted">{group.sets.length} szett</span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+
+              <div className="pt-4 border-t border-[var(--border)]">
+                <label className="text-xs app-muted uppercase font-bold mb-2 block">Új gyakorlat hozzáadása</label>
+                <div className="flex gap-2">
+                  <select
+                    className="flex-1 app-input text-sm"
+                    value={selectedNewExerciseId}
+                    onChange={(e) => setSelectedNewExerciseId(e.target.value === "" ? "" : Number(e.target.value))}
+                  >
+                    <option value="">Válassz gyakorlatot...</option>
+                    {allExercises.map((ex) => (
+                      <option key={ex.id} value={ex.id}>{ex.name}</option>
+                    ))}
+                  </select>
+                  <button
+                    onClick={() => { void handleAddNewExercise(); setShowOverview(false); }}
+                    disabled={!selectedNewExerciseId || addingSet}
+                    className="app-btn-primary px-4 rounded-lg font-bold disabled:opacity-50"
+                  >
+                    +
+                  </button>
                 </div>
-            )
+              </div>
+            </div>
+          </div>
         )}
 
         <NumpadDrawer 

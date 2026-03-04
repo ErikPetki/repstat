@@ -87,6 +87,8 @@ export default function PlannerPage() {
   const [isRenamingPlan, setIsRenamingPlan] = useState(false);
   const [renamingPlanName, setRenamingPlanName] = useState("");
   const planMenuRef = useRef<HTMLDivElement | null>(null);
+  const draggedItemIdRef = useRef<string | null>(null);
+  const dropIndicatorRef = useRef<{ targetId: string; position: "top" | "bottom" } | null>(null);
 
   const muscleGroupsById = useMemo(
     () => new Map(muscleGroups.map((mg) => [mg.id, mg.name])),
@@ -541,12 +543,15 @@ export default function PlannerPage() {
   // --- Drag and Drop Handlers ---
 
   const handleDragStart = (e: React.DragEvent, itemId: string) => {
+    draggedItemIdRef.current = itemId;
     setDraggedItemId(itemId);
     e.dataTransfer.effectAllowed = "move";
     // Opcionális: itt beállíthatnánk egyedi drag képet
   };
 
   const handleDragEnd = () => {
+    draggedItemIdRef.current = null;
+    dropIndicatorRef.current = null;
     setDraggedItemId(null);
     setDropIndicator(null);
   };
@@ -555,9 +560,11 @@ export default function PlannerPage() {
     e.preventDefault();
     e.dataTransfer.dropEffect = "move";
 
-    if (!draggedItemId || !selectedPlanDetail || activeDayId === null) return;
+    const activeDraggedItemId = draggedItemIdRef.current ?? draggedItemId;
+    if (!activeDraggedItemId || !selectedPlanDetail || activeDayId === null) return;
 
-    if (draggedItemId === targetId) {
+    if (activeDraggedItemId === targetId) {
+      dropIndicatorRef.current = null;
       setDropIndicator(null);
       return;
     }
@@ -581,7 +588,7 @@ export default function PlannerPage() {
       }
     });
 
-    const draggedIndex = visualItems.indexOf(draggedItemId);
+    const draggedIndex = visualItems.indexOf(activeDraggedItemId);
     const targetIndex = visualItems.indexOf(targetId);
 
     if (draggedIndex === -1 || targetIndex === -1) return;
@@ -591,11 +598,13 @@ export default function PlannerPage() {
     const position = e.clientY < midY ? "top" : "bottom";
 
     if (targetIndex === draggedIndex + 1 && position === "top") {
+      dropIndicatorRef.current = null;
       setDropIndicator(null);
       return;
     }
 
     if (targetIndex === draggedIndex - 1 && position === "bottom") {
+      dropIndicatorRef.current = null;
       setDropIndicator(null);
       return;
     }
@@ -604,7 +613,9 @@ export default function PlannerPage() {
       dropIndicator?.targetId !== targetId ||
       dropIndicator?.position !== position
     ) {
-      setDropIndicator({ targetId, position });
+      const nextIndicator = { targetId, position } as const;
+      dropIndicatorRef.current = nextIndicator;
+      setDropIndicator(nextIndicator);
     }
   };
 
@@ -613,18 +624,34 @@ export default function PlannerPage() {
     e.dataTransfer.dropEffect = "move";
   };
 
-  const handleDrop = async (e: React.DragEvent, dayId: number) => {
+  const handleDrop = async (
+    e: React.DragEvent,
+    dayId: number,
+    explicitTargetId?: string,
+    explicitPosition?: "top" | "bottom"
+  ) => {
     e.preventDefault();
-    
+
+    const activeDraggedItemId = draggedItemIdRef.current;
+    const activeDropIndicator = dropIndicatorRef.current;
+    const targetItemId: string | null = explicitTargetId ?? activeDropIndicator?.targetId ?? null;
+    let position: "top" | "bottom" | null = explicitPosition ?? activeDropIndicator?.position ?? null;
+
+    if (targetItemId && !position) {
+      const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+      const midY = rect.top + rect.height / 2;
+      position = e.clientY < midY ? "top" : "bottom";
+    }
+
     // Ha nincs dropIndicator (pl. nem valid helyre húztuk), akkor nem csinálunk semmit
-    if (!draggedItemId || !dropIndicator) {
+    if (!activeDraggedItemId || !targetItemId || !position) {
+      dropIndicatorRef.current = null;
       setDropIndicator(null);
       return;
     }
 
-    const { targetId: targetItemId, position } = dropIndicator;
-
-    if (draggedItemId === targetItemId) {
+    if (activeDraggedItemId === targetItemId) {
+      dropIndicatorRef.current = null;
       setDropIndicator(null);
       return;
     }
@@ -647,7 +674,7 @@ export default function PlannerPage() {
       }
     };
 
-    const draggedExercises = getExercisesForId(draggedItemId);
+    const draggedExercises = getExercisesForId(activeDraggedItemId);
     const targetExercises = getExercisesForId(targetItemId);
 
     if (draggedExercises.length === 0 || targetExercises.length === 0) return;
@@ -668,6 +695,8 @@ export default function PlannerPage() {
         const updatedDays = selectedPlanDetail.days.map(d => d.id === dayId ? { ...d, exercises: updatedExercises } : d);
         setSelectedPlanDetail({ ...selectedPlanDetail, days: updatedDays });
       }
+      draggedItemIdRef.current = null;
+      dropIndicatorRef.current = null;
       setDraggedItemId(null);
       setDropIndicator(null);
     };
@@ -899,10 +928,12 @@ export default function PlannerPage() {
                                     elements.push(
                                       <div 
                                         key={`drop-top-${itemId}`} 
-                                        className="h-12 border border-dashed border-emerald-500/40 bg-emerald-500/10 rounded-lg my-1 animate-in fade-in" 
+                                        className="my-2 px-2 animate-in fade-in duration-150" 
                                       onDragOver={handleIndicatorDragOver}
-                                        onDrop={(e) => handleDrop(e, activeDay.id)}
-                                      />
+                                        onDrop={(e) => handleDrop(e, activeDay.id, itemId, "top")}
+                                      >
+                                        <div className="planner-drop-line" />
+                                      </div>
                                     );
                                   }
 
@@ -913,8 +944,8 @@ export default function PlannerPage() {
                                       onDragStart={(e) => handleDragStart(e, itemId)}
                                       onDragEnd={handleDragEnd}
                                       onDragOver={(e) => handleDragOver(e, itemId)}
-                                      onDrop={(e) => handleDrop(e, activeDay.id)}
-                                      className={`exercise-row group flex items-center justify-between py-2 px-2 rounded-lg transition-colors cursor-pointer ${isSelected ? "border border-[var(--accent)]/50 text-[var(--foreground)]" : "hover:bg-[color:color-mix(in_oklab,var(--surface)_84%,transparent)]"} ${draggedItemId === itemId ? 'opacity-50' : ''}`}
+                                      onDrop={(e) => handleDrop(e, activeDay.id, itemId)}
+                                      className={`planner-item exercise-row group flex items-center justify-between py-2 px-2 rounded-lg transition-colors cursor-pointer ${isSelected ? "border border-[var(--accent)]/50 text-[var(--foreground)]" : "hover:bg-[color:color-mix(in_oklab,var(--surface)_84%,transparent)]"} ${draggedItemId === itemId ? 'planner-item-dragging' : ''}`}
                                       style={{ viewTransitionName: itemId } as any}
                                       onClick={(e) => {
                                         const groupIds = group.map(ex => ex.id);
@@ -945,10 +976,12 @@ export default function PlannerPage() {
                                     elements.push(
                                       <div 
                                         key={`drop-bottom-${itemId}`} 
-                                        className="h-12 border border-dashed border-emerald-500/40 bg-emerald-500/10 rounded-lg my-1 animate-in fade-in" 
+                                        className="my-2 px-2 animate-in fade-in duration-150" 
                                         onDragOver={handleIndicatorDragOver}
-                                        onDrop={(e) => handleDrop(e, activeDay.id)}
-                                      />
+                                        onDrop={(e) => handleDrop(e, activeDay.id, itemId, "bottom")}
+                                      >
+                                        <div className="planner-drop-line" />
+                                      </div>
                                     );
                                   }
                                 }
@@ -964,10 +997,12 @@ export default function PlannerPage() {
                                     elements.push(
                                       <div 
                                         key={`drop-top-${itemId}`} 
-                                        className="h-12 border border-dashed border-emerald-500/40 bg-emerald-500/10 rounded-lg my-1 animate-in fade-in" 
+                                        className="my-2 px-2 animate-in fade-in duration-150" 
                                         onDragOver={handleIndicatorDragOver}
-                                        onDrop={(e) => handleDrop(e, activeDay.id)}
-                                      />
+                                        onDrop={(e) => handleDrop(e, activeDay.id, itemId, "top")}
+                                      >
+                                        <div className="planner-drop-line" />
+                                      </div>
                                     );
                                   }
 
@@ -978,8 +1013,8 @@ export default function PlannerPage() {
                                       onDragStart={(e) => handleDragStart(e, itemId)}
                                       onDragEnd={handleDragEnd}
                                       onDragOver={(e) => handleDragOver(e, itemId)}
-                                      onDrop={(e) => handleDrop(e, activeDay.id)}
-                                      className={`exercise-row group flex items-center justify-between py-2 px-2 rounded-lg transition-colors cursor-pointer ${isSelected ? "border border-[var(--accent)]/50 text-[var(--foreground)]" : "hover:bg-[color:color-mix(in_oklab,var(--surface)_84%,transparent)]"} ${draggedItemId === itemId ? 'opacity-50' : ''}`}
+                                      onDrop={(e) => handleDrop(e, activeDay.id, itemId)}
+                                      className={`planner-item exercise-row group flex items-center justify-between py-2 px-2 rounded-lg transition-colors cursor-pointer ${isSelected ? "border border-[var(--accent)]/50 text-[var(--foreground)]" : "hover:bg-[color:color-mix(in_oklab,var(--surface)_84%,transparent)]"} ${draggedItemId === itemId ? 'planner-item-dragging' : ''}`}
                                       style={{ viewTransitionName: itemId } as any}
                                       onClick={(e) => handleToggleExerciseSelection(exercise.id, e.currentTarget)}
                                     >
@@ -1000,10 +1035,12 @@ export default function PlannerPage() {
                                     elements.push(
                                       <div 
                                         key={`drop-bottom-${itemId}`} 
-                                        className="h-12 border border-dashed border-emerald-500/40 bg-emerald-500/10 rounded-lg my-1 animate-in fade-in" 
+                                        className="my-2 px-2 animate-in fade-in duration-150" 
                                         onDragOver={handleIndicatorDragOver}
-                                        onDrop={(e) => handleDrop(e, activeDay.id)}
-                                      />
+                                        onDrop={(e) => handleDrop(e, activeDay.id, itemId, "bottom")}
+                                      >
+                                        <div className="planner-drop-line" />
+                                      </div>
                                     );
                                   }
                                 }
@@ -1015,44 +1052,51 @@ export default function PlannerPage() {
 
                         {/* Gyakorlat hozzáadása */}
                         {addingExerciseDayId === activeDay.id ? (
-                          <div className="flex gap-2 animate-in fade-in slide-in-from-top-2 mt-2">
-                            <select
-                              value={newExerciseByDay[activeDay.id] ?? ""}
-                              onChange={(event) =>
-                                setNewExerciseByDay((prev) => ({
-                                  ...prev,
-                                  [activeDay.id]:
-                                    event.target.value === "" ? "" : Number(event.target.value),
-                                }))
-                              }
-                              className="flex-1 app-input text-sm"
-                              autoFocus
-                            >
-                              <option value="">Válassz gyakorlatot...</option>
-                              {allExercises.map((exercise) => (
-                                <option key={exercise.id} value={exercise.id}>
-                                  {exercise.name}
-                                </option>
-                              ))}
-                            </select>
-                            <button
-                              type="button"
-                              onClick={() => handleAddExerciseToDay(activeDay.id)}
-                              disabled={saving || !newExerciseByDay[activeDay.id]}
-                              className="px-3 py-2 rounded-lg app-btn-primary text-sm font-semibold disabled:opacity-50"
-                            >
-                              OK
-                            </button>
-                            <button type="button" onClick={() => setAddingExerciseDayId(null)} className="px-3 py-2 rounded-lg app-btn-secondary text-sm">Mégse</button>
+                          <div className="animate-in fade-in slide-in-from-top-2 mt-2 space-y-2">
+                            <p className="text-[11px] app-muted uppercase tracking-wide">Új gyakorlat a naphoz</p>
+                            <div className="flex gap-2">
+                              <select
+                                value={newExerciseByDay[activeDay.id] ?? ""}
+                                onChange={(event) =>
+                                  setNewExerciseByDay((prev) => ({
+                                    ...prev,
+                                    [activeDay.id]:
+                                      event.target.value === "" ? "" : Number(event.target.value),
+                                  }))
+                                }
+                                className="flex-1 app-input text-sm"
+                                autoFocus
+                              >
+                                <option value="">Válassz gyakorlatot...</option>
+                                {allExercises.map((exercise) => (
+                                  <option key={exercise.id} value={exercise.id}>
+                                    {exercise.name}
+                                  </option>
+                                ))}
+                              </select>
+                              <button
+                                type="button"
+                                onClick={() => handleAddExerciseToDay(activeDay.id)}
+                                disabled={saving || !newExerciseByDay[activeDay.id]}
+                                className="px-3 py-2 rounded-lg app-btn-primary text-sm font-semibold disabled:opacity-50"
+                              >
+                                Hozzáad
+                              </button>
+                              <button type="button" onClick={() => setAddingExerciseDayId(null)} className="px-3 py-2 rounded-lg app-btn-secondary text-sm">Mégse</button>
+                            </div>
                           </div>
                         ) : (
-                          <button
-                            type="button"
-                            onClick={() => setAddingExerciseDayId(activeDay.id)}
-                            className="w-full py-2 mt-2 border border-dashed border-[var(--border)] rounded-lg app-muted text-xs hover:text-[var(--accent)] hover:border-[var(--accent)]/50 transition-colors"
-                          >
-                            + Gyakorlat hozzáadása
-                          </button>
+                          <div className="mt-3 planner-add-row">
+                            <div className="planner-add-line" />
+                            <button
+                              type="button"
+                              onClick={() => setAddingExerciseDayId(activeDay.id)}
+                              className="planner-add-trigger text-xs app-muted whitespace-nowrap"
+                            >
+                              + Gyakorlat hozzáadása
+                            </button>
+                            <div className="planner-add-line" />
+                          </div>
                         )}
                       </div>
                     );
