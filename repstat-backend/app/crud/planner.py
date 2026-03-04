@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.models.planner import WorkoutPlan, PlanDay, PlanExercise
 from app.schemas.planner import (
     WorkoutPlanCreate,
+    WorkoutPlanUpdate,
     PlanDayCreate,
     PlanExerciseCreate,
 )
@@ -60,6 +61,22 @@ def get_plan_by_id(
         )
         .first()
     )
+
+
+def update_workout_plan(
+    db: Session,
+    *,
+    plan: WorkoutPlan,
+    plan_in: WorkoutPlanUpdate,
+) -> WorkoutPlan:
+    if plan_in.name is not None:
+        plan.name = plan_in.name
+    if plan_in.description is not None:
+        plan.description = plan_in.description
+
+    db.commit()
+    db.refresh(plan)
+    return plan
 
 
 # --------- PlanDay ---------

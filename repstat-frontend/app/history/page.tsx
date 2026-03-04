@@ -83,32 +83,32 @@ export default function HistoryPage() {
             placeholder="Keresés..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full rounded-lg px-3 py-2 bg-white dark:bg-slate-900 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm"
+            className="app-input text-sm"
           />
 
           {filteredSessions.length === 0 ? (
-            <p className="text-slate-500 text-center py-8">
+            <p className="app-muted text-center py-8">
               {searchTerm ? "Nincs találat." : "Nincsenek még rögzített edzéseid."}
             </p>
           ) : (
-            <ul className="divide-y divide-slate-200 dark:divide-slate-800">
+            <ul className="divide-y divide-[var(--border)]">
               {filteredSessions.map((session) => (
                 <li
                   key={session.id}
-                  className="group flex items-center justify-between px-3 py-3 text-sm hover:bg-slate-100 dark:hover:bg-slate-900/50 transition-colors"
+                  className="group flex items-center justify-between px-3 py-3 text-sm hover:bg-[color:color-mix(in_oklab,var(--surface)_84%,transparent)] transition-colors"
                 >
                   <Link
                     href={`/history/${session.id}`}
                     className="flex-1 flex items-center justify-between mr-3"
                   >
-                    <span className="font-semibold text-slate-900 dark:text-white">
+                    <span className="font-semibold text-[var(--foreground)]">
                       {session.plan_name
                         ? `${session.plan_name}${
                             session.day_name ? ` - ${session.day_name}` : ""
                           }`
                         : "Szabad edzés"}
                     </span>
-                    <span className="text-xs text-slate-500">
+                    <span className="text-xs app-muted">
                       {new Date(session.session_date).toLocaleDateString(
                         "hu-HU",
                         {

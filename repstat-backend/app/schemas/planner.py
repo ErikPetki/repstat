@@ -29,6 +29,11 @@ class WorkoutPlanCreate(WorkoutPlanBase):
     pass
 
 
+class WorkoutPlanUpdate(BaseModel):
+    name: Optional[str] = None
+    description: Optional[str] = None
+
+
 class PlanDayCreate(PlanDayBase):
     pass
 

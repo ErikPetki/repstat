@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AppShell } from "@/components/layout/AppShell";
@@ -38,6 +38,11 @@ interface PlanDayWithExercises extends PlanDay {
 
 interface WorkoutPlanDetail extends WorkoutPlan {
   days: PlanDayWithExercises[];
+}
+
+interface WorkoutPlanUpdate {
+  name?: string;
+  description?: string | null;
 }
 
 interface Exercise {
@@ -78,6 +83,10 @@ export default function PlannerPage() {
   const [menuPosition, setMenuPosition] = useState<{ top: number; left: number } | null>(null);
   const [draggedItemId, setDraggedItemId] = useState<string | null>(null);
   const [dropIndicator, setDropIndicator] = useState<{ targetId: string; position: "top" | "bottom" } | null>(null);
+  const [isPlanMenuOpen, setIsPlanMenuOpen] = useState(false);
+  const [isRenamingPlan, setIsRenamingPlan] = useState(false);
+  const [renamingPlanName, setRenamingPlanName] = useState("");
+  const planMenuRef = useRef<HTMLDivElement | null>(null);
 
   const muscleGroupsById = useMemo(
     () => new Map(muscleGroups.map((mg) => [mg.id, mg.name])),
@@ -150,9 +159,73 @@ export default function PlannerPage() {
     loadPlanDetail();
   }, [selectedPlanId]);
 
+  useEffect(() => {
+    if (selectedPlanDetail) {
+      setRenamingPlanName(selectedPlanDetail.name);
+    } else {
+      setRenamingPlanName("");
+    }
+    setIsPlanMenuOpen(false);
+    setIsRenamingPlan(false);
+  }, [selectedPlanDetail?.id, selectedPlanDetail?.name]);
+
+  useEffect(() => {
+    if (!isPlanMenuOpen) return;
+
+    const onDocMouseDown = (event: MouseEvent) => {
+      if (!planMenuRef.current) return;
+      if (!planMenuRef.current.contains(event.target as Node)) {
+        setIsPlanMenuOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", onDocMouseDown);
+    return () => document.removeEventListener("mousedown", onDocMouseDown);
+  }, [isPlanMenuOpen]);
+
   const handleBackToPlans = () => {
     router.push("/planner");
   };
+
+  async function handleRenamePlanSubmit(event: FormEvent) {
+    event.preventDefault();
+    if (!selectedPlanDetail) return;
+
+    const trimmed = renamingPlanName.trim();
+    if (!trimmed) return;
+    if (trimmed === selectedPlanDetail.name.trim()) {
+      setIsRenamingPlan(false);
+      return;
+    }
+
+    try {
+      setSaving(true);
+      setError(null);
+
+      const updated = await apiFetch<WorkoutPlan>(
+        `/planner/plans/${selectedPlanDetail.id}`,
+        {
+          method: "PUT",
+          auth: true,
+          body: {
+            name: trimmed,
+            description: selectedPlanDetail.description,
+          } satisfies WorkoutPlanUpdate,
+        }
+      );
+
+      setSelectedPlanDetail((prev) =>
+        prev ? { ...prev, name: updated.name, description: updated.description } : prev
+      );
+      await refreshPlans();
+      setIsRenamingPlan(false);
+    } catch (renameError) {
+      console.error(renameError);
+      setError("Nem sikerült átnevezni a tervet.");
+    } finally {
+      setSaving(false);
+    }
+  }
 
   async function handleCreatePlan(event: FormEvent) {
     event.preventDefault();
@@ -613,7 +686,50 @@ export default function PlannerPage() {
   };
 
   return (
-    <AppShell title="Edzésterv tervező">
+    <AppShell
+      title={selectedPlanDetail?.name ?? undefined}
+      headerActions={
+        selectedPlanDetail ? (
+          <div className="relative" ref={planMenuRef}>
+            <button
+              type="button"
+              onClick={() => setIsPlanMenuOpen((prev) => !prev)}
+              className="h-9 w-9 inline-flex items-center justify-center rounded-full border border-[var(--border)] app-muted hover:text-[var(--foreground)] hover:border-[var(--accent)]/50 transition-colors"
+              aria-label="Terv műveletek"
+              title="Terv műveletek"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="h-5 w-5">
+                <path d="M12 7a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM12 13.5A1.5 1.5 0 1 0 12 10.5a1.5 1.5 0 0 0 0 3ZM12 20a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z" />
+              </svg>
+            </button>
+            {isPlanMenuOpen && (
+              <div className="absolute right-0 mt-2 w-44 rounded-lg border border-[var(--border)] bg-[var(--background)]/95 backdrop-blur p-1 z-30 shadow-lg shadow-black/10">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsPlanMenuOpen(false);
+                    setIsRenamingPlan(true);
+                  }}
+                  className="w-full text-left px-3 py-2 rounded-md text-sm text-[var(--foreground)] hover:bg-[color:color-mix(in_oklab,var(--surface)_88%,transparent)]"
+                >
+                  Terv átnevezése
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsPlanMenuOpen(false);
+                    handleDeletePlan(selectedPlanDetail.id);
+                  }}
+                  className="w-full text-left px-3 py-2 rounded-md text-sm text-red-500 hover:bg-red-500/10"
+                >
+                  Terv törlése
+                </button>
+              </div>
+            )}
+          </div>
+        ) : null
+      }
+    >
       {error && (
         <p className="mb-4 text-sm text-red-400 bg-red-950/40 border border-red-800 rounded-lg px-3 py-2">
           {error}
@@ -621,19 +737,19 @@ export default function PlannerPage() {
       )}
 
       {loading ? (
-        <p className="text-slate-400 text-sm">Betöltés...</p>
+        <p className="app-muted text-sm">Betöltés...</p>
       ) : (
         <div>
           {!selectedPlanDetail ? (
             <div className="space-y-4 max-w-md mx-auto mt-10">
-            <h2 className="text-lg font-semibold text-center">Új terv létrehozása</h2>
+            <h2 className="text-lg font-semibold text-center text-[var(--foreground)]">Új terv létrehozása</h2>
             <form onSubmit={handleCreatePlan} className="pt-2">
               <input
                 type="text"
                 value={newPlanName}
                 onChange={(event) => setNewPlanName(event.target.value)}
                 placeholder="+ Új terv hozzáadása..."
-                className="w-full rounded-lg px-3 py-2 bg-transparent text-slate-400 border border-transparent hover:border-slate-700 focus:bg-slate-950 focus:border-slate-700 transition-colors text-sm"
+                className="app-input text-sm"
               />
               {newPlanName && (
                 <div className="space-y-2 mt-2 animate-in fade-in duration-200">
@@ -642,12 +758,12 @@ export default function PlannerPage() {
                     onChange={(event) => setNewPlanDescription(event.target.value)}
                     placeholder="Leírás (opcionális)"
                     rows={2}
-                    className="w-full rounded-lg px-3 py-2 bg-slate-950 text-white border border-slate-700 text-sm"
+                    className="app-input text-sm"
                   />
                   <button
                     type="submit"
                     disabled={saving || !newPlanName.trim()}
-                    className="w-full px-3 py-2 rounded-lg bg-emerald-500 text-slate-900 text-sm font-semibold disabled:bg-emerald-800"
+                    className="w-full px-3 py-2 app-btn-primary text-sm disabled:opacity-50"
                   >
                     Terv létrehozása
                   </button>
@@ -659,31 +775,56 @@ export default function PlannerPage() {
             <div>
               <section className="space-y-4">
                 <div>
-                  <div className="flex items-center justify-between">
-                    <h2 className="text-lg font-semibold">{selectedPlanDetail.name}</h2>
-                    <div className="flex items-center gap-2">
+                  {isRenamingPlan ? (
+                    <form onSubmit={handleRenamePlanSubmit} className="flex items-center gap-2 max-w-lg mb-2">
+                      <input
+                        type="text"
+                        value={renamingPlanName}
+                        onChange={(event) => setRenamingPlanName(event.target.value)}
+                        className="app-input text-sm"
+                        autoFocus
+                      />
                       <button
-                        onClick={() => handleDeletePlan(selectedPlanDetail.id)}
-                        className="text-xs px-3 py-1.5 rounded-lg bg-red-900/30 hover:bg-red-900/50 text-red-400 border border-red-900/50 transition-colors"
+                        type="submit"
+                        className="px-3 py-2 rounded-lg app-btn-primary text-sm"
+                        disabled={saving || !renamingPlanName.trim()}
                       >
-                        Terv törlése
+                        Mentés
                       </button>
-                    </div>
+                      <button
+                        type="button"
+                        className="px-3 py-2 rounded-lg app-btn-secondary text-sm"
+                        onClick={() => {
+                          setRenamingPlanName(selectedPlanDetail.name);
+                          setIsRenamingPlan(false);
+                        }}
+                      >
+                        Mégse
+                      </button>
+                    </form>
+                  ) : null}
+                  <div className="mt-2 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:gap-2 text-xs app-muted">
+                    {selectedPlanDetail.description && (
+                      <span>{selectedPlanDetail.description}</span>
+                    )}
+                    {selectedPlanDetail.description && (
+                      <span className="hidden sm:inline">•</span>
+                    )}
+                    <span>{selectedPlanDetail.days.length} nap</span>
+                    <span className="hidden sm:inline">•</span>
+                    <span>{selectedPlanDetail.days.reduce((sum, d) => sum + d.exercises.length, 0)} gyakorlat</span>
                   </div>
-                  {selectedPlanDetail.description && (
-                    <p className="text-sm text-slate-400 mt-1">{selectedPlanDetail.description}</p>
-                  )}
                 </div>
 
                 {/* Napok Navigációja (Text-only) */}
-                <div className="flex items-center gap-6 border-b border-slate-800 pb-2 overflow-x-auto">
+                <div className="sticky top-0 z-10 flex items-center gap-5 border-b border-[var(--border)] pb-2 pt-1 overflow-x-auto bg-transparent">
                   {selectedPlanDetail.days.slice().sort((a,b) => a.order_index - b.order_index).map(day => {
                     const isActive = activeDayId === day.id;
                     return (
                       <div key={day.id} className="flex items-center gap-2 shrink-0 group">
                         <button
                           onClick={() => setActiveDayId(day.id)}
-                          className={`text-sm transition-colors ${isActive ? 'font-bold text-emerald-500' : 'font-medium text-slate-400 hover:text-slate-200'}`}
+                          className={`text-sm transition-colors ${isActive ? 'font-bold text-[var(--accent)]' : 'font-medium app-muted hover:text-[var(--foreground)]'}`}
                         >
                           {day.name}
                         </button>
@@ -691,7 +832,7 @@ export default function PlannerPage() {
                           <button
                             type="button"
                             onClick={(e) => { e.stopPropagation(); handleDeleteDay(day.id); }}
-                            className="text-slate-600 hover:text-red-400 transition-colors p-1"
+                            className="app-muted hover:text-red-500 transition-colors p-1"
                             title="Nap törlése"
                           >
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-3.5 h-3.5"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
@@ -708,14 +849,14 @@ export default function PlannerPage() {
                         onChange={(event) => setNewDayName(event.target.value)}
                         onBlur={() => setIsAddingDay(false)}
                         placeholder="Nap neve..."
-                        className="w-24 bg-transparent text-sm font-medium text-white border-b border-emerald-500 outline-none placeholder:text-slate-600"
+                        className="w-24 bg-transparent text-sm font-medium text-[var(--foreground)] border-b border-[var(--accent)] outline-none placeholder:app-muted"
                         autoFocus
                       />
                     </form>
                   ) : (
                     <button
                       onClick={() => setIsAddingDay(true)}
-                      className="text-sm font-medium text-slate-500 hover:text-emerald-500 transition-colors shrink-0"
+                      className="text-sm font-medium app-muted hover:text-[var(--accent)] transition-colors shrink-0"
                       title="Új nap hozzáadása"
                     >
                       + Új nap
@@ -728,7 +869,7 @@ export default function PlannerPage() {
                   {(() => {
                     const activeDay = selectedPlanDetail.days.find(d => d.id === activeDayId);
                     if (!activeDay) {
-                      return <p className="text-sm text-slate-500">Válassz egy napot a szerkesztéshez, vagy adj hozzá újat.</p>;
+                      return <p className="text-sm app-muted">Válassz egy napot a szerkesztéshez, vagy adj hozzá újat.</p>;
                     }
 
                     const sortedExercises = activeDay.exercises.slice().sort((a, b) => a.order_index - b.order_index);
@@ -737,7 +878,7 @@ export default function PlannerPage() {
                       <div className="space-y-3">
                         <div className="space-y-2">
                           {sortedExercises.length === 0 && addingExerciseDayId !== activeDay.id ? (
-                            <p className="text-slate-500 italic text-xs">Nincs gyakorlat ehhez a naphoz.</p>
+                            <p className="app-muted italic text-xs">Nincs gyakorlat ehhez a naphoz.</p>
                           ) : (() => {
                               const elements: React.ReactNode[] = [];
                               const processedSupersetGroups = new Set<number>();
@@ -773,7 +914,7 @@ export default function PlannerPage() {
                                       onDragEnd={handleDragEnd}
                                       onDragOver={(e) => handleDragOver(e, itemId)}
                                       onDrop={(e) => handleDrop(e, activeDay.id)}
-                                      className={`exercise-row group flex items-center justify-between py-2 px-2 rounded-lg transition-colors cursor-pointer ${isSelected ? "bg-emerald-900/50" : "hover:bg-slate-800/50"} ${draggedItemId === itemId ? 'opacity-50' : ''}`}
+                                      className={`exercise-row group flex items-center justify-between py-2 px-2 rounded-lg transition-colors cursor-pointer ${isSelected ? "border border-[var(--accent)]/50 text-[var(--foreground)]" : "hover:bg-[color:color-mix(in_oklab,var(--surface)_84%,transparent)]"} ${draggedItemId === itemId ? 'opacity-50' : ''}`}
                                       style={{ viewTransitionName: itemId } as any}
                                       onClick={(e) => {
                                         const groupIds = group.map(ex => ex.id);
@@ -786,15 +927,15 @@ export default function PlannerPage() {
                                       }}
                                     >
                                       <div className="flex items-center gap-3">
-                                        <div className="cursor-grab active:cursor-grabbing p-1 -ml-1 text-slate-600 hover:text-slate-400">
+                                        <div className="cursor-grab active:cursor-grabbing p-1 -ml-1 app-muted hover:text-[var(--foreground)]">
                                           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4">
                                             <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 9h16.5m-16.5 6.75h16.5" />
                                           </svg>
                                         </div>
-                                        <span className="text-slate-500 font-mono text-xs w-4 text-center select-none">{exercise.order_index}.</span>
-                                        <span className="text-slate-200 font-medium text-sm">
+                                        <span className="app-muted font-mono text-xs w-4 text-center select-none">{exercise.order_index}.</span>
+                                        <span className="text-[var(--foreground)] font-medium text-sm">
                                           {exerciseNames}
-                                          <span className="text-emerald-500 font-normal ml-1">szuperszett</span>
+                                          <span className="text-[var(--accent)] font-normal ml-1">szuperszett</span>
                                         </span>
                                       </div>
                                     </div>
@@ -838,19 +979,19 @@ export default function PlannerPage() {
                                       onDragEnd={handleDragEnd}
                                       onDragOver={(e) => handleDragOver(e, itemId)}
                                       onDrop={(e) => handleDrop(e, activeDay.id)}
-                                      className={`exercise-row group flex items-center justify-between py-2 px-2 rounded-lg transition-colors cursor-pointer ${isSelected ? "bg-emerald-900/50" : "hover:bg-slate-800/50"} ${draggedItemId === itemId ? 'opacity-50' : ''}`}
+                                      className={`exercise-row group flex items-center justify-between py-2 px-2 rounded-lg transition-colors cursor-pointer ${isSelected ? "border border-[var(--accent)]/50 text-[var(--foreground)]" : "hover:bg-[color:color-mix(in_oklab,var(--surface)_84%,transparent)]"} ${draggedItemId === itemId ? 'opacity-50' : ''}`}
                                       style={{ viewTransitionName: itemId } as any}
                                       onClick={(e) => handleToggleExerciseSelection(exercise.id, e.currentTarget)}
                                     >
                                       <div className="flex items-center gap-3">
-                                        <div className="cursor-grab active:cursor-grabbing p-1 -ml-1 text-slate-600 hover:text-slate-400">
+                                        <div className="cursor-grab active:cursor-grabbing p-1 -ml-1 app-muted hover:text-[var(--foreground)]">
                                           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4">
                                             <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 9h16.5m-16.5 6.75h16.5" />
                                           </svg>
                                         </div>
-                                        <span className="text-slate-500 font-mono text-xs w-4 text-center select-none">{exercise.order_index}.</span>
-                                        <span className="text-slate-200 font-medium text-sm">{exerciseInfo?.name ?? `Gyakorlat #${exercise.exercise_id}`}</span>
-                                        {muscleGroup && <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">{muscleGroup}</span>}
+                                        <span className="app-muted font-mono text-xs w-4 text-center select-none">{exercise.order_index}.</span>
+                                        <span className="text-[var(--foreground)] font-medium text-sm">{exerciseInfo?.name ?? `Gyakorlat #${exercise.exercise_id}`}</span>
+                                        {muscleGroup && <span className="text-[10px] px-1.5 py-0.5 rounded border border-[var(--border)] app-muted">{muscleGroup}</span>}
                                       </div>
                                     </div>
                                   );
@@ -884,7 +1025,7 @@ export default function PlannerPage() {
                                     event.target.value === "" ? "" : Number(event.target.value),
                                 }))
                               }
-                              className="flex-1 rounded-lg px-3 py-2 bg-slate-900 text-white border border-slate-700 text-sm"
+                              className="flex-1 app-input text-sm"
                               autoFocus
                             >
                               <option value="">Válassz gyakorlatot...</option>
@@ -898,17 +1039,17 @@ export default function PlannerPage() {
                               type="button"
                               onClick={() => handleAddExerciseToDay(activeDay.id)}
                               disabled={saving || !newExerciseByDay[activeDay.id]}
-                              className="px-3 py-2 rounded-lg bg-emerald-500 text-slate-900 text-sm font-semibold disabled:bg-emerald-800"
+                              className="px-3 py-2 rounded-lg app-btn-primary text-sm font-semibold disabled:opacity-50"
                             >
                               OK
                             </button>
-                            <button type="button" onClick={() => setAddingExerciseDayId(null)} className="px-3 py-2 rounded-lg bg-slate-800 text-slate-300 text-sm hover:bg-slate-700">Mégse</button>
+                            <button type="button" onClick={() => setAddingExerciseDayId(null)} className="px-3 py-2 rounded-lg app-btn-secondary text-sm">Mégse</button>
                           </div>
                         ) : (
                           <button
                             type="button"
                             onClick={() => setAddingExerciseDayId(activeDay.id)}
-                            className="w-full py-2 mt-2 border border-dashed border-slate-700 rounded-lg text-slate-500 text-xs hover:text-emerald-400 hover:border-emerald-500/50 transition-colors"
+                            className="w-full py-2 mt-2 border border-dashed border-[var(--border)] rounded-lg app-muted text-xs hover:text-[var(--accent)] hover:border-[var(--accent)]/50 transition-colors"
                           >
                             + Gyakorlat hozzáadása
                           </button>
@@ -931,17 +1072,17 @@ export default function PlannerPage() {
             left: `${menuPosition.left}px`,
             transform: "translateX(-50%)",
           }}
-          className="flex items-center gap-1 p-1 rounded-full bg-slate-800 border border-slate-700 shadow-lg z-50 animate-in fade-in zoom-in-95"
+          className="flex items-center gap-1 p-1 rounded-full border border-[var(--border)] bg-[var(--background)]/92 backdrop-blur z-50 animate-in fade-in zoom-in-95"
         >
-          <span className="text-xs font-medium text-slate-300 pl-3 pr-2">
+          <span className="text-xs font-medium text-[var(--foreground)] pl-3 pr-2">
             {selectedPlanExerciseIds.length} kijelölve
           </span>
-          <div className="h-4 w-px bg-slate-600"></div>
+          <div className="h-4 w-px bg-[var(--border)]"></div>
           {selectedPlanExerciseIds.length >= 2 && !unlinkableGroupId && (
             <button
               onClick={handleLinkSelected}
               disabled={saving}
-              className="px-3 py-1.5 rounded-full bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-500 disabled:opacity-50"
+              className="px-3 py-1.5 rounded-full app-btn-primary text-xs font-semibold disabled:opacity-50"
             >
               Szuperszettbe
             </button>
@@ -950,12 +1091,12 @@ export default function PlannerPage() {
             <button
               onClick={handleUnlinkSelected}
               disabled={saving}
-              className="px-3 py-1.5 rounded-full bg-slate-700 text-white text-xs font-semibold hover:bg-slate-600 disabled:opacity-50"
+              className="px-3 py-1.5 rounded-full app-btn-secondary text-xs font-semibold disabled:opacity-50"
             >
               Szétválasztás
             </button>
           )}
-          <button onClick={handleDeleteSelected} disabled={saving} className="px-3 py-1.5 rounded-full bg-red-600 text-white text-xs font-semibold hover:bg-red-500 disabled:opacity-50">
+          <button onClick={handleDeleteSelected} disabled={saving} className="px-3 py-1.5 rounded-full border border-red-500/50 text-red-500 text-xs font-semibold hover:text-red-400 disabled:opacity-50">
             Törlés
           </button>
         </div>

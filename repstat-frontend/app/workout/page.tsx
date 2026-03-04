@@ -129,7 +129,7 @@ export default function WorkoutStartPage() {
         <div>
           <button
             onClick={startEmptyWorkout}
-            className="w-full py-4 rounded-xl bg-emerald-600 text-white hover:bg-emerald-500 dark:bg-emerald-500 dark:text-slate-900 dark:hover:bg-emerald-400 font-bold text-lg shadow-lg shadow-emerald-900/20 transition-all active:scale-[0.98] flex items-center justify-center gap-2"
+            className="w-full py-4 app-btn-primary text-lg flex items-center justify-center gap-2"
           >
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-6 h-6">
               <path strokeLinecap="round" strokeLinejoin="round" d="m3.75 13.5 10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75Z" />
@@ -139,18 +139,18 @@ export default function WorkoutStartPage() {
         </div>
 
         <div className="space-y-4">
-          <h2 className="text-slate-500 dark:text-slate-400 text-sm uppercase tracking-wider font-semibold">
+          <h2 className="app-section-label">
             Saját Tervek
           </h2>
           
           {loading ? (
             <div className="text-center py-8 text-slate-500">Betöltés...</div>
           ) : plans.length === 0 ? (
-            <div className="text-slate-500 text-sm">
+            <div className="app-muted text-sm">
               Nincsenek még terveid.
             </div>
           ) : (
-            <div className="divide-y divide-slate-200 dark:divide-slate-800">
+            <div className="divide-y divide-[var(--border)]">
               {plans.map((plan) => (
                 <div key={plan.id} className="py-4">
                   <button
@@ -158,16 +158,16 @@ export default function WorkoutStartPage() {
                     className="w-full text-left flex justify-between items-center group"
                   >
                     <div>
-                      <div className="font-semibold text-lg text-slate-900 dark:text-slate-200 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
+                      <div className="font-semibold text-lg text-[var(--foreground)] group-hover:text-[var(--accent)] transition-colors">
                         {plan.name}
                       </div>
                       {plan.description && (
-                        <div className="text-sm text-slate-500 mt-1 truncate">
+                        <div className="text-sm app-muted mt-1 truncate">
                           {plan.description}
                         </div>
                       )}
                     </div>
-                    <div className={`text-slate-400 dark:text-slate-600 transition-transform duration-200 ${expandedPlanId === plan.id ? "rotate-180 text-emerald-500" : "group-hover:text-slate-600 dark:group-hover:text-slate-400"}`}>
+                    <div className={`app-muted transition-transform duration-200 ${expandedPlanId === plan.id ? "rotate-180 text-[var(--accent)]" : "group-hover:text-[var(--foreground)]"}`}>
                       <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5">
                         <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
                       </svg>
@@ -176,18 +176,18 @@ export default function WorkoutStartPage() {
 
                   {/* Napok listája (lenyíló) */}
                   {expandedPlanId === plan.id && (
-                    <div className="mt-4 pl-4 space-y-2 border-l-2 border-slate-200 dark:border-slate-800">
+                    <div className="mt-4 pl-4 space-y-2 border-l-2 border-[var(--border)]">
                       {planDays.length === 0 ? (
-                        <p className="text-sm text-slate-500 py-1">Betöltés...</p>
+                        <p className="text-sm app-muted py-1">Betöltés...</p>
                       ) : (
                         planDays.map(day => (
                           <button
                             key={day.id}
                             onClick={() => startDaySession(plan.id, day)}
-                            className="w-full text-left py-3 px-3 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-900 transition-colors flex justify-between items-center group"
+                            className="w-full text-left py-3 px-3 rounded-lg hover:bg-[color:color-mix(in_oklab,var(--surface)_84%,transparent)] transition-colors flex justify-between items-center group"
                           >
-                            <span className="font-medium text-slate-700 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white">{day.name}</span>
-                            <span className="text-xs text-slate-500 group-hover:text-emerald-600 dark:group-hover:text-emerald-400">
+                            <span className="font-medium text-[var(--foreground)]">{day.name}</span>
+                            <span className="text-xs app-muted group-hover:text-[var(--accent)]">
                               {day.exercises.length} gyakorlat
                             </span>
                           </button>

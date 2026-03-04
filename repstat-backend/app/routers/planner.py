@@ -11,6 +11,7 @@ from app.models.exercise import Exercise
 from app.models.planner import PlanExercise
 from app.schemas.planner import (
     WorkoutPlanCreate,
+    WorkoutPlanUpdate,
     WorkoutPlanRead,
     PlanDayCreate,
     PlanDayRead,
@@ -58,6 +59,34 @@ def list_plans(
     return planner_crud.get_user_plans(
         db,
         user_id=current_user.id,
+    )
+
+
+@router.put(
+    "/plans/{plan_id}",
+    response_model=WorkoutPlanRead,
+)
+def update_plan(
+    plan_id: int,
+    plan_in: WorkoutPlanUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    plan = planner_crud.get_plan_by_id(
+        db,
+        user_id=current_user.id,
+        plan_id=plan_id,
+    )
+    if not plan:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Plan not found",
+        )
+
+    return planner_crud.update_workout_plan(
+        db,
+        plan=plan,
+        plan_in=plan_in,
     )
 
 

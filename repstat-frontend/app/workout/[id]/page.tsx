@@ -359,15 +359,15 @@ export default function ActiveWorkoutPage() {
   const currentGroup = groupedSets[currentExerciseIndex];
 
   return (
-    <div className="bg-slate-950 text-white h-dvh flex flex-col">
+    <div className="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white h-dvh flex flex-col">
       <div className="flex flex-col flex-1 max-w-full mx-auto w-full relative">
         
         {/* --- TOP BAR (Műszerfal) --- */}
-        <div className="flex items-center justify-between px-4 py-3 bg-slate-900/90 border-b border-slate-800 backdrop-blur-md sticky top-0 z-20 pt-[calc(env(safe-area-inset-top)+12px)]">
+        <div className="flex items-center justify-between px-4 py-3 bg-white/90 dark:bg-slate-900/90 border-b border-slate-200 dark:border-slate-800 backdrop-blur-md sticky top-0 z-20 pt-[calc(env(safe-area-inset-top)+12px)]">
             {/* Balra: Lista */}
             <button 
                 onClick={() => setShowOverview(!showOverview)}
-                className="text-slate-400 hover:text-white transition-colors"
+                className="text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
             >
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-6 h-6">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
@@ -375,7 +375,7 @@ export default function ActiveWorkoutPage() {
             </button>
 
             {/* Középen: Progress */}
-            <span className="text-xs font-bold text-slate-400 tracking-wide flex flex-col items-center leading-tight">
+            <span className="text-xs font-bold text-slate-500 dark:text-slate-400 tracking-wide flex flex-col items-center leading-tight">
                 <span className="text-emerald-500 uppercase text-[10px]">
                   {detail?.session.plan_name
                     ? `${detail.session.plan_name}${detail.session.day_name ? ` - ${detail.session.day_name}` : ""}`
@@ -389,7 +389,7 @@ export default function ActiveWorkoutPage() {
             {/* Jobbra: Befejezés */}
             <button 
                 onClick={finishWorkout}
-                className="text-emerald-500 hover:text-emerald-400 transition-colors"
+                className="text-emerald-600 dark:text-emerald-500 hover:text-emerald-500 dark:hover:text-emerald-400 transition-colors"
             >
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-7 h-7">
                   <path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" />
@@ -401,7 +401,7 @@ export default function ActiveWorkoutPage() {
         {showOverview ? (
             // ÁTTEKINTŐ NÉZET
             <div className="flex-1 overflow-y-auto p-4 space-y-4 animate-in fade-in slide-in-from-left-4 duration-200">
-                <h3 className="text-lg font-bold text-white mb-4">Edzés áttekintése</h3>
+                <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-4">Edzés áttekintése</h3>
                 <div className="space-y-2">
                     {groupedSets.map((group, idx) => (
                         <button 
@@ -410,7 +410,7 @@ export default function ActiveWorkoutPage() {
                                 setCurrentExerciseIndex(idx); 
                                 setShowOverview(false); 
                             }}
-                            className={`w-full text-left p-4 rounded-xl border transition-all ${idx === currentExerciseIndex ? "bg-emerald-900/20 border-emerald-500/50 text-emerald-400" : "bg-slate-900 border-slate-800 text-slate-300 hover:bg-slate-800"}`}
+                            className={`w-full text-left p-4 rounded-xl border transition-all ${idx === currentExerciseIndex ? "bg-emerald-100 dark:bg-emerald-900/20 border-emerald-500/50 text-emerald-700 dark:text-emerald-400" : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"}`}
                         >
                             <div className="flex justify-between items-center">
                                 <span className="font-semibold">{group.name}</span>
@@ -421,11 +421,11 @@ export default function ActiveWorkoutPage() {
                 </div>
 
                 {/* Új gyakorlat hozzáadása az áttekintőben */}
-                <div className="pt-6 border-t border-slate-800 mt-4">
+                <div className="pt-6 border-t border-slate-200 dark:border-slate-800 mt-4">
                     <label className="text-xs text-slate-500 uppercase font-bold mb-2 block">Új gyakorlat hozzáadása</label>
                     <div className="flex gap-2">
                         <select 
-                            className="flex-1 bg-slate-900 border border-slate-800 text-slate-300 rounded-lg px-3 py-3 text-sm outline-none focus:border-emerald-500 transition-colors"
+                            className="flex-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-300 rounded-lg px-3 py-3 text-sm outline-none focus:border-emerald-500 transition-colors"
                             value={selectedNewExerciseId}
                             onChange={(e) => setSelectedNewExerciseId(e.target.value === "" ? "" : Number(e.target.value))}
                         >
@@ -437,7 +437,7 @@ export default function ActiveWorkoutPage() {
                         <button 
                             onClick={() => { handleAddNewExercise(); setShowOverview(false); }}
                             disabled={!selectedNewExerciseId || addingSet}
-                            className="bg-emerald-600 text-white px-4 rounded-lg font-bold disabled:opacity-50"
+                            className="bg-emerald-600 text-white px-4 rounded-lg font-bold disabled:opacity-50 hover:bg-emerald-500"
                         >
                             +
                         </button>
@@ -460,25 +460,25 @@ export default function ActiveWorkoutPage() {
                 >
                     
                     {/* --- GYAKORLAT NAVIGÁTOR --- */}
-                    <div className="flex items-center justify-between p-4 border-b border-slate-800 bg-slate-950/50 sticky top-0 z-10 backdrop-blur-sm">
+                    <div className="flex items-center justify-between p-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50 sticky top-0 z-10 backdrop-blur-sm">
                         <button 
                             onClick={prevExercise} 
                             disabled={currentExerciseIndex === 0}
-                            className="p-2 rounded-full text-slate-400 hover:text-white disabled:opacity-30 transition-colors"
+                            className="p-2 rounded-full text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white disabled:opacity-30 transition-colors"
                         >
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-6 h-6">
                               <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" />
                             </svg>
                         </button>
 
-                        <h2 className="text-xl font-bold text-white text-center leading-tight px-2">
+                        <h2 className="text-xl font-bold text-slate-900 dark:text-white text-center leading-tight px-2">
                             {currentGroup.name}
                         </h2>
 
                         <button 
                             onClick={nextExercise} 
                             disabled={currentExerciseIndex >= groupedSets.length - 1}
-                            className="p-2 rounded-full text-slate-400 hover:text-white disabled:opacity-30 transition-colors"
+                            className="p-2 rounded-full text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white disabled:opacity-30 transition-colors"
                         >
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-6 h-6">
                               <path strokeLinecap="round" strokeLinejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
@@ -487,7 +487,7 @@ export default function ActiveWorkoutPage() {
                     </div>
 
                     {/* --- SZETTEK LISTÁJA --- */}
-                    <div className="divide-y divide-slate-800">
+                    <div className="divide-y divide-slate-200 dark:divide-slate-800">
                         {/* Fejléc sor */}
                         <div className="grid grid-cols-[3rem_1fr_1fr_1fr_3rem] gap-2 px-4 py-2 text-[10px] uppercase font-bold text-slate-500 tracking-wider text-center">
                             <div>Szett</div>
@@ -505,11 +505,11 @@ export default function ActiveWorkoutPage() {
                             return (
                                 <div 
                                     key={set.id} 
-                                    className={`grid grid-cols-[3rem_1fr_1fr_1fr_3rem] gap-2 px-4 py-3 items-center transition-colors ${isActive ? 'bg-slate-900' : ''}`}
+                                    className={`grid grid-cols-[3rem_1fr_1fr_1fr_3rem] gap-2 px-4 py-3 items-center transition-colors ${isActive ? 'bg-slate-100 dark:bg-slate-900' : ''}`}
                                 >
                                     {/* Sorszám + History */}
                                     <div className="flex flex-col items-center justify-center">
-                                        <span className={`text-lg font-bold font-mono ${isCompleted ? 'text-emerald-500' : 'text-slate-400'}`}>
+                                        <span className={`text-lg font-bold font-mono ${isCompleted ? 'text-emerald-600 dark:text-emerald-500' : 'text-slate-400'}`}>
                                             {idx + 1}
                                         </span>
                                         {prevSet && (
@@ -523,8 +523,8 @@ export default function ActiveWorkoutPage() {
                                     <button
                                         onClick={() => openNumpad(set, "weight")}
                                         className={`h-12 rounded-lg font-bold text-xl flex items-center justify-center transition-all ${
-                                            set.weight !== null ? 'text-white bg-slate-800' : 'text-slate-600 bg-slate-900 border border-slate-800'
-                                        } ${isActive && activeField === 'weight' ? 'ring-2 ring-emerald-500 bg-slate-800' : ''}`}
+                                            set.weight !== null ? 'text-slate-900 dark:text-white bg-slate-200 dark:bg-slate-800' : 'text-slate-400 dark:text-slate-600 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800'
+                                        } ${isActive && activeField === 'weight' ? 'ring-2 ring-emerald-500 bg-slate-200 dark:bg-slate-800' : ''}`}
                                     >
                                         {set.weight !== null ? set.weight : '-'}
                                     </button>
@@ -533,8 +533,8 @@ export default function ActiveWorkoutPage() {
                                     <button
                                         onClick={() => openNumpad(set, "reps")}
                                         className={`h-12 rounded-lg font-bold text-xl flex items-center justify-center transition-all ${
-                                            set.reps !== null ? 'text-white bg-slate-800' : 'text-slate-600 bg-slate-900 border border-slate-800'
-                                        } ${isActive && activeField === 'reps' ? 'ring-2 ring-emerald-500 bg-slate-800' : ''}`}
+                                            set.reps !== null ? 'text-slate-900 dark:text-white bg-slate-200 dark:bg-slate-800' : 'text-slate-400 dark:text-slate-600 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800'
+                                        } ${isActive && activeField === 'reps' ? 'ring-2 ring-emerald-500 bg-slate-200 dark:bg-slate-800' : ''}`}
                                     >
                                         {set.reps !== null ? set.reps : '-'}
                                     </button>
@@ -543,8 +543,8 @@ export default function ActiveWorkoutPage() {
                                     <button
                                         onClick={() => openNumpad(set, "rir")}
                                         className={`h-12 rounded-lg font-bold text-xl flex items-center justify-center transition-all ${
-                                            set.rir !== null ? 'text-white bg-slate-800' : 'text-slate-600 bg-slate-900 border border-slate-800'
-                                        } ${isActive && activeField === 'rir' ? 'ring-2 ring-emerald-500 bg-slate-800' : ''}`}
+                                            set.rir !== null ? 'text-slate-900 dark:text-white bg-slate-200 dark:bg-slate-800' : 'text-slate-400 dark:text-slate-600 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800'
+                                        } ${isActive && activeField === 'rir' ? 'ring-2 ring-emerald-500 bg-slate-200 dark:bg-slate-800' : ''}`}
                                     >
                                         {set.rir !== null ? set.rir : '-'}
                                     </button>
@@ -553,7 +553,7 @@ export default function ActiveWorkoutPage() {
                                     <div className="flex justify-center">
                                         <button 
                                             onClick={() => handleRowCheck(set)}
-                                            className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all active:scale-90 ${isCompleted ? 'bg-emerald-500 text-slate-900 shadow-lg shadow-emerald-900/20' : 'bg-slate-800 text-slate-600 hover:bg-slate-700'}`}
+                                            className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all active:scale-90 ${isCompleted ? 'bg-emerald-600 text-white dark:bg-emerald-500 dark:text-slate-900 shadow-lg shadow-emerald-900/20' : 'bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-600 hover:bg-slate-300 dark:hover:bg-slate-700'}`}
                                         >
                                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={3} stroke="currentColor" className="w-5 h-5">
                                                 <path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" />
@@ -569,7 +569,7 @@ export default function ActiveWorkoutPage() {
                     <div className="p-4">
                         <button 
                             onClick={() => handleAddSet(currentGroup.sets[0].exercise_id)}
-                            className="w-full py-3 rounded-xl border border-dashed border-slate-700 text-slate-400 hover:text-emerald-500 hover:border-emerald-500/50 hover:bg-slate-900 transition-all flex items-center justify-center gap-2 text-sm font-semibold"
+                            className="w-full py-3 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-500 hover:border-emerald-500/50 hover:bg-slate-50 dark:hover:bg-slate-900 transition-all flex items-center justify-center gap-2 text-sm font-semibold"
                         >
                             + Szett hozzáadása
                         </button>
