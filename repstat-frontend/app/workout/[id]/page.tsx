@@ -48,7 +48,6 @@ export default function ActiveWorkoutPage() {
   const [allExercises, setAllExercises] = useState<Exercise[]>([]);
   const [history, setHistory] = useState<Record<number, WorkoutSet[]>>({}); // exercise_id -> sets
   const [currentExerciseIndex, setCurrentExerciseIndex] = useState(0); // Fókusz módhoz
-  const [viewSetIndex, setViewSetIndex] = useState(0); // Melyik szett látható éppen
   const [loading, setLoading] = useState(true);
   const [addingSet, setAddingSet] = useState(false);
   const [showOverview, setShowOverview] = useState(false); // Áttekintő nézet állapota
@@ -146,24 +145,8 @@ export default function ActiveWorkoutPage() {
   useEffect(() => {
     if (groupedSets.length > 0 && currentExerciseIndex >= groupedSets.length) {
       setCurrentExerciseIndex(groupedSets.length - 1);
-      setViewSetIndex(0);
     }
   }, [groupedSets.length]);
-
-  // Ha a Numpad aktív szettje változik, a nézet kövesse
-  useEffect(() => {
-    if (activeSetId !== null && detail) {
-      const currentGroup = groupedSets[currentExerciseIndex];
-      if (currentGroup) {
-        const idx = currentGroup.sets.findIndex(s => s.id === activeSetId);
-        if (idx !== -1) {
-            if (idx > viewSetIndex) setSlideDirection("right");
-            else if (idx < viewSetIndex) setSlideDirection("left");
-            setViewSetIndex(idx);
-        }
-      }
-    }
-  }, [activeSetId, currentExerciseIndex, groupedSets, detail]);
 
   // Validáció: Pipa gomb engedélyezése
   const isConfirmDisabled = useMemo(() => {
@@ -199,26 +182,10 @@ export default function ActiveWorkoutPage() {
     const currentGroup = groupedSets[currentExerciseIndex];
 
     if (isLeftSwipe) {
-      // Swipe Left -> Next Set
-      if (currentGroup && viewSetIndex < currentGroup.sets.length - 1) {
-         const nextIndex = viewSetIndex + 1;
-         setSlideDirection("right");
-         setViewSetIndex(nextIndex);
-         if (numpadOpen && activeField) {
-             openNumpad(currentGroup.sets[nextIndex], activeField);
-         }
-      }
+      nextExercise();
     }
     if (isRightSwipe) {
-      // Swipe Right -> Prev Set
-      if (viewSetIndex > 0 && currentGroup) {
-         const prevIndex = viewSetIndex - 1;
-         setSlideDirection("left");
-         setViewSetIndex(prevIndex);
-         if (numpadOpen && activeField) {
-             openNumpad(currentGroup.sets[prevIndex], activeField);
-         }
-      }
+      prevExercise();
     }
   };
 
@@ -273,77 +240,41 @@ export default function ActiveWorkoutPage() {
     setNumpadOpen(true);
   }
 
-  // Pipa gomb logikája (Kész / Új szett)
+  // Numpad Confirm: Mező váltás (Weight -> Reps -> RIR -> Close)
   async function handleNumpadConfirm() {
     if (activeSetId === null || !activeField || !detail) return;
 
-    const currentGroup = groupedSets[currentExerciseIndex];
-    const currentSetIndex = currentGroup.sets.findIndex(s => s.id === activeSetId);
-    
-    // Validáció: csak akkor engedjük tovább, ha minden mező ki van töltve
-    const currentSet = currentGroup.sets[currentSetIndex];
-    if (currentSet.weight === null || currentSet.reps === null || currentSet.rir === null) return;
-
-    await saveCurrentExerciseSets();
-
-    // --- SZUPERSZETT LOGIKA ---
-    if (currentSet.superset_group_id) {
-        // Megkeressük az összes gyakorlatot ebben a szuperszettben
-        const supersetGroups = groupedSets.filter(g => 
-            g.sets.some(s => s.superset_group_id === currentSet.superset_group_id)
-        );
-        
-        // Megkeressük a jelenlegi gyakorlat indexét a szuperszetten belül
-        const currentGroupInSupersetIndex = supersetGroups.findIndex(g => g.sets[0].exercise_id === currentSet.exercise_id);
-        
-        // Ha van következő gyakorlat a szuperszettben
-        if (currentGroupInSupersetIndex < supersetGroups.length - 1) {
-            const nextGroup = supersetGroups[currentGroupInSupersetIndex + 1];
-            // Megnézzük, van-e már megfelelő sorszámú szettje (set_index)
-            const targetSetIndex = currentSet.set_index;
-            let nextSet = nextGroup.sets.find(s => s.set_index === targetSetIndex);
-
-            if (!nextSet) {
-                // Ha nincs, létrehozzuk
-                nextSet = await handleAddSet(nextGroup.sets[0].exercise_id);
-            }
-
-            if (nextSet) {
-                // Átugrunk a következő gyakorlatra
-                const nextExerciseGlobalIndex = groupedSets.findIndex(g => g.sets[0].exercise_id === nextGroup.sets[0].exercise_id);
-                setCurrentExerciseIndex(nextExerciseGlobalIndex);
-                // A viewSetIndex-et beállítjuk az új szett indexére a csoporton belül
-                const newSetIndexInGroup = nextGroup.sets.findIndex(s => s.id === nextSet!.id);
-                // Ha újat hoztunk létre, az az utolsó lesz, ha már volt, akkor megkeressük
-                setViewSetIndex(newSetIndexInGroup !== -1 ? newSetIndexInGroup : nextGroup.sets.length); 
-                
-                setActiveSetId(nextSet.id);
-                setActiveField("weight");
-                return;
-            }
-        } else {
-            // Ha a szuperszett végére értünk, visszaugrunk az elejére, de a KÖVETKEZŐ szettre
-            const firstGroup = supersetGroups[0];
-            // Itt a logika ugyanaz, mint a normál "következő szett" hozzáadásnál, csak a szuperszett első tagjára
-            // De mivel visszaugrunk, először oda kell navigálnunk
-             const firstExerciseGlobalIndex = groupedSets.findIndex(g => g.sets[0].exercise_id === firstGroup.sets[0].exercise_id);
-             setCurrentExerciseIndex(firstExerciseGlobalIndex);
-             // És hagyjuk, hogy a lenti "normál" logika adjon hozzá új szettet az első gyakorlathoz
-             // (vagy ugorjon a következőre, ha már van)
-        }
+    if (activeField === "weight") {
+      setActiveField("reps");
+      return;
+    }
+    if (activeField === "reps") {
+      setActiveField("rir");
+      return;
     }
 
-    // --- NORMÁL LOGIKA (vagy szuperszett új kör) ---
-    // Ha van következő szett ebben a gyakorlatban, ugorjunk rá
-    if (currentSetIndex < currentGroup.sets.length - 1) {
-        setNumpadOpen(false); // Vagy ugorhatnánk a következőre: openNumpad(currentGroup.sets[currentSetIndex + 1], "weight");
+    // Ha RIR-nél vagyunk, bezárjuk és mentünk
+    setNumpadOpen(false);
+    await saveCurrentExerciseSets();
+  }
+
+  // Sor végi Pipa gomb: Mentés és ugrás a következőre
+  async function handleRowCheck(set: WorkoutSet) {
+    await saveCurrentExerciseSets();
+
+    const currentGroup = groupedSets[currentExerciseIndex];
+    const idx = currentGroup.sets.findIndex(s => s.id === set.id);
+
+    // Ha van következő szett, ugorjunk rá
+    if (idx < currentGroup.sets.length - 1) {
+      const nextSet = currentGroup.sets[idx + 1];
+      openNumpad(nextSet, "weight");
     } else {
-        // Ha nincs, adjunk hozzá újat
-        const newSet = await handleAddSet(currentGroup.sets[0].exercise_id);
-        if (newSet) {
-            setActiveSetId(newSet.id);
-            setActiveField("weight");
-        }
+      // Ha nincs, adjunk hozzá újat
+      const newSet = await handleAddSet(currentGroup.sets[0].exercise_id);
+      if (newSet) {
+        openNumpad(newSet, "weight");
+      }
     }
   }
 
@@ -410,7 +341,6 @@ export default function ActiveWorkoutPage() {
       await saveCurrentExerciseSets(); // Automatikus mentés lapozáskor
       setSlideDirection("right");
       setCurrentExerciseIndex(prev => prev + 1);
-      setViewSetIndex(0); // Új gyakorlatnál az első szettre ugrunk
       setActiveSetId(null); // Reseteljük a fókuszt
     }
   }
@@ -420,7 +350,6 @@ export default function ActiveWorkoutPage() {
       await saveCurrentExerciseSets(); // Automatikus mentés lapozáskor
       setSlideDirection("left");
       setCurrentExerciseIndex(prev => prev - 1);
-      setViewSetIndex(0);
       setActiveSetId(null); // Reseteljük a fókuszt
     }
   }
@@ -428,11 +357,10 @@ export default function ActiveWorkoutPage() {
   if (loading) return <div className="p-8 text-center text-slate-400">Edzés betöltése...</div>;
 
   const currentGroup = groupedSets[currentExerciseIndex];
-  const currentSet = currentGroup?.sets[viewSetIndex];
 
   return (
     <div className="bg-slate-950 text-white h-dvh flex flex-col">
-      <div className="flex flex-col flex-1 max-w-lg mx-auto w-full relative">
+      <div className="flex flex-col flex-1 max-w-full mx-auto w-full relative">
         
         {/* --- TOP BAR (Műszerfal) --- */}
         <div className="flex items-center justify-between px-4 py-3 bg-slate-900/90 border-b border-slate-800 backdrop-blur-md sticky top-0 z-20 pt-[calc(env(safe-area-inset-top)+12px)]">
@@ -480,7 +408,6 @@ export default function ActiveWorkoutPage() {
                             key={idx} 
                             onClick={() => { 
                                 setCurrentExerciseIndex(idx); 
-                                setViewSetIndex(0); 
                                 setShowOverview(false); 
                             }}
                             className={`w-full text-left p-4 rounded-xl border transition-all ${idx === currentExerciseIndex ? "bg-emerald-900/20 border-emerald-500/50 text-emerald-400" : "bg-slate-900 border-slate-800 text-slate-300 hover:bg-slate-800"}`}
@@ -518,35 +445,40 @@ export default function ActiveWorkoutPage() {
                 </div>
             </div>
         ) : (
-            // FÓKUSZ NÉZET
+            // LOGBOOK NÉZET (Listás)
             !currentGroup ? (
                 <div className="flex-1 flex flex-col items-center justify-center text-slate-500 space-y-4">
                     <p>Még nincsenek gyakorlatok ebben az edzésben.</p>
                     <button onClick={() => setShowOverview(true)} className="text-emerald-500 underline">Gyakorlat hozzáadása</button>
                 </div>
             ) : (
-                <div className="flex-1 flex flex-col gap-4 overflow-y-auto pb-20 px-1">
+                <div 
+                    className="flex-1 flex flex-col overflow-y-auto pb-20"
+                    onTouchStart={onTouchStart}
+                    onTouchMove={onTouchMove}
+                    onTouchEnd={onTouchEnd}
+                >
                     
                     {/* --- GYAKORLAT NAVIGÁTOR --- */}
-                    <div className="flex items-center justify-between py-2 px-2">
+                    <div className="flex items-center justify-between p-4 border-b border-slate-800 bg-slate-950/50 sticky top-0 z-10 backdrop-blur-sm">
                         <button 
                             onClick={prevExercise} 
                             disabled={currentExerciseIndex === 0}
-                            className="w-12 h-12 rounded-full bg-slate-800 flex items-center justify-center text-slate-200 hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors shrink-0"
+                            className="p-2 rounded-full text-slate-400 hover:text-white disabled:opacity-30 transition-colors"
                         >
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-6 h-6">
                               <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" />
                             </svg>
                         </button>
 
-                        <h2 className="text-xl sm:text-2xl font-black text-white text-center leading-tight px-2">
+                        <h2 className="text-xl font-bold text-white text-center leading-tight px-2">
                             {currentGroup.name}
                         </h2>
 
                         <button 
                             onClick={nextExercise} 
                             disabled={currentExerciseIndex >= groupedSets.length - 1}
-                            className="w-12 h-12 rounded-full bg-slate-800 flex items-center justify-center text-slate-200 hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors shrink-0"
+                            className="p-2 rounded-full text-slate-400 hover:text-white disabled:opacity-30 transition-colors"
                         >
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-6 h-6">
                               <path strokeLinecap="round" strokeLinejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
@@ -554,102 +486,96 @@ export default function ActiveWorkoutPage() {
                         </button>
                     </div>
 
-                    {/* History */}
-                    <div className="text-center -mt-2">
-                         {history[currentGroup.sets[0].exercise_id] ? (
-                            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900/50 border border-slate-800/50 text-xs text-slate-400">
-                                <span className="text-emerald-500/80 font-bold uppercase text-[10px]">Last:</span>
-                                {history[currentGroup.sets[0].exercise_id].map((hSet, i) => (
-                                    <span key={i} className="font-mono text-slate-300">
-                                        {hSet.weight}x{hSet.reps}
-                                    </span>
-                                ))}
-                            </div>
-                        ) : (
-                            <span className="text-xs text-slate-600 italic">Első alkalom</span>
-                        )}
-                    </div>
+                    {/* --- SZETTEK LISTÁJA --- */}
+                    <div className="divide-y divide-slate-800">
+                        {/* Fejléc sor */}
+                        <div className="grid grid-cols-[3rem_1fr_1fr_1fr_3rem] gap-2 px-4 py-2 text-[10px] uppercase font-bold text-slate-500 tracking-wider text-center">
+                            <div>Szett</div>
+                            <div>Súly</div>
+                            <div>Ism.</div>
+                            <div>RIR</div>
+                            <div>Kész</div>
+                        </div>
 
-                    {/* Pöttyös Haladási Sáv (Progress Dots) */}
-                    <div className="flex justify-center gap-3 py-2 flex-wrap">
                         {currentGroup.sets.map((set, idx) => {
                             const isCompleted = set.weight !== null && set.reps !== null;
-                            const isCurrent = idx === viewSetIndex;
+                            const isActive = activeSetId === set.id;
+                            const prevSet = history[set.exercise_id]?.[idx];
                             
                             return (
-                                <button
-                                    key={set.id}
-                                    onClick={() => {
-                                        if (idx > viewSetIndex) setSlideDirection("right");
-                                        else if (idx < viewSetIndex) setSlideDirection("left");
-                                        setViewSetIndex(idx);
-                                        openNumpad(set, "weight");
-                                    }}
-                                    className={`w-8 h-8 rounded-full flex items-center justify-center text-[10px] font-bold transition-all duration-300 ${
-                                        isCurrent 
-                                            ? "bg-emerald-500 text-slate-950 scale-110 ring-4 ring-emerald-500/20 z-10" 
-                                            : isCompleted 
-                                                ? "bg-slate-800 text-emerald-500 border border-emerald-500/30" 
-                                                : "bg-slate-900 text-slate-600 border border-slate-800"
-                                    }`}
+                                <div 
+                                    key={set.id} 
+                                    className={`grid grid-cols-[3rem_1fr_1fr_1fr_3rem] gap-2 px-4 py-3 items-center transition-colors ${isActive ? 'bg-slate-900' : ''}`}
                                 >
-                                    {idx + 1}
-                                </button>
+                                    {/* Sorszám + History */}
+                                    <div className="flex flex-col items-center justify-center">
+                                        <span className={`text-lg font-bold font-mono ${isCompleted ? 'text-emerald-500' : 'text-slate-400'}`}>
+                                            {idx + 1}
+                                        </span>
+                                        {prevSet && (
+                                            <span className="text-[10px] text-slate-600 whitespace-nowrap">
+                                                {prevSet.weight}x{prevSet.reps}
+                                            </span>
+                                        )}
+                                    </div>
+
+                                    {/* Súly */}
+                                    <button
+                                        onClick={() => openNumpad(set, "weight")}
+                                        className={`h-12 rounded-lg font-bold text-xl flex items-center justify-center transition-all ${
+                                            set.weight !== null ? 'text-white bg-slate-800' : 'text-slate-600 bg-slate-900 border border-slate-800'
+                                        } ${isActive && activeField === 'weight' ? 'ring-2 ring-emerald-500 bg-slate-800' : ''}`}
+                                    >
+                                        {set.weight !== null ? set.weight : '-'}
+                                    </button>
+
+                                    {/* Ismétlés */}
+                                    <button
+                                        onClick={() => openNumpad(set, "reps")}
+                                        className={`h-12 rounded-lg font-bold text-xl flex items-center justify-center transition-all ${
+                                            set.reps !== null ? 'text-white bg-slate-800' : 'text-slate-600 bg-slate-900 border border-slate-800'
+                                        } ${isActive && activeField === 'reps' ? 'ring-2 ring-emerald-500 bg-slate-800' : ''}`}
+                                    >
+                                        {set.reps !== null ? set.reps : '-'}
+                                    </button>
+
+                                    {/* RIR */}
+                                    <button
+                                        onClick={() => openNumpad(set, "rir")}
+                                        className={`h-12 rounded-lg font-bold text-xl flex items-center justify-center transition-all ${
+                                            set.rir !== null ? 'text-white bg-slate-800' : 'text-slate-600 bg-slate-900 border border-slate-800'
+                                        } ${isActive && activeField === 'rir' ? 'ring-2 ring-emerald-500 bg-slate-800' : ''}`}
+                                    >
+                                        {set.rir !== null ? set.rir : '-'}
+                                    </button>
+
+                                    {/* Pipa / Kész */}
+                                    <div className="flex justify-center">
+                                        <button 
+                                            onClick={() => handleRowCheck(set)}
+                                            className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all active:scale-90 ${isCompleted ? 'bg-emerald-500 text-slate-900 shadow-lg shadow-emerald-900/20' : 'bg-slate-800 text-slate-600 hover:bg-slate-700'}`}
+                                        >
+                                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={3} stroke="currentColor" className="w-5 h-5">
+                                                <path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" />
+                                            </svg>
+                                        </button>
+                                    </div>
+                                </div>
                             );
                         })}
-                        {/* + Gomb a végére */}
-                        
                     </div>
 
-                    {/* Egyetlen Aktív Szett Kártya */}
-                    {currentSet && (
-                        <div 
-                            key={currentSet.id}
-                            className={`flex flex-col gap-6 bg-slate-900 border border-slate-800 p-6 rounded-3xl shadow-2xl touch-pan-y animate-in fade-in duration-300 ${slideDirection === "right" ? "slide-in-from-right-12" : "slide-in-from-left-12"}`}
-                            onTouchStart={onTouchStart}
-                            onTouchMove={onTouchMove}
-                            onTouchEnd={onTouchEnd}
+                    {/* Új szett gomb */}
+                    <div className="p-4">
+                        <button 
+                            onClick={() => handleAddSet(currentGroup.sets[0].exercise_id)}
+                            className="w-full py-3 rounded-xl border border-dashed border-slate-700 text-slate-400 hover:text-emerald-500 hover:border-emerald-500/50 hover:bg-slate-900 transition-all flex items-center justify-center gap-2 text-sm font-semibold"
                         >
-                            <div className="flex justify-between items-center border-b border-slate-800/50 pb-4">
-                                <span className="text-sm font-bold text-slate-500 uppercase tracking-widest">Szett</span>
-                                <span className="text-4xl font-black text-white font-mono tabular-nums">#{viewSetIndex + 1}</span>
-                            </div>
-                            
-                            <div className="grid grid-cols-3 gap-4">
-                                <div className="flex flex-col gap-2">
-                                    <label className="text-[10px] text-slate-400 uppercase text-center font-bold tracking-wider">Súly</label>
-                                    <button 
-                                        onClick={() => openNumpad(currentSet, "weight")}
-                                        className={`h-24 bg-slate-950 border-2 rounded-2xl text-3xl font-bold transition-all flex flex-col items-center justify-center ${activeSetId === currentSet.id && activeField === "weight" ? "border-emerald-500 text-white shadow-[0_0_20px_rgba(16,185,129,0.2)]" : "border-slate-800 text-slate-300"}`}
-                                    >
-                                    <span>{currentSet.weight !== null ? currentSet.weight.toString().replace(".", ",") : <span className="text-slate-700">-</span>}</span>
-                                        {currentSet.weight !== null && <span className="text-xs font-normal text-slate-500 mt-1">kg</span>}
-                                    </button>
-                                </div>
-                                <div className="flex flex-col gap-2">
-                                    <label className="text-[10px] text-slate-400 uppercase text-center font-bold tracking-wider">Ism.</label>
-                                    <button 
-                                        onClick={() => openNumpad(currentSet, "reps")}
-                                        className={`h-24 bg-slate-950 border-2 rounded-2xl text-3xl font-bold transition-all ${activeSetId === currentSet.id && activeField === "reps" ? "border-emerald-500 text-white shadow-[0_0_20px_rgba(16,185,129,0.2)]" : "border-slate-800 text-slate-300"}`}
-                                    >
-                                        {currentSet.reps ?? <span className="text-slate-700">-</span>}
-                                    </button>
-                                </div>
-                                <div className="flex flex-col gap-2">
-                                    <label className="text-[10px] text-slate-400 uppercase text-center font-bold tracking-wider">RIR</label>
-                                    <button 
-                                        onClick={() => openNumpad(currentSet, "rir")}
-                                        className={`h-24 bg-slate-950 border-2 rounded-2xl text-3xl font-bold transition-all ${activeSetId === currentSet.id && activeField === "rir" ? "border-emerald-500 text-white shadow-[0_0_20px_rgba(16,185,129,0.2)]" : "border-slate-800 text-slate-300"}`}
-                                    >
-                                        {currentSet.rir ?? <span className="text-slate-700">-</span>}
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    )}
+                            + Szett hozzáadása
+                        </button>
+                    </div>
 
-                    {/* Spacer a numpad miatt */}
-                    <div className="h-64"></div>
+                    <div className="h-64"></div> {/* Spacer */}
                 </div>
             )
         )}
