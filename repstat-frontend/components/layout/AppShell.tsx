@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
+import { API_URL, clearToken } from "@/lib/api";
 
 interface AppShellProps {
   title?: string;
@@ -11,7 +11,7 @@ interface AppShellProps {
 
 const navItems = [
   { href: "/dashboard", label: "Dashboard" },
-  { href: "/blocks", label: "Blokkok" },
+  { href: "/planner", label: "Tervező" },
   { href: "/exercises", label: "Gyakorlatok" },
 ];
 
@@ -23,6 +23,21 @@ export function AppShell({ title, children }: AppShellProps) {
   function handleNavClick(href: string) {
     setMobileOpen(false);
     router.push(href);
+  }
+
+  async function handleLogout() {
+    try {
+      await fetch(`${API_URL}/auth/logout`, {
+        method: "POST",
+        credentials: "include",
+      });
+    } catch (error) {
+      console.error(error);
+    }
+
+    clearToken();
+    setMobileOpen(false);
+    router.push("/login");
   }
 
   return (
@@ -56,6 +71,12 @@ export function AppShell({ title, children }: AppShellProps) {
         </nav>
 
         <div className="p-3 border-t border-slate-800 text-xs text-slate-500">
+          <button
+            onClick={handleLogout}
+            className="w-full mb-2 text-left px-3 py-2 rounded-lg text-sm border border-slate-700 text-slate-200 hover:bg-slate-800"
+          >
+            Kijelentkezés
+          </button>
           © {new Date().getFullYear()} RepStat
         </div>
       </aside>
@@ -103,6 +124,12 @@ export function AppShell({ title, children }: AppShellProps) {
                 </button>
               );
             })}
+            <button
+              onClick={handleLogout}
+              className="mt-3 w-full text-left px-3 py-2 rounded-lg text-sm border border-slate-700 text-slate-200 hover:bg-slate-800"
+            >
+              Kijelentkezés
+            </button>
           </nav>
         </aside>
       </div>
@@ -140,6 +167,12 @@ export function AppShell({ title, children }: AppShellProps) {
           {/* jobb oldal – ide később jöhet profil, logout stb. */}
           <div className="flex items-center gap-3 text-xs text-slate-400">
             <span className="hidden sm:inline">Gym mode on 💪</span>
+            <button
+              onClick={handleLogout}
+              className="hidden sm:inline-flex items-center px-2.5 py-1.5 rounded border border-slate-700 text-slate-200 hover:bg-slate-800"
+            >
+              Kijelentkezés
+            </button>
           </div>
         </header>
 
@@ -151,6 +184,3 @@ export function AppShell({ title, children }: AppShellProps) {
     </div>
   );
 }
-
-
-

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { apiFetch, getToken, clearToken } from "@/lib/api";
+import { apiFetch } from "@/lib/api";
 import { AppShell } from "@/components/layout/AppShell";
 
 interface MuscleGroup {
@@ -43,12 +43,6 @@ export default function ExercisesPage() {
 
   // Betöltés belépés után
   useEffect(() => {
-    const token = getToken();
-    if (!token) {
-      router.push("/login");
-      return;
-    }
-
     async function loadAll() {
       try {
         setError(null);
@@ -64,7 +58,6 @@ export default function ExercisesPage() {
       } catch (err) {
         console.error(err);
         setError("Nem sikerült betölteni az adatokat.");
-        clearToken();
         router.push("/login");
       } finally {
         setLoading(false);
@@ -404,5 +397,4 @@ export default function ExercisesPage() {
     </AppShell>
   );
 }
-
 

@@ -3,6 +3,7 @@ uvicorn[standard]
 sqlalchemy
 alembic
 pydantic
+email-validator
 python-jose[cryptography]
 passlib[bcrypt]
 pydantic-settings

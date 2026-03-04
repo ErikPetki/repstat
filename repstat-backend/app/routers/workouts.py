@@ -1,11 +1,15 @@
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import or_, desc
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_db
 from app.core.auth import get_current_user
 from app.models.user import User
+from app.models.workout import WorkoutSession, WorkoutSet
+from app.models.exercise import Exercise
+from app.models.planner import WorkoutPlan, PlanDay
 from app.schemas.workout import (
     WorkoutSessionCreate,
     WorkoutSessionRead,
@@ -35,15 +39,6 @@ def create_workout_session(
 ):
     """
     Új edzésalkalom létrehozása.
-
-    Példa body:
-    {
-      "session_date": "2025-12-05T18:00:00",
-      "plan_id": 1,
-      "day_id": 2,
-      "notes": "Push nap, jó energiaszint"
-    }
-    (minden mező opcionális)
     """
     return workout_crud.create_session(
         db,
@@ -65,12 +60,31 @@ def list_workout_sessions(
     """
     Aktuális user edzéseinek listázása (legutóbbi elöl).
     """
-    return workout_crud.get_user_sessions(
+    sessions = workout_crud.get_user_sessions(
         db,
         user_id=current_user.id,
         limit=limit,
         skip=skip,
     )
+
+    results = []
+    for session in sessions:
+        plan_name = None
+        day_name = None
+        if session.plan_id:
+            p = db.query(WorkoutPlan).filter(WorkoutPlan.id == session.plan_id).first()
+            if p: plan_name = p.name
+        if session.day_id:
+            d = db.query(PlanDay).filter(PlanDay.id == session.day_id).first()
+            if d: day_name = d.name
+        
+        session_dict = {
+            "id": session.id, "session_date": session.session_date,
+            "notes": session.notes, "plan_id": session.plan_id,
+            "day_id": session.day_id, "plan_name": plan_name, "day_name": day_name,
+        }
+        results.append(session_dict)
+    return results
 
 
 @router.get(
@@ -95,7 +109,25 @@ def get_workout_session(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Session not found",
         )
-    return session
+
+    plan_name = None
+    day_name = None
+    if session.plan_id:
+        p = db.query(WorkoutPlan).filter(WorkoutPlan.id == session.plan_id).first()
+        if p: plan_name = p.name
+    if session.day_id:
+        d = db.query(PlanDay).filter(PlanDay.id == session.day_id).first()
+        if d: day_name = d.name
+
+    return {
+        "id": session.id,
+        "session_date": session.session_date,
+        "notes": session.notes,
+        "plan_id": session.plan_id,
+        "day_id": session.day_id,
+        "plan_name": plan_name,
+        "day_name": day_name,
+    }
 
 
 # ---------- Workout Sets ----------
@@ -125,6 +157,18 @@ def add_set_to_session(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Session not found",
         )
+
+    # Ensure users can only link sets to their own (or legacy) exercises.
+    db_exercise = (
+        db.query(Exercise)
+        .filter(
+            Exercise.id == set_in.exercise_id,
+            or_(Exercise.user_id == current_user.id, Exercise.user_id.is_(None)),
+        )
+        .first()
+    )
+    if not db_exercise:
+        raise HTTPException(status_code=404, detail="Exercise not found")
 
     return workout_crud.create_set(
         db,
@@ -200,13 +244,24 @@ def get_workout_session_detail(
             "notes": s.notes
         })
 
+    plan_name = None
+    day_name = None
+    if session.plan_id:
+        p = db.query(WorkoutPlan).filter(WorkoutPlan.id == session.plan_id).first()
+        if p: plan_name = p.name
+    if session.day_id:
+        d = db.query(PlanDay).filter(PlanDay.id == session.day_id).first()
+        if d: day_name = d.name
+
     return {
         "session": {
             "id": session.id,
             "session_date": session.session_date,
             "notes": session.notes,
             "plan_id": session.plan_id,
-            "day_id": session.day_id
+            "day_id": session.day_id,
+            "plan_name": plan_name,
+            "day_name": day_name
         },
         "sets": sets_with_exercise
     }
@@ -245,6 +300,17 @@ def update_workout_set(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    db_exercise = (
+        db.query(Exercise)
+        .filter(
+            Exercise.id == set_in.exercise_id,
+            or_(Exercise.user_id == current_user.id, Exercise.user_id.is_(None)),
+        )
+        .first()
+    )
+    if not db_exercise:
+        raise HTTPException(status_code=404, detail="Exercise not found")
+
     db_set = workout_crud.get_set_by_id(
         db,
         user_id=current_user.id,
@@ -280,3 +346,39 @@ def delete_workout_set(
     workout_crud.delete_set(db, db_set)
     return
 
+
+@router.get("/history/{exercise_id}", response_model=List[WorkoutSetRead])
+def get_exercise_history(
+    exercise_id: int,
+    limit: int = 1,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Visszaadja a legutóbbi szetteket egy adott gyakorlathoz a korábbi edzésekből.
+    """
+    # 1. Keressük meg a legutóbbi session-t, ahol ez a gyakorlat szerepelt
+    last_session_subquery = (
+        db.query(WorkoutSession.id)
+        .join(WorkoutSet, WorkoutSet.session_id == WorkoutSession.id)
+        .filter(
+            WorkoutSession.user_id == current_user.id,
+            WorkoutSet.exercise_id == exercise_id
+        )
+        .order_by(desc(WorkoutSession.session_date))
+        .limit(limit)
+        .subquery()
+    )
+
+    # 2. Kérjük le a szetteket ahhoz a session-höz
+    sets = (
+        db.query(WorkoutSet)
+        .filter(
+            WorkoutSet.session_id.in_(last_session_subquery),
+            WorkoutSet.exercise_id == exercise_id
+        )
+        .order_by(WorkoutSet.set_index)
+        .all()
+    )
+
+    return sets

@@ -150,21 +150,6 @@ def delete_set(
 ) -> None:
     db.delete(db_set)
     db.commit()
-    
-    
-def get_session_by_id(
-    db: Session,
-    user_id: int,
-    session_id: int,
-) -> WorkoutSession | None:
-    return (
-        db.query(WorkoutSession)
-        .filter(
-            WorkoutSession.id == session_id,
-            WorkoutSession.user_id == user_id,
-        )
-        .first()
-    )
 
 
 def delete_session(

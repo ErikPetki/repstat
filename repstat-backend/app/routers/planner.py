@@ -1,11 +1,13 @@
 from typing import List
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Body
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_db
 from app.core.auth import get_current_user
 from app.models.user import User
+from app.models.exercise import Exercise
 from app.schemas.planner import (
     WorkoutPlanCreate,
     WorkoutPlanRead,
@@ -141,6 +143,17 @@ def add_exercise_to_day(
             detail="Day not found",
         )
 
+    db_exercise = (
+        db.query(Exercise)
+        .filter(
+            Exercise.id == ex_in.exercise_id,
+            or_(Exercise.user_id == current_user.id, Exercise.user_id.is_(None)),
+        )
+        .first()
+    )
+    if not db_exercise:
+        raise HTTPException(status_code=404, detail="Exercise not found")
+
     return planner_crud.create_plan_exercise(
         db,
         day=day,
@@ -268,3 +281,67 @@ def delete_plan_exercise(
     db.delete(exercise)
     db.commit()
     return
+
+
+@router.post("/exercises/link", response_model=List[PlanExerciseRead])
+def link_plan_exercises(
+    exercise_ids: List[int] = Body(..., embed=True),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    if len(exercise_ids) < 2:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="At least two exercises are required to form a superset.",
+        )
+
+    exercises = db.query(PlanExercise).filter(PlanExercise.id.in_(exercise_ids)).all()
+
+    if len(exercises) != len(set(exercise_ids)):
+        raise HTTPException(status_code=404, detail="One or more exercises not found.")
+
+    # Verify ownership and that they are in the same day
+    day_id = exercises[0].day_id
+    for ex in exercises:
+        # Check if the plan belongs to the user or is a system plan (user_id is None)
+        if ex.day.plan.user_id != current_user.id and ex.day.plan.user_id is not None:
+            raise HTTPException(status_code=403, detail="Not authorized to modify these exercises.")
+        if ex.day_id != day_id:
+            raise HTTPException(status_code=400, detail="Exercises must be in the same day to be linked.")
+
+    # Use the ID of the first exercise as the group ID
+    superset_id = exercises[0].id
+    for ex in exercises:
+        ex.superset_group_id = superset_id
+    
+    db.commit()
+    for ex in exercises:
+        db.refresh(ex)
+        
+    return exercises
+
+
+@router.post("/exercises/unlink", response_model=List[PlanExerciseRead])
+def unlink_plan_exercises(
+    superset_group_id: int = Body(..., embed=True),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    exercises = db.query(PlanExercise).filter(PlanExercise.superset_group_id == superset_group_id).all()
+
+    if not exercises:
+        return []
+
+    # Verify ownership
+    for ex in exercises:
+        if ex.day.plan.user_id != current_user.id and ex.day.plan.user_id is not None:
+            raise HTTPException(status_code=403, detail="Not authorized to modify these exercises.")
+
+    for ex in exercises:
+        ex.superset_group_id = None
+    
+    db.commit()
+    for ex in exercises:
+        db.refresh(ex)
+        
+    return exercises

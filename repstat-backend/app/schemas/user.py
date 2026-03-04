@@ -1,4 +1,5 @@
-from pydantic import BaseModel, EmailStr, ConfigDict
+import os
+from pydantic import BaseModel, EmailStr, ConfigDict, Field, field_validator
 
 
 class UserBase(BaseModel):
@@ -6,7 +7,30 @@ class UserBase(BaseModel):
 
 
 class UserCreate(UserBase):
-    password: str
+    password: str = Field(min_length=8, max_length=128)
+
+    @field_validator("password")
+    @classmethod
+    def validate_password_strength(cls, value: str) -> str:
+        has_upper = any(char.isupper() for char in value)
+        has_lower = any(char.islower() for char in value)
+        has_digit = any(char.isdigit() for char in value)
+
+        if not (has_upper and has_lower and has_digit):
+            raise ValueError(
+                "A jelszó tartalmazzon kisbetűt, nagybetűt és számot."
+            )
+        return value
+
+    @field_validator("email")
+    @classmethod
+    def validate_allowed_email(cls, value: str) -> str:
+        # Környezeti változóból olvassuk, alapértelmezettként a te címeddel
+        allowed_emails = [os.getenv("ADMIN_EMAIL", "petkierik@gmail.com").lower()]
+        
+        if value.lower() not in allowed_emails:
+            raise ValueError("A regisztráció jelenleg csak az adminisztrátor számára engedélyezett.")
+        return value
 
 
 class UserRead(UserBase):

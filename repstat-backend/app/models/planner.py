@@ -1,42 +1,23 @@
-from datetime import datetime
-
-from sqlalchemy import (
-    Column,
-    Integer,
-    String,
-    Boolean,
-    DateTime,
-    ForeignKey,
-)
+from sqlalchemy import Column, Integer, String, ForeignKey, Boolean, DateTime
 from sqlalchemy.orm import relationship
-
+from sqlalchemy.sql import func
 from app.db.session import Base
-
 
 class WorkoutPlan(Base):
     __tablename__ = "workout_plans"
 
     id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
-
     name = Column(String, nullable=False)
     description = Column(String, nullable=True)
-
     is_active = Column(Boolean, default=True)
+    
+    # Ez a mező kell a gyári tervekhez (user_id=None)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
 
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(
-        DateTime,
-        default=datetime.utcnow,
-        onupdate=datetime.utcnow,
-    )
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), onupdate=func.now())
 
-    # kapcsolatok
-    days = relationship(
-        "PlanDay",
-        back_populates="plan",
-        cascade="all, delete-orphan",
-    )
+    days = relationship("PlanDay", back_populates="plan", cascade="all, delete-orphan")
 
 
 class PlanDay(Base):
@@ -44,19 +25,11 @@ class PlanDay(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     plan_id = Column(Integer, ForeignKey("workout_plans.id"), nullable=False)
-
-    # pl. "Push", "Pull", "Legs", "Upper", "Lower"
     name = Column(String, nullable=False)
-
-    # a sorrend a terven belül (1, 2, 3…)
     order_index = Column(Integer, default=0)
 
     plan = relationship("WorkoutPlan", back_populates="days")
-    exercises = relationship(
-        "PlanExercise",
-        back_populates="day",
-        cascade="all, delete-orphan",
-    )
+    exercises = relationship("PlanExercise", back_populates="day", cascade="all, delete-orphan")
 
 
 class PlanExercise(Base):
@@ -65,15 +38,12 @@ class PlanExercise(Base):
     id = Column(Integer, primary_key=True, index=True)
     day_id = Column(Integer, ForeignKey("plan_days.id"), nullable=False)
     exercise_id = Column(Integer, ForeignKey("exercises.id"), nullable=False)
-
-    # a sorrend a napon belül (1: első gyakorlat, 2: második, stb.)
+    
     order_index = Column(Integer, default=0)
-
-    # opcionális cél értékek – később My Workouts-nál lesznek hasznosak
     target_sets = Column(Integer, nullable=True)
     target_reps = Column(Integer, nullable=True)
     notes = Column(String, nullable=True)
+    superset_group_id = Column(Integer, nullable=True, index=True)
 
     day = relationship("PlanDay", back_populates="exercises")
-    # Exercise model már létezik az appban
-    exercise = relationship("Exercise")
+    exercise = relationship("app.models.exercise.Exercise")

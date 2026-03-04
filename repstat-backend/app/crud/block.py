@@ -1,20 +1,29 @@
 from sqlalchemy.orm import Session
 from sqlalchemy import asc
+from sqlalchemy import or_
 from typing import List, Optional
 
 from app.models.block import WorkoutBlock, BlockExercise
 from app.schemas.block import WorkoutBlockCreate
 
 
-def get_block(db: Session, block_id: int):
-    # TODO: Revisit eager loading (selectinload/joinedload) if performance becomes an issue at larger scale.
-    return db.query(WorkoutBlock).filter(WorkoutBlock.id == block_id).first()
-
-
-def get_blocks(db: Session, skip: int = 0, limit: int = 100):
+def get_block(db: Session, block_id: int, *, user_id: int):
     # TODO: Revisit eager loading (selectinload/joinedload) if performance becomes an issue at larger scale.
     return (
         db.query(WorkoutBlock)
+        .filter(
+            WorkoutBlock.id == block_id,
+            or_(WorkoutBlock.user_id == user_id, WorkoutBlock.user_id.is_(None)),
+        )
+        .first()
+    )
+
+
+def get_blocks(db: Session, *, user_id: int, skip: int = 0, limit: int = 100):
+    # TODO: Revisit eager loading (selectinload/joinedload) if performance becomes an issue at larger scale.
+    return (
+        db.query(WorkoutBlock)
+        .filter(or_(WorkoutBlock.user_id == user_id, WorkoutBlock.user_id.is_(None)))
         .order_by(asc(WorkoutBlock.name))
         .offset(skip)
         .limit(limit)
@@ -22,9 +31,10 @@ def get_blocks(db: Session, skip: int = 0, limit: int = 100):
     )
 
 
-def create_block(db: Session, block: WorkoutBlockCreate):
+def create_block(db: Session, block: WorkoutBlockCreate, *, user_id: int):
     # 1. Block létrehozása
     db_block = WorkoutBlock(
+        user_id=user_id,
         name=block.name,
         description=block.description,
     )
@@ -75,8 +85,8 @@ def update_block(db: Session, db_block: WorkoutBlock, block_update: WorkoutBlock
     return db_block
 
 
-def delete_block(db: Session, block_id: int):
-    db_obj = get_block(db, block_id)
+def delete_block(db: Session, block_id: int, *, user_id: int):
+    db_obj = get_block(db, block_id, user_id=user_id)
     if db_obj:
         db.delete(db_obj)
         db.commit()

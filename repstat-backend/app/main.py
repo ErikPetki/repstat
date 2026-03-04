@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.routers import auth, users, exercises, planner, workouts, blocks
+from app.db.bootstrap import bootstrap_database
+from app.routers import auth, users, exercises, planner, workouts
 
 app = FastAPI(
     title="RepStat API",
@@ -8,7 +9,12 @@ app = FastAPI(
     description="Backend API for the RepStat workout tracker."
 )
 
+# Ensures tables are available even on a brand new local database file.
+bootstrap_database()
+
 origins = [
+    "https://repstat.fit",
+    "https://www.repstat.fit",
     "http://localhost:3000",
     "http://localhost:3001",
     "http://127.0.0.1:3000",
@@ -35,5 +41,3 @@ app.include_router(users.router, prefix="/users", tags=["users"])
 app.include_router(exercises.router, tags=["exercises"])
 app.include_router(planner.router)
 app.include_router(workouts.router)
-app.include_router(blocks.router)
-

@@ -2,13 +2,15 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { apiFetch, getToken, clearToken } from "@/lib/api";
+import { apiFetch } from "@/lib/api";
 import { AppShell } from "@/components/layout/AppShell";
 
 interface WorkoutSession {
   id: number;
   session_date: string;
   notes: string | null;
+  plan_name?: string | null;
+  day_name?: string | null;
 }
 
 export default function DashboardPage() {
@@ -16,7 +18,6 @@ export default function DashboardPage() {
 
   const [sessions, setSessions] = useState<WorkoutSession[]>([]);
   const [loading, setLoading] = useState(true);
-  const [creating, setCreating] = useState(false);
   const [deletingSessionId, setDeletingSessionId] = useState<number | null>(
     null
   );
@@ -24,12 +25,6 @@ export default function DashboardPage() {
 
   // Sessionök betöltése
   useEffect(() => {
-    const token = getToken();
-    if (!token) {
-      router.push("/login");
-      return;
-    }
-
     async function loadSessions() {
       try {
         setError(null);
@@ -43,7 +38,6 @@ export default function DashboardPage() {
       } catch (err) {
         console.error(err);
         setError("Nem sikerült betölteni az edzéseket.");
-        clearToken();
         router.push("/login");
       } finally {
         setLoading(false);
@@ -52,30 +46,6 @@ export default function DashboardPage() {
 
     loadSessions();
   }, [router]);
-
-  // Új session létrehozása (üres edzésnap)
-  async function handleCreateSession() {
-    try {
-      setCreating(true);
-      setError(null);
-
-      const created = await apiFetch<WorkoutSession>("/workouts/sessions", {
-        method: "POST",
-        auth: true,
-        body: {
-          notes: null,
-        },
-      });
-
-      // új session bekerül a lista elejére
-      setSessions((prev) => [created, ...prev]);
-    } catch (err) {
-      console.error(err);
-      setError("Nem sikerült új edzést létrehozni.");
-    } finally {
-      setCreating(false);
-    }
-  }
 
   // Session törlése
   async function handleDeleteSession(id: number) {
@@ -123,17 +93,10 @@ export default function DashboardPage() {
               Gyakorlatok &amp; izomcsoportok
             </button>
             <button
-              onClick={() => router.push("/blocks")}
-              className="px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm text-slate-200 hover:bg-slate-800"
+              onClick={() => router.push("/workout")}
+              className="px-4 py-2 rounded-lg bg-emerald-500 text-slate-900 font-semibold text-sm hover:bg-emerald-400 shadow-lg shadow-emerald-900/20"
             >
-              Edzés blokkok
-            </button>
-            <button
-              onClick={handleCreateSession}
-              disabled={creating}
-              className="px-4 py-2 rounded-lg bg-emerald-500 text-slate-900 font-semibold text-sm hover:bg-emerald-400 disabled:bg-emerald-800 disabled:cursor-not-allowed"
-            >
-              {creating ? "Létrehozás..." : "Új edzés naplózása"}
+              Edzés Indítása ⚡️
             </button>
           </div>
         </div>
@@ -167,7 +130,9 @@ export default function DashboardPage() {
                 >
                   <div>
                     <p className="font-semibold text-slate-100">
-                      Session #{s.id}
+                      {s.plan_name 
+                        ? `${s.plan_name}${s.day_name ? ` - ${s.day_name}` : ''}` 
+                        : `Szabad edzés #${s.id}`}
                     </p>
                     <p className="text-sm text-slate-400">
                       {new Date(s.session_date).toLocaleString()}
@@ -199,8 +164,3 @@ export default function DashboardPage() {
     </AppShell>
   );
 }
-
-
-
-
-

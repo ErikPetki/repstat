@@ -1,5 +1,6 @@
 from typing import List, Optional
 
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.models.planner import WorkoutPlan, PlanDay, PlanExercise
@@ -37,7 +38,9 @@ def get_user_plans(
 ) -> List[WorkoutPlan]:
     return (
         db.query(WorkoutPlan)
-        .filter(WorkoutPlan.user_id == user_id)
+        .filter(
+            or_(WorkoutPlan.user_id == user_id, WorkoutPlan.user_id.is_(None))
+        )
         .order_by(WorkoutPlan.created_at.desc())
         .all()
     )
@@ -53,7 +56,7 @@ def get_plan_by_id(
         db.query(WorkoutPlan)
         .filter(
             WorkoutPlan.id == plan_id,
-            WorkoutPlan.user_id == user_id,
+            or_(WorkoutPlan.user_id == user_id, WorkoutPlan.user_id.is_(None)),
         )
         .first()
     )
@@ -126,6 +129,7 @@ def create_plan_exercise(
         target_sets=ex_in.target_sets,
         target_reps=ex_in.target_reps,
         notes=ex_in.notes,
+        superset_group_id=ex_in.superset_group_id,
     )
     db.add(db_ex)
     db.commit()
@@ -143,18 +147,6 @@ def get_day_exercises(
         .filter(PlanExercise.day_id == day.id)
         .order_by(PlanExercise.order_index.asc(), PlanExercise.id.asc())
         .all()
-    )
-
-
-def get_day_by_id(db: Session, user_id: int, day_id: int):
-    return (
-        db.query(PlanDay)
-        .join(WorkoutPlan)
-        .filter(
-            PlanDay.id == day_id,
-            WorkoutPlan.user_id == user_id
-        )
-        .first()
     )
 
 
