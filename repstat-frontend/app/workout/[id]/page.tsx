@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useEffect, use, useMemo, TouchEvent } from "react";
-import { useRouter } from "next/navigation";
+import { useState, useEffect, useMemo, TouchEvent } from "react";
+import { useRouter, useParams } from "next/navigation";
 import { apiFetch } from "@/lib/api";
 import { NumpadDrawer } from "@/components/ui/NumpadDrawer";
 
@@ -39,9 +39,9 @@ interface Exercise {
 
 // --- Komponens ---
 
-export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = use(params);
-  const sessionId = Number(id);
+export default function ActiveWorkoutPage() {
+  const params = useParams<{ id: string }>();
+  const sessionId = Number(params.id);
   const router = useRouter();
 
   const [detail, setDetail] = useState<WorkoutSessionDetail | null>(null);
@@ -69,6 +69,8 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
   // Adatok betöltése
   useEffect(() => {
     async function loadData() {
+      if (isNaN(sessionId)) return;
+
       try {
         const [sessionData, exercisesData] = await Promise.all([
           apiFetch<WorkoutSessionDetail>(`/workouts/sessions/${sessionId}/detail`, { auth: true }),
@@ -120,7 +122,7 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
         try {
           // Csak akkor kérjük le, ha még nincs betöltve
           if (!history[exId]) {
-             const sets = await apiFetch<WorkoutSet[]>(`/workouts/history/`, { auth: true });
+             const sets = await apiFetch<WorkoutSet[]>(`/workouts/history/${exId}`, { auth: true });
              // Szűrjük ki a mostani session szettjeit (ha véletlenül visszajönne)
              const previousSets = sets.filter(s => s.session_id !== sessionId); 
              if (previousSets.length > 0) {
@@ -398,7 +400,7 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ id: st
   async function finishWorkout() {
     if (confirm("Befejezed az edzést?")) {
         await saveCurrentExerciseSets(); // Utolsó mentés
-        router.push("/dashboard");
+        router.push("/history");
     }
   }
 

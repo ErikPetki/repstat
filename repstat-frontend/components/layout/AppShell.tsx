@@ -51,6 +51,18 @@ export function AppShell({ title, children }: AppShellProps) {
         Dashboard
       </button>
 
+      <button
+        onClick={() => handleNavClick("/history")}
+        className={[
+          "w-full text-left px-3 py-2 rounded-lg text-sm transition",
+          pathname === "/history"
+            ? "bg-emerald-500 text-slate-900 font-semibold"
+            : "text-slate-300 hover:bg-slate-800 hover:text-white",
+        ].join(" ")}
+      >
+        Edzéstörténet
+      </button>
+
       <div className="pt-4 pb-1 px-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">
         Tervek
       </div>
