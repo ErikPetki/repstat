@@ -357,3 +357,18 @@ def delete_plan_exercise_endpoint(
     planner_crud.delete_plan_exercise(db, db_plan_exercise)
     db.commit()
     return
+
+
+@router.post("/days/{day_id}/exercises/reorder", status_code=status.HTTP_204_NO_CONTENT)
+def reorder_day_exercises(
+    day_id: int,
+    exercise_ids: List[int] = Body(..., embed=True),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    day = planner_crud.get_day_by_id(db, user_id=current_user.id, day_id=day_id)
+    if not day:
+        raise HTTPException(status_code=404, detail="Day not found")
+    
+    planner_crud.reorder_exercises(db, day_id, exercise_ids)
+    return

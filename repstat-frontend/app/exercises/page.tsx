@@ -206,7 +206,6 @@ export default function ExercisesPage() {
       if (editingExerciseId === id) {
         setEditingExerciseId(null);
         setNewExerciseName("");
-        setSelectedGroupId("");
       }
     } catch (err) {
       console.error(err);

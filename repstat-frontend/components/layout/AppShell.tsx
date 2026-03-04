@@ -1,24 +1,21 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { API_URL, clearToken } from "@/lib/api";
+import { usePlannerContext } from "@/contexts/PlannerContext";
 
 interface AppShellProps {
   title?: string;
   children: React.ReactNode;
 }
 
-const navItems = [
-  { href: "/dashboard", label: "Dashboard" },
-  { href: "/planner", label: "Tervező" },
-  { href: "/exercises", label: "Gyakorlatok" },
-];
-
 export function AppShell({ title, children }: AppShellProps) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { plans } = usePlannerContext();
 
   function handleNavClick(href: string) {
     setMobileOpen(false);
@@ -40,6 +37,72 @@ export function AppShell({ title, children }: AppShellProps) {
     router.push("/login");
   }
 
+  const renderNavLinks = () => (
+    <>
+      <button
+        onClick={() => handleNavClick("/dashboard")}
+        className={[
+          "w-full text-left px-3 py-2 rounded-lg text-sm transition",
+          pathname === "/dashboard"
+            ? "bg-emerald-500 text-slate-900 font-semibold"
+            : "text-slate-300 hover:bg-slate-800 hover:text-white",
+        ].join(" ")}
+      >
+        Dashboard
+      </button>
+
+      <div className="pt-4 pb-1 px-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+        Tervek
+      </div>
+      
+      {plans.map((plan) => {
+        const isActive = pathname === "/planner" && searchParams.get("id") === plan.id.toString();
+        return (
+          <button
+            key={plan.id}
+            onClick={() => handleNavClick(`/planner?id=${plan.id}`)}
+            className={[
+              "w-full text-left px-3 py-2 rounded-lg text-sm transition",
+              isActive
+                ? "bg-emerald-500 text-slate-900 font-semibold"
+                : "text-slate-300 hover:bg-slate-800 hover:text-white",
+            ].join(" ")}
+          >
+            {plan.name}
+          </button>
+        );
+      })}
+
+      <button
+        onClick={() => handleNavClick("/planner")}
+        className={[
+          "w-full text-left px-3 py-2 rounded-lg text-sm transition flex items-center gap-2",
+          pathname === "/planner" && !searchParams.get("id")
+            ? "bg-emerald-500 text-slate-900 font-semibold"
+            : "text-slate-400 hover:bg-slate-800 hover:text-white",
+        ].join(" ")}
+      >
+        <span className="text-lg leading-none">+</span> Új terv
+      </button>
+
+      <div className="pt-4 pb-1 px-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+        Egyéb
+      </div>
+
+      <button
+        onClick={() => handleNavClick("/exercises")}
+        className={[
+          "w-full text-left px-3 py-2 rounded-lg text-sm transition",
+          pathname.startsWith("/exercises")
+            ? "bg-emerald-500 text-slate-900 font-semibold"
+            : "text-slate-300 hover:bg-slate-800 hover:text-white",
+        ].join(" ")}
+      >
+        Gyakorlatok
+      </button>
+    </>
+  );
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-50 flex">
       {/* --- Sidebar (desktop) --- */}
@@ -51,23 +114,7 @@ export function AppShell({ title, children }: AppShellProps) {
         </div>
 
         <nav className="flex-1 flex flex-col gap-1 p-3">
-          {navItems.map((item) => {
-            const active = pathname.startsWith(item.href);
-            return (
-              <button
-                key={item.href}
-                onClick={() => handleNavClick(item.href)}
-                className={[
-                  "w-full text-left px-3 py-2 rounded-lg text-sm transition",
-                  active
-                    ? "bg-emerald-500 text-slate-900 font-semibold"
-                    : "text-slate-300 hover:bg-slate-800 hover:text-white",
-                ].join(" ")}
-              >
-                {item.label}
-              </button>
-            );
-          })}
+          {renderNavLinks()}
         </nav>
 
         <div className="p-3 border-t border-slate-800 text-xs text-slate-500">
@@ -107,23 +154,7 @@ export function AppShell({ title, children }: AppShellProps) {
           </div>
 
           <nav className="flex flex-col gap-1">
-            {navItems.map((item) => {
-              const active = pathname.startsWith(item.href);
-              return (
-                <button
-                  key={item.href}
-                  onClick={() => handleNavClick(item.href)}
-                  className={[
-                    "w-full text-left px-3 py-2 rounded-lg text-sm transition",
-                    active
-                      ? "bg-emerald-500 text-slate-900 font-semibold"
-                      : "text-slate-300 hover:bg-slate-800 hover:text-white",
-                  ].join(" ")}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
+            {renderNavLinks()}
             <button
               onClick={handleLogout}
               className="mt-3 w-full text-left px-3 py-2 rounded-lg text-sm border border-slate-700 text-slate-200 hover:bg-slate-800"

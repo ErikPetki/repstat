@@ -168,3 +168,14 @@ def delete_plan_exercise(db: Session, plan_exercise: PlanExercise):
     """
     db.delete(plan_exercise)
     # A session commit-ot a FastAPI dependency injection rendszere kezeli.
+
+
+def reorder_exercises(db: Session, day_id: int, exercise_ids: List[int]):
+    exercises = db.query(PlanExercise).filter(PlanExercise.day_id == day_id).all()
+    ex_map = {ex.id: ex for ex in exercises}
+    
+    for index, ex_id in enumerate(exercise_ids):
+        if ex_id in ex_map:
+            ex_map[ex_id].order_index = index + 1
+            
+    db.commit()

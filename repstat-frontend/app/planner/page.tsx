@@ -1,9 +1,11 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { flushSync } from "react-dom";
+import { useRouter, useSearchParams } from "next/navigation";
 import { AppShell } from "@/components/layout/AppShell";
 import { apiFetch } from "@/lib/api";
+import { usePlannerContext } from "@/contexts/PlannerContext";
 
 interface WorkoutPlan {
   id: number;
@@ -51,9 +53,10 @@ interface MuscleGroup {
 
 export default function PlannerPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const { refreshPlans } = usePlannerContext();
 
-  const [plans, setPlans] = useState<WorkoutPlan[]>([]);
-  const [selectedPlanId, setSelectedPlanId] = useState<number | null>(null);
+  const selectedPlanId = searchParams.get("id") ? Number(searchParams.get("id")) : null;
   const [selectedPlanDetail, setSelectedPlanDetail] =
     useState<WorkoutPlanDetail | null>(null);
   const [allExercises, setAllExercises] = useState<Exercise[]>([]);
@@ -73,6 +76,8 @@ export default function PlannerPage() {
   const [selectedPlanExerciseIds, setSelectedPlanExerciseIds] = useState<number[]>([]);
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const [menuPosition, setMenuPosition] = useState<{ top: number; left: number } | null>(null);
+  const [draggedItemId, setDraggedItemId] = useState<string | null>(null);
+  const [dropIndicator, setDropIndicator] = useState<{ targetId: string; position: "top" | "bottom" } | null>(null);
 
   const muscleGroupsById = useMemo(
     () => new Map(muscleGroups.map((mg) => [mg.id, mg.name])),
@@ -97,18 +102,13 @@ export default function PlannerPage() {
         setLoading(true);
         setError(null);
 
-        const [plansData, exercisesData, muscleGroupsData] = await Promise.all([
-          apiFetch<WorkoutPlan[]>("/planner/plans", { auth: true }),
+        const [exercisesData, muscleGroupsData] = await Promise.all([
           apiFetch<Exercise[]>("/exercises", { auth: true }),
           apiFetch<MuscleGroup[]>("/exercises/muscle-groups", { auth: true }),
         ]);
 
-        setPlans(plansData);
         setAllExercises(exercisesData);
         setMuscleGroups(muscleGroupsData);
-        if (plansData.length > 0) {
-          setSelectedPlanId(plansData[0].id);
-        }
       } catch (loadError) {
         console.error(loadError);
         setError("Nem sikerült betölteni a planner adatokat.");
@@ -151,9 +151,7 @@ export default function PlannerPage() {
   }, [selectedPlanId]);
 
   const handleBackToPlans = () => {
-    setSelectedPlanId(null);
-    setSelectedPlanDetail(null);
-    setSelectedPlanExerciseIds([]);
+    router.push("/planner");
   };
 
   async function handleCreatePlan(event: FormEvent) {
@@ -173,8 +171,8 @@ export default function PlannerPage() {
         },
       });
 
-      setPlans((prev) => [created, ...prev]);
-      setSelectedPlanId(created.id);
+      await refreshPlans();
+      router.push(`/planner?id=${created.id}`);
       setNewPlanName("");
       setNewPlanDescription("");
     } catch (saveError) {
@@ -196,10 +194,9 @@ export default function PlannerPage() {
         auth: true,
       });
 
-      const newPlans = plans.filter((plan) => plan.id !== planId);
-      setPlans(newPlans);
+      await refreshPlans();
       if (selectedPlanId === planId) {
-        setSelectedPlanId(newPlans.length > 0 ? newPlans[0].id : null);
+        router.push("/planner");
       }
     } catch (deleteError) {
       console.error(deleteError);
@@ -468,6 +465,153 @@ export default function PlannerPage() {
     setSelectedPlanExerciseIds([]);
   }
 
+  // --- Drag and Drop Handlers ---
+
+  const handleDragStart = (e: React.DragEvent, itemId: string) => {
+    setDraggedItemId(itemId);
+    e.dataTransfer.effectAllowed = "move";
+    // Opcionális: itt beállíthatnánk egyedi drag képet
+  };
+
+  const handleDragEnd = () => {
+    setDraggedItemId(null);
+    setDropIndicator(null);
+  };
+
+  const handleDragOver = (e: React.DragEvent, targetId: string) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+
+    if (!draggedItemId || !selectedPlanDetail || activeDayId === null) return;
+
+    if (draggedItemId === targetId) {
+      setDropIndicator(null);
+      return;
+    }
+
+    const activeDay = selectedPlanDetail.days.find((d) => d.id === activeDayId);
+    if (!activeDay) return;
+
+    const sortedExercises = activeDay.exercises
+      .slice()
+      .sort((a, b) => a.order_index - b.order_index);
+    const visualItems: string[] = [];
+    const processedSupersetGroups = new Set<number>();
+
+    sortedExercises.forEach((exercise) => {
+      if (exercise.superset_group_id) {
+        if (processedSupersetGroups.has(exercise.superset_group_id)) return;
+        processedSupersetGroups.add(exercise.superset_group_id);
+        visualItems.push(`group-${exercise.superset_group_id}`);
+      } else {
+        visualItems.push(`exercise-${exercise.id}`);
+      }
+    });
+
+    const draggedIndex = visualItems.indexOf(draggedItemId);
+    const targetIndex = visualItems.indexOf(targetId);
+
+    if (draggedIndex === -1 || targetIndex === -1) return;
+
+    const rect = e.currentTarget.getBoundingClientRect();
+    const midY = rect.top + rect.height / 2;
+    const position = e.clientY < midY ? "top" : "bottom";
+
+    if (targetIndex === draggedIndex + 1 && position === "top") {
+      setDropIndicator(null);
+      return;
+    }
+
+    if (targetIndex === draggedIndex - 1 && position === "bottom") {
+      setDropIndicator(null);
+      return;
+    }
+
+    if (
+      dropIndicator?.targetId !== targetId ||
+      dropIndicator?.position !== position
+    ) {
+      setDropIndicator({ targetId, position });
+    }
+  };
+
+  const handleIndicatorDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+  };
+
+  const handleDrop = async (e: React.DragEvent, dayId: number) => {
+    e.preventDefault();
+    
+    // Ha nincs dropIndicator (pl. nem valid helyre húztuk), akkor nem csinálunk semmit
+    if (!draggedItemId || !dropIndicator) {
+      setDropIndicator(null);
+      return;
+    }
+
+    const { targetId: targetItemId, position } = dropIndicator;
+
+    if (draggedItemId === targetItemId) {
+      setDropIndicator(null);
+      return;
+    }
+
+    const activeDay = selectedPlanDetail?.days.find(d => d.id === dayId);
+    if (!activeDay) {
+      setDropIndicator(null);
+      return;
+    }
+
+    const exercises = activeDay.exercises.slice().sort((a, b) => a.order_index - b.order_index);
+    
+    const getExercisesForId = (id: string) => {
+      if (id.startsWith('group-')) {
+        const groupId = Number(id.replace('group-', ''));
+        return exercises.filter(e => e.superset_group_id === groupId);
+      } else {
+        const exId = Number(id.replace('exercise-', ''));
+        return exercises.filter(e => e.id === exId);
+      }
+    };
+
+    const draggedExercises = getExercisesForId(draggedItemId);
+    const targetExercises = getExercisesForId(targetItemId);
+
+    if (draggedExercises.length === 0 || targetExercises.length === 0) return;
+
+    const remaining = exercises.filter(e => !draggedExercises.includes(e));
+    const targetIndex = remaining.findIndex(e => e.id === targetExercises[0].id);
+    
+    if (targetIndex === -1) return;
+
+    // Ha az alsó felére dobtuk, akkor mögé szúrjuk be (index + 1)
+    const insertIndex = position === "bottom" ? targetIndex + 1 : targetIndex;
+
+    const newOrder = [...remaining.slice(0, insertIndex), ...draggedExercises, ...remaining.slice(insertIndex)];
+    const updatedExercises = newOrder.map((ex, idx) => ({ ...ex, order_index: idx + 1 }));
+    
+    const updateState = () => {
+      if (selectedPlanDetail) {
+        const updatedDays = selectedPlanDetail.days.map(d => d.id === dayId ? { ...d, exercises: updatedExercises } : d);
+        setSelectedPlanDetail({ ...selectedPlanDetail, days: updatedDays });
+      }
+      setDraggedItemId(null);
+      setDropIndicator(null);
+    };
+
+    if ((document as any).startViewTransition) {
+      (document as any).startViewTransition(() => {
+        flushSync(() => {
+          updateState();
+        });
+      });
+    } else {
+      updateState();
+    }
+
+    await apiFetch(`/planner/days/${dayId}/exercises/reorder`, { method: "POST", auth: true, body: { exercise_ids: updatedExercises.map(e => e.id) } });
+  };
+
   return (
     <AppShell title="Edzésterv tervező">
       {error && (
@@ -481,34 +625,8 @@ export default function PlannerPage() {
       ) : (
         <div>
           {!selectedPlanDetail ? (
-            <div className="space-y-4 animate-in fade-in duration-300">
-            <h2 className="text-lg font-semibold">Tervek</h2>
-            <ul className="space-y-2">
-              {plans.map((plan) => (
-                <li
-                  key={plan.id}
-                  className={[
-                    "group flex items-center justify-between rounded-lg px-3 py-2 text-sm border",
-                    selectedPlanId === plan.id
-                      ? "bg-emerald-500 text-slate-900 border-emerald-400"
-                      : "bg-slate-950 text-slate-200 border-slate-700",
-                  ].join(" ")}
-                >
-                  <button type="button" onClick={() => setSelectedPlanId(plan.id)} className="flex-1 text-left font-semibold">
-                    {plan.name}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDeletePlan(plan.id)}
-                    className="opacity-0 group-hover:opacity-100 transition-opacity p-1 -mr-1 rounded-full hover:bg-black/10"
-                    title="Terv törlése"
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
-                  </button>
-                </li>
-              ))}
-            </ul>
-
+            <div className="space-y-4 animate-in fade-in duration-300 max-w-md mx-auto mt-10">
+            <h2 className="text-lg font-semibold text-center">Új terv létrehozása</h2>
             <form onSubmit={handleCreatePlan} className="pt-2">
               <input
                 type="text"
@@ -541,14 +659,15 @@ export default function PlannerPage() {
             <div className="animate-in fade-in duration-300">
               <section className="space-y-4">
                 <div>
-                  <div className="flex items-center justify-between gap-4">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-lg font-semibold">{selectedPlanDetail.name}</h2>
                     <div className="flex items-center gap-2">
-                      <button onClick={handleBackToPlans} className="text-slate-400 hover:text-white">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5">
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" />
-                        </svg>
+                      <button
+                        onClick={() => handleDeletePlan(selectedPlanDetail.id)}
+                        className="text-xs px-3 py-1.5 rounded-lg bg-red-900/30 hover:bg-red-900/50 text-red-400 border border-red-900/50 transition-colors"
+                      >
+                        Terv törlése
                       </button>
-                      <h2 className="text-lg font-semibold">{selectedPlanDetail.name}</h2>
                     </div>
                   </div>
                   {selectedPlanDetail.description && (
@@ -614,30 +733,140 @@ export default function PlannerPage() {
                     return (
                       <div className="space-y-3">
                         <div className="space-y-2">
-                          {sortedExercises.length === 0 && addingExerciseDayId !== activeDay.id && (
+                          {sortedExercises.length === 0 && addingExerciseDayId !== activeDay.id ? (
                             <p className="text-slate-500 italic text-xs">Nincs gyakorlat ehhez a naphoz.</p>
-                          )}
-                          {sortedExercises.map(ex => {
-                            const isGrouped = !!ex.superset_group_id;
-                            const exerciseInfo = allExercises.find((e) => e.id === ex.exercise_id);
-                            const muscleGroup = muscleGroupsById.get(exerciseInfo?.muscle_group_id || 0);
-                            const isSelected = selectedPlanExerciseIds.includes(ex.id);
+                          ) : (() => {
+                              const elements: React.ReactNode[] = [];
+                              const processedSupersetGroups = new Set<number>();
+    
+                              sortedExercises.forEach((exercise) => {
+                                if (exercise.superset_group_id) {
+                                  if (processedSupersetGroups.has(exercise.superset_group_id)) return;
+    
+                                  const group = sortedExercises.filter(e => e.superset_group_id === exercise.superset_group_id);
+                                  processedSupersetGroups.add(exercise.superset_group_id);
+                                  const isSelected = group.every(ex => selectedPlanExerciseIds.includes(ex.id));
+                                  const exerciseNames = group.map(e => allExercises.find(ae => ae.id === e.exercise_id)?.name || `Gyakorlat #${e.exercise_id}`).join(", ");
+    
+                                  const itemId = `group-${exercise.superset_group_id}`;
+                                  const isDropTarget = dropIndicator?.targetId === itemId;
 
-                            // A szuperszett logikát itt egyszerűsítjük, a teljes renderelést egy későbbi lépésben finomítjuk
-                            return (
-                              <div
-                                key={ex.id}
-                                className={`exercise-row group flex items-center justify-between py-2 px-2 rounded-lg transition-colors cursor-pointer ${isSelected ? "bg-emerald-900/50" : "hover:bg-slate-800/50"}`}
-                                onClick={(e) => handleToggleExerciseSelection(ex.id, e.currentTarget)}
-                              >
-                                <div className="flex items-center gap-3">
-                                  <span className={`text-slate-500 font-mono text-xs w-4 text-center ${isGrouped ? 'text-emerald-500' : ''}`}>{ex.order_index}.</span>
-                                  <span className="text-slate-200 font-medium text-sm">{exerciseInfo?.name ?? `Gyakorlat #${ex.exercise_id}`}</span>
-                                  {muscleGroup && <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">{muscleGroup}</span>}
-                                </div>
-                              </div>
-                            );
-                          })}
+                                  if (isDropTarget && dropIndicator.position === "top") {
+                                    elements.push(
+                                      <div 
+                                        key={`drop-top-${itemId}`} 
+                                        className="h-12 border border-dashed border-emerald-500/40 bg-emerald-500/10 rounded-lg my-1 animate-in fade-in" 
+                                      onDragOver={handleIndicatorDragOver}
+                                        onDrop={(e) => handleDrop(e, activeDay.id)}
+                                      />
+                                    );
+                                  }
+
+                                  elements.push(
+                                    <div
+                                      key={itemId}
+                                      draggable
+                                      onDragStart={(e) => handleDragStart(e, itemId)}
+                                      onDragEnd={handleDragEnd}
+                                      onDragOver={(e) => handleDragOver(e, itemId)}
+                                      onDrop={(e) => handleDrop(e, activeDay.id)}
+                                      className={`exercise-row group flex items-center justify-between py-2 px-2 rounded-lg transition-colors cursor-pointer ${isSelected ? "bg-emerald-900/50" : "hover:bg-slate-800/50"} ${draggedItemId === itemId ? 'opacity-50' : ''}`}
+                                      style={{ viewTransitionName: itemId } as any}
+                                      onClick={(e) => {
+                                        const groupIds = group.map(ex => ex.id);
+                                        const allCurrentlySelected = groupIds.every(id => selectedPlanExerciseIds.includes(id));
+                                        const newSelection = allCurrentlySelected
+                                          ? selectedPlanExerciseIds.filter(id => !groupIds.includes(id))
+                                          : [...new Set([...selectedPlanExerciseIds, ...groupIds])];
+                                        setSelectedPlanExerciseIds(newSelection);
+                                        setMenuAnchor(e.currentTarget);
+                                      }}
+                                    >
+                                      <div className="flex items-center gap-3">
+                                        <div className="cursor-grab active:cursor-grabbing p-1 -ml-1 text-slate-600 hover:text-slate-400">
+                                          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4">
+                                            <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 9h16.5m-16.5 6.75h16.5" />
+                                          </svg>
+                                        </div>
+                                        <span className="text-slate-500 font-mono text-xs w-4 text-center select-none">{exercise.order_index}.</span>
+                                        <span className="text-slate-200 font-medium text-sm">
+                                          {exerciseNames}
+                                          <span className="text-emerald-500 font-normal ml-1">szuperszett</span>
+                                        </span>
+                                      </div>
+                                    </div>
+                                  );
+
+                                  if (isDropTarget && dropIndicator.position === "bottom") {
+                                    elements.push(
+                                      <div 
+                                        key={`drop-bottom-${itemId}`} 
+                                        className="h-12 border border-dashed border-emerald-500/40 bg-emerald-500/10 rounded-lg my-1 animate-in fade-in" 
+                                        onDragOver={handleIndicatorDragOver}
+                                        onDrop={(e) => handleDrop(e, activeDay.id)}
+                                      />
+                                    );
+                                  }
+                                }
+                                else {
+                                  const exerciseInfo = allExercises.find((e) => e.id === exercise.exercise_id);
+                                  const muscleGroup = muscleGroupsById.get(exerciseInfo?.muscle_group_id || 0);
+                                  const isSelected = selectedPlanExerciseIds.includes(exercise.id);
+                                  
+                                  const itemId = `exercise-${exercise.id}`;
+                                  const isDropTarget = dropIndicator?.targetId === itemId;
+
+                                  if (isDropTarget && dropIndicator.position === "top") {
+                                    elements.push(
+                                      <div 
+                                        key={`drop-top-${itemId}`} 
+                                        className="h-12 border border-dashed border-emerald-500/40 bg-emerald-500/10 rounded-lg my-1 animate-in fade-in" 
+                                        onDragOver={handleIndicatorDragOver}
+                                        onDrop={(e) => handleDrop(e, activeDay.id)}
+                                      />
+                                    );
+                                  }
+
+                                  elements.push(
+                                    <div
+                                      key={itemId}
+                                      draggable
+                                      onDragStart={(e) => handleDragStart(e, itemId)}
+                                      onDragEnd={handleDragEnd}
+                                      onDragOver={(e) => handleDragOver(e, itemId)}
+                                      onDrop={(e) => handleDrop(e, activeDay.id)}
+                                      className={`exercise-row group flex items-center justify-between py-2 px-2 rounded-lg transition-colors cursor-pointer ${isSelected ? "bg-emerald-900/50" : "hover:bg-slate-800/50"} ${draggedItemId === itemId ? 'opacity-50' : ''}`}
+                                      style={{ viewTransitionName: itemId } as any}
+                                      onClick={(e) => handleToggleExerciseSelection(exercise.id, e.currentTarget)}
+                                    >
+                                      <div className="flex items-center gap-3">
+                                        <div className="cursor-grab active:cursor-grabbing p-1 -ml-1 text-slate-600 hover:text-slate-400">
+                                          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4">
+                                            <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 9h16.5m-16.5 6.75h16.5" />
+                                          </svg>
+                                        </div>
+                                        <span className="text-slate-500 font-mono text-xs w-4 text-center select-none">{exercise.order_index}.</span>
+                                        <span className="text-slate-200 font-medium text-sm">{exerciseInfo?.name ?? `Gyakorlat #${exercise.exercise_id}`}</span>
+                                        {muscleGroup && <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">{muscleGroup}</span>}
+                                      </div>
+                                    </div>
+                                  );
+
+                                  if (isDropTarget && dropIndicator.position === "bottom") {
+                                    elements.push(
+                                      <div 
+                                        key={`drop-bottom-${itemId}`} 
+                                        className="h-12 border border-dashed border-emerald-500/40 bg-emerald-500/10 rounded-lg my-1 animate-in fade-in" 
+                                        onDragOver={handleIndicatorDragOver}
+                                        onDrop={(e) => handleDrop(e, activeDay.id)}
+                                      />
+                                    );
+                                  }
+                                }
+                              });
+    
+                              return elements;
+                          })()}
                         </div>
 
                         {/* Gyakorlat hozzáadása */}
@@ -688,6 +917,44 @@ export default function PlannerPage() {
               </section>
             </div>
           )}
+        </div>
+      )}
+
+      {menuPosition && (
+        <div
+          style={{
+            position: "fixed",
+            top: `${menuPosition.top}px`,
+            left: `${menuPosition.left}px`,
+            transform: "translateX(-50%)",
+          }}
+          className="flex items-center gap-1 p-1 rounded-full bg-slate-800 border border-slate-700 shadow-lg z-50 animate-in fade-in zoom-in-95"
+        >
+          <span className="text-xs font-medium text-slate-300 pl-3 pr-2">
+            {selectedPlanExerciseIds.length} kijelölve
+          </span>
+          <div className="h-4 w-px bg-slate-600"></div>
+          {selectedPlanExerciseIds.length >= 2 && !unlinkableGroupId && (
+            <button
+              onClick={handleLinkSelected}
+              disabled={saving}
+              className="px-3 py-1.5 rounded-full bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-500 disabled:opacity-50"
+            >
+              Szuperszettbe
+            </button>
+          )}
+          {unlinkableGroupId && (
+            <button
+              onClick={handleUnlinkSelected}
+              disabled={saving}
+              className="px-3 py-1.5 rounded-full bg-slate-700 text-white text-xs font-semibold hover:bg-slate-600 disabled:opacity-50"
+            >
+              Szétválasztás
+            </button>
+          )}
+          <button onClick={handleDeleteSelected} disabled={saving} className="px-3 py-1.5 rounded-full bg-red-600 text-white text-xs font-semibold hover:bg-red-500 disabled:opacity-50">
+            Törlés
+          </button>
         </div>
       )}
     </AppShell>
