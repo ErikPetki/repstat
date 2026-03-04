@@ -264,26 +264,6 @@ def delete_day(
     return
 
 
-@router.delete(
-    "/exercises/{plan_exercise_id}",
-    status_code=204
-)
-def delete_plan_exercise(
-    plan_exercise_id: int,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
-):
-    exercise = planner_crud.get_plan_exercise_by_id(
-        db, user_id=current_user.id, plan_exercise_id=plan_exercise_id
-    )
-    if not exercise:
-        raise HTTPException(status_code=404, detail="Exercise not found")
-
-    db.delete(exercise)
-    db.commit()
-    return
-
-
 @router.post("/exercises/link", response_model=List[PlanExerciseRead])
 def link_plan_exercises(
     exercise_ids: List[int] = Body(..., embed=True),
@@ -346,3 +326,34 @@ def unlink_plan_exercises(
         db.refresh(ex)
         
     return exercises
+
+@router.delete("/exercises/{plan_exercise_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_plan_exercise_endpoint(
+    plan_exercise_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Töröl egy gyakorlatot egy edzésterv napjáról.
+    """
+    db_plan_exercise = planner_crud.get_plan_exercise_by_id(
+        db, user_id=current_user.id, plan_exercise_id=plan_exercise_id
+    )
+    if not db_plan_exercise:
+        raise HTTPException(status_code=404, detail="Plan exercise not found")
+
+    # Ha a törölt elem egy szuperszett utolsó előtti tagja volt,
+    # a megmaradó egy elemet "felszabadítjuk", hogy ne legyen egyedül egy szuperszettben.
+    superset_id = db_plan_exercise.superset_group_id
+    if superset_id:
+        remaining_in_superset = db.query(PlanExercise).filter( # type: ignore
+            PlanExercise.superset_group_id == superset_id,
+            PlanExercise.id != plan_exercise_id
+        ).all()
+        if len(remaining_in_superset) == 1:
+            remaining_in_superset[0].superset_group_id = None
+            db.add(remaining_in_superset[0])
+
+    planner_crud.delete_plan_exercise(db, db_plan_exercise)
+    db.commit()
+    return

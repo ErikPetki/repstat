@@ -24,7 +24,7 @@ export default function ExercisesPage() {
 
   const [newGroupName, setNewGroupName] = useState("");
   const [newExerciseName, setNewExerciseName] = useState("");
-  const [selectedGroupId, setSelectedGroupId] = useState<number | "">("");
+  const [selectedMuscleGroupId, setSelectedMuscleGroupId] = useState<number | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [savingGroup, setSavingGroup] = useState(false);
@@ -144,7 +144,7 @@ export default function ExercisesPage() {
   async function handleSaveExercise(e: FormEvent) {
     e.preventDefault();
     if (!newExerciseName.trim()) return;
-    if (selectedGroupId === "") return;
+    if (selectedMuscleGroupId === null) return;
 
     try {
       setSavingExercise(true);
@@ -152,7 +152,7 @@ export default function ExercisesPage() {
 
       const body = {
         name: newExerciseName.trim(),
-        muscle_group_id: selectedGroupId,
+        muscle_group_id: selectedMuscleGroupId,
       };
 
       if (editingExerciseId === null) {
@@ -179,7 +179,6 @@ export default function ExercisesPage() {
       }
 
       setNewExerciseName("");
-      setSelectedGroupId("");
       setEditingExerciseId(null);
     } catch (err) {
       console.error(err);
@@ -217,10 +216,11 @@ export default function ExercisesPage() {
     }
   }
 
-  const musclesById = new Map(muscleGroups.map((g) => [g.id, g.name]));
+  const selectedGroup = muscleGroups.find(g => g.id === selectedMuscleGroupId);
+  const filteredExercises = exercises.filter(ex => ex.muscle_group_id === selectedMuscleGroupId);
 
   return (
-    <AppShell title="Gyakorlatok & izomcsoportok">
+    <AppShell title="Gyakorlatok">
       {error && (
         <p className="mb-4 text-sm text-red-400 bg-red-950/40 border border-red-800 rounded-lg px-3 py-2">
           {error}
@@ -230,171 +230,142 @@ export default function ExercisesPage() {
       {loading ? (
         <p className="text-slate-400 text-sm">Betöltés...</p>
       ) : (
-        <div className="grid gap-6 md:grid-cols-2">
-          {/* Izomcsoport létrehozása + lista */}
-          <section className="bg-slate-900 rounded-2xl border border-slate-800 p-4">
-            <h2 className="text-lg font-semibold mb-3">Izomcsoportok</h2>
-
-            <form
-              onSubmit={handleSaveMuscleGroup}
-              className="flex flex-col sm:flex-row gap-2 mb-4"
-            >
-              <input
-                type="text"
-                placeholder="Pl. Chest, Back, Legs..."
-                value={newGroupName}
-                onChange={(e) => setNewGroupName(e.target.value)}
-                className="flex-1 rounded-lg px-3 py-2 bg-slate-950 text-white border border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm"
-              />
-              <button
-                type="submit"
-                disabled={savingGroup || !newGroupName.trim()}
-                className="px-4 py-2 rounded-lg bg-emerald-500 text-slate-900 font-semibold text-sm hover:bg-emerald-400 disabled:bg-emerald-800 disabled:cursor-not-allowed"
-              >
-                {savingGroup
-                  ? "Mentés..."
-                  : editingGroupId === null
-                  ? "Izomcsoport hozzáadása"
-                  : "Izomcsoport módosítása"}
-              </button>
-            </form>
-
-            {muscleGroups.length === 0 ? (
-              <p className="text-sm text-slate-400">
-                Még nincs egy izomcsoportod sem. Adj hozzá egyet fent!
-              </p>
-            ) : (
-              <ul className="space-y-1 text-sm text-slate-200 max-h-80 overflow-y-auto pr-1">
+        <div>
+          {!selectedMuscleGroupId ? (
+            // --- IZOMCSOPORTOK LISTÁJA ---
+            <div className="space-y-4 animate-in fade-in duration-300">
+              <h2 className="text-lg font-semibold">Izomcsoportok</h2>
+              <ul className="space-y-2">
                 {muscleGroups.map((g) => (
                   <li
                     key={g.id}
-                    className="border-b border-slate-800 py-1 flex justify-between items-center gap-2"
+                    className="group flex items-center justify-between rounded-lg px-3 py-2 text-sm border bg-slate-950 text-slate-200 border-slate-700"
                   >
-                    <span>{g.name}</span>
-                    <div className="flex gap-2">
+                    <button 
+                      onClick={() => setSelectedMuscleGroupId(g.id)}
+                      className="flex-1 text-left font-semibold"
+                    >
+                      {g.name}
+                    </button>
+                    <div className="flex items-center gap-1">
                       <button
                         type="button"
                         onClick={() => {
                           setEditingGroupId(g.id);
                           setNewGroupName(g.name);
                         }}
-                        className="text-xs px-2 py-1 rounded bg-slate-800 hover:bg-slate-700"
+                        className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded-full hover:bg-slate-800 text-slate-400"
+                        title="Szerkesztés"
                       >
-                        Szerk.
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4"><path strokeLinecap="round" strokeLinejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Zm0 0L19.5 7.125" /></svg>
                       </button>
                       <button
                         type="button"
                         onClick={() => handleDeleteMuscleGroup(g.id)}
-                        className="text-xs px-2 py-1 rounded bg-red-600 hover:bg-red-500"
+                        className="opacity-0 group-hover:opacity-100 transition-opacity p-1 -mr-1 rounded-full hover:bg-red-900/30 text-red-400"
                         disabled={deletingGroupId === g.id}
+                        title="Törlés"
                       >
-                        {deletingGroupId === g.id ? "Törlés..." : "Törlés"}
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
                       </button>
                     </div>
                   </li>
                 ))}
               </ul>
-            )}
-          </section>
 
-          {/* Gyakorlatok létrehozása + lista */}
-          <section className="bg-slate-900 rounded-2xl border border-slate-800 p-4">
-            <h2 className="text-lg font-semibold mb-3">Gyakorlatok</h2>
+              <form onSubmit={handleSaveMuscleGroup} className="pt-2">
+                <input
+                  type="text"
+                  placeholder="+ Új izomcsoport hozzáadása..."
+                  value={newGroupName}
+                  onChange={(e) => setNewGroupName(e.target.value)}
+                  className="w-full rounded-lg px-3 py-2 bg-transparent text-slate-400 border border-transparent hover:border-slate-700 focus:bg-slate-950 focus:border-slate-700 transition-colors text-sm"
+                />
+                {newGroupName && (
+                  <button
+                    type="submit"
+                    disabled={savingGroup}
+                    className="mt-2 w-full px-3 py-2 rounded-lg bg-emerald-500 text-slate-900 text-sm font-semibold disabled:bg-emerald-800"
+                  >
+                    {editingGroupId ? "Módosítás mentése" : "Létrehozás"}
+                  </button>
+                )}
+              </form>
+            </div>
+          ) : (
+            // --- GYAKORLATOK LISTÁJA (Drill-down) ---
+            <div className="animate-in fade-in duration-300">
+              <div className="flex items-center gap-2 mb-4">
+                <button 
+                  onClick={() => {
+                    setSelectedMuscleGroupId(null);
+                    setEditingExerciseId(null);
+                    setNewExerciseName("");
+                  }} 
+                  className="text-slate-400 hover:text-white"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" />
+                  </svg>
+                </button>
+                <h2 className="text-lg font-semibold">{selectedGroup?.name}</h2>
+              </div>
 
-            <form
-              onSubmit={handleSaveExercise}
-              className="space-y-2 mb-4"
-            >
-              <input
-                type="text"
-                placeholder="Pl. Bench Press, Squat..."
-                value={newExerciseName}
-                onChange={(e) => setNewExerciseName(e.target.value)}
-                className="w-full rounded-lg px-3 py-2 bg-slate-950 text-white border border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              />
-
-              <select
-                value={selectedGroupId}
-                onChange={(e) =>
-                  setSelectedGroupId(
-                    e.target.value === "" ? "" : Number(e.target.value)
-                  )
-                }
-                className="w-full rounded-lg px-3 py-2 bg-slate-950 text-white border border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm"
-              >
-                <option value="">Válassz izomcsoportot.</option>
-                {muscleGroups.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.name}
-                  </option>
-                ))}
-              </select>
-
-              <button
-                type="submit"
-                disabled={
-                  savingExercise ||
-                  selectedGroupId === "" ||
-                  !newExerciseName.trim()
-                }
-                className="w-full px-4 py-2 rounded-lg bg-emerald-500 text-slate-900 font-semibold hover:bg-emerald-400 disabled:bg-emerald-800 disabled:cursor-not-allowed text-sm"
-              >
-                {savingExercise
-                  ? "Mentés..."
-                  : editingExerciseId === null
-                  ? "Gyakorlat hozzáadása"
-                  : "Gyakorlat módosítása"}
-              </button>
-            </form>
-
-            {exercises.length === 0 ? (
-              <p className="text-sm text-slate-400">
-                Még nincs egy gyakorlatod sem. Adj hozzá egyet fent!
-              </p>
-            ) : (
-              <ul className="space-y-1 text-sm text-slate-200 max-h-80 overflow-y-auto pr-1">
-                {exercises.map((ex) => (
+              <ul className="space-y-2">
+                {filteredExercises.map((ex) => (
                   <li
                     key={ex.id}
-                    className="border-b border-slate-800 py-1 flex justify-between items-center gap-2"
+                    className="group flex items-center justify-between rounded-lg px-3 py-2 text-sm border bg-slate-950 text-slate-200 border-slate-700"
                   >
-                    <div>
-                      <span>
-                        #{ex.id} – {ex.name}
-                      </span>
-                      <span className="ml-2 text-xs text-slate-400">
-                        {musclesById.get(ex.muscle_group_id) ?? "Ismeretlen"}
-                      </span>
-                    </div>
-                    <div className="flex gap-2">
+                    <span className="flex-1 font-medium">{ex.name}</span>
+                    <div className="flex items-center gap-1">
                       <button
                         type="button"
                         onClick={() => {
                           setEditingExerciseId(ex.id);
                           setNewExerciseName(ex.name);
-                          setSelectedGroupId(ex.muscle_group_id);
                         }}
-                        className="text-xs px-2 py-1 rounded bg-slate-800 hover:bg-slate-700"
+                        className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded-full hover:bg-slate-800 text-slate-400"
+                        title="Szerkesztés"
                       >
-                        Szerk.
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4"><path strokeLinecap="round" strokeLinejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Zm0 0L19.5 7.125" /></svg>
                       </button>
                       <button
                         type="button"
                         onClick={() => handleDeleteExercise(ex.id)}
-                        className="text-xs px-2 py-1 rounded bg-red-600 hover:bg-red-500"
+                        className="opacity-0 group-hover:opacity-100 transition-opacity p-1 -mr-1 rounded-full hover:bg-red-900/30 text-red-400"
                         disabled={deletingExerciseId === ex.id}
+                        title="Törlés"
                       >
-                        {deletingExerciseId === ex.id ? "Törlés..." : "Törlés"}
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
                       </button>
                     </div>
                   </li>
                 ))}
               </ul>
-            )}
-          </section>
+
+              <form onSubmit={handleSaveExercise} className="pt-2">
+                <input
+                  type="text"
+                  placeholder="+ Új gyakorlat hozzáadása..."
+                  value={newExerciseName}
+                  onChange={(e) => setNewExerciseName(e.target.value)}
+                  className="w-full rounded-lg px-3 py-2 bg-transparent text-slate-400 border border-transparent hover:border-slate-700 focus:bg-slate-950 focus:border-slate-700 transition-colors text-sm"
+                />
+                {newExerciseName && (
+                  <button
+                    type="submit"
+                    disabled={savingExercise}
+                    className="mt-2 w-full px-3 py-2 rounded-lg bg-emerald-500 text-slate-900 text-sm font-semibold disabled:bg-emerald-800"
+                  >
+                    {editingExerciseId ? "Módosítás mentése" : "Létrehozás"}
+                  </button>
+                )}
+              </form>
+            </div>
+          )}
         </div>
       )}
     </AppShell>
   );
 }
-

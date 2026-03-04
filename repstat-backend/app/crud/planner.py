@@ -153,11 +153,18 @@ def get_day_exercises(
 def get_plan_exercise_by_id(db: Session, user_id: int, plan_exercise_id: int):
     return (
         db.query(PlanExercise)
-        .join(PlanDay)
-        .join(WorkoutPlan)
+        .join(PlanDay, PlanExercise.day_id == PlanDay.id)
+        .join(WorkoutPlan, PlanDay.plan_id == WorkoutPlan.id)
         .filter(
             PlanExercise.id == plan_exercise_id,
-            WorkoutPlan.user_id == user_id
+            or_(WorkoutPlan.user_id == user_id, WorkoutPlan.user_id.is_(None))
         )
         .first()
     )
+
+def delete_plan_exercise(db: Session, plan_exercise: PlanExercise):
+    """
+    Töröl egy PlanExercise-t.
+    """
+    db.delete(plan_exercise)
+    # A session commit-ot a FastAPI dependency injection rendszere kezeli.
