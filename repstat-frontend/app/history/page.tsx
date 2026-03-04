@@ -83,7 +83,7 @@ export default function HistoryPage() {
             placeholder="Keresés..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full rounded-lg px-3 py-2 bg-slate-900 text-white border border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm"
+            className="w-full rounded-lg px-3 py-2 bg-white dark:bg-slate-900 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm"
           />
 
           {filteredSessions.length === 0 ? (
@@ -91,17 +91,17 @@ export default function HistoryPage() {
               {searchTerm ? "Nincs találat." : "Nincsenek még rögzített edzéseid."}
             </p>
           ) : (
-            <ul className="divide-y divide-slate-800">
+            <ul className="divide-y divide-slate-200 dark:divide-slate-800">
               {filteredSessions.map((session) => (
                 <li
                   key={session.id}
-                  className="group flex items-center justify-between px-3 py-3 text-sm hover:bg-slate-900/50 transition-colors"
+                  className="group flex items-center justify-between px-3 py-3 text-sm hover:bg-slate-100 dark:hover:bg-slate-900/50 transition-colors"
                 >
                   <Link
                     href={`/history/${session.id}`}
                     className="flex-1 flex items-center justify-between mr-3"
                   >
-                    <span className="font-semibold">
+                    <span className="font-semibold text-slate-900 dark:text-white">
                       {session.plan_name
                         ? `${session.plan_name}${
                             session.day_name ? ` - ${session.day_name}` : ""
@@ -125,7 +125,7 @@ export default function HistoryPage() {
                       e.preventDefault();
                       handleDeleteSession(session.id);
                     }}
-                    className="opacity-0 group-hover:opacity-100 transition-opacity p-1 -mr-1 rounded-full hover:bg-red-900/30 text-red-400"
+                    className="opacity-0 group-hover:opacity-100 transition-opacity p-1 -mr-1 rounded-full hover:bg-red-100 dark:hover:bg-red-900/30 text-red-600 dark:text-red-400"
                     title="Edzés törlése"
                   >
                     <svg
