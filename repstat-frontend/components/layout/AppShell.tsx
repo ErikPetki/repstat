@@ -220,7 +220,10 @@ export function AppShell({ title, children }: AppShellProps) {
         </header>
 
         {/* Tartalom */}
-        <main className="flex-1 w-full max-w-5xl mx-auto px-4 md:px-6 py-4 md:py-6">
+        <main
+          key={pathname + searchParams.toString()}
+          className="flex-1 w-full max-w-5xl mx-auto px-4 md:px-6 py-4 md:py-6 animate-in fade-in slide-in-from-bottom-4 duration-300"
+        >
           {children}
         </main>
       </div>

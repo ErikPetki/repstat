@@ -30,6 +30,7 @@ from app.crud.user import (
     set_email_verification_token,
 )
 from app.schemas.user import Token, UserCreate, UserRead
+from app.services.demo_data import seed_demo_history_for_user
 
 
 router = APIRouter()
@@ -87,6 +88,9 @@ def register_user(user_in: UserCreate, db: Session = Depends(get_db)):
         user.is_email_verified = False
         token = create_email_verification_token()
         set_email_verification_token(db, user, token)
+
+    if settings.SEED_DEMO_HISTORY:
+        seed_demo_history_for_user(db, user.id)
 
     db.commit()
     db.refresh(user)

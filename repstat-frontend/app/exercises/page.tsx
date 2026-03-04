@@ -232,28 +232,25 @@ export default function ExercisesPage() {
         <div>
           {!selectedMuscleGroupId ? (
             // --- IZOMCSOPORTOK LISTÁJA ---
-            <div className="space-y-4 animate-in fade-in duration-300">
+            <div className="space-y-4">
               <h2 className="text-lg font-semibold">Izomcsoportok</h2>
-              <ul className="space-y-2">
+              <ul className="divide-y divide-slate-800 mb-4">
                 {muscleGroups.map((g) => (
-                  <li
-                    key={g.id}
-                    className="group flex items-center justify-between rounded-lg px-3 py-2 text-sm border bg-slate-950 text-slate-200 border-slate-700"
-                  >
-                    <button 
+                  <li key={g.id} className="group flex items-center justify-between px-3 py-3 hover:bg-slate-900/50 transition-colors">
+                    <button
                       onClick={() => setSelectedMuscleGroupId(g.id)}
-                      className="flex-1 text-left font-semibold"
+                      className="flex-1 text-left font-semibold text-slate-200 hover:text-emerald-400 transition-colors"
                     >
                       {g.name}
                     </button>
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                       <button
                         type="button"
                         onClick={() => {
                           setEditingGroupId(g.id);
                           setNewGroupName(g.name);
                         }}
-                        className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded-full hover:bg-slate-800 text-slate-400"
+                        className="p-1.5 rounded-full hover:bg-slate-800 text-slate-400"
                         title="Szerkesztés"
                       >
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4"><path strokeLinecap="round" strokeLinejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Zm0 0L19.5 7.125" /></svg>
@@ -261,7 +258,7 @@ export default function ExercisesPage() {
                       <button
                         type="button"
                         onClick={() => handleDeleteMuscleGroup(g.id)}
-                        className="opacity-0 group-hover:opacity-100 transition-opacity p-1 -mr-1 rounded-full hover:bg-red-900/30 text-red-400"
+                        className="p-1.5 rounded-full hover:bg-red-900/30 text-red-400"
                         disabled={deletingGroupId === g.id}
                         title="Törlés"
                       >
@@ -293,7 +290,7 @@ export default function ExercisesPage() {
             </div>
           ) : (
             // --- GYAKORLATOK LISTÁJA (Drill-down) ---
-            <div className="animate-in fade-in duration-300">
+            <div>
               <div className="flex items-center gap-2 mb-4">
                 <button 
                   onClick={() => {
@@ -310,21 +307,20 @@ export default function ExercisesPage() {
                 <h2 className="text-lg font-semibold">{selectedGroup?.name}</h2>
               </div>
 
-              <ul className="space-y-2">
+              <ul className="divide-y divide-slate-800 mb-4">
                 {filteredExercises.map((ex) => (
-                  <li
-                    key={ex.id}
-                    className="group flex items-center justify-between rounded-lg px-3 py-2 text-sm border bg-slate-950 text-slate-200 border-slate-700"
-                  >
-                    <span className="flex-1 font-medium">{ex.name}</span>
-                    <div className="flex items-center gap-1">
+                  <li key={ex.id} className="group flex items-center justify-between px-3 py-3 hover:bg-slate-900/50 transition-colors">
+                    <span className="font-medium text-slate-200">
+                      {ex.name}
+                    </span>
+                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                       <button
                         type="button"
                         onClick={() => {
                           setEditingExerciseId(ex.id);
                           setNewExerciseName(ex.name);
                         }}
-                        className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded-full hover:bg-slate-800 text-slate-400"
+                        className="p-1.5 rounded-full hover:bg-slate-800 text-slate-400"
                         title="Szerkesztés"
                       >
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4"><path strokeLinecap="round" strokeLinejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Zm0 0L19.5 7.125" /></svg>
@@ -332,7 +328,7 @@ export default function ExercisesPage() {
                       <button
                         type="button"
                         onClick={() => handleDeleteExercise(ex.id)}
-                        className="opacity-0 group-hover:opacity-100 transition-opacity p-1 -mr-1 rounded-full hover:bg-red-900/30 text-red-400"
+                        className="p-1.5 rounded-full hover:bg-red-900/30 text-red-400"
                         disabled={deletingExerciseId === ex.id}
                         title="Törlés"
                       >

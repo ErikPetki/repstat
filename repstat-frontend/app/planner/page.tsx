@@ -625,7 +625,7 @@ export default function PlannerPage() {
       ) : (
         <div>
           {!selectedPlanDetail ? (
-            <div className="space-y-4 animate-in fade-in duration-300 max-w-md mx-auto mt-10">
+            <div className="space-y-4 max-w-md mx-auto mt-10">
             <h2 className="text-lg font-semibold text-center">Új terv létrehozása</h2>
             <form onSubmit={handleCreatePlan} className="pt-2">
               <input
@@ -656,7 +656,7 @@ export default function PlannerPage() {
             </form>
             </div>
           ) : (
-            <div className="animate-in fade-in duration-300">
+            <div>
               <section className="space-y-4">
                 <div>
                   <div className="flex items-center justify-between">
@@ -675,26 +675,31 @@ export default function PlannerPage() {
                   )}
                 </div>
 
-                {/* Napok "Pityke" Navigációja */}
-                <div className="flex items-center gap-2 border-b border-slate-800 pb-3">
-                  {selectedPlanDetail.days.slice().sort((a,b) => a.order_index - b.order_index).map(day => (
-                    <div key={day.id} className="group relative">
-                      <button
-                        onClick={() => setActiveDayId(day.id)}
-                        className={`px-3 py-1.5 rounded-full text-sm font-semibold transition-colors ${activeDayId === day.id ? 'bg-emerald-500 text-slate-900' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}`}
-                      >
-                        {day.name}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={(e) => { e.stopPropagation(); handleDeleteDay(day.id); }}
-                        className="absolute -top-1 -right-1 w-5 h-5 flex items-center justify-center bg-slate-600 text-white rounded-full opacity-0 group-hover:opacity-100 hover:bg-red-500 transition-all"
-                        title="Nap törlése"
-                      >
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-3 h-3"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
-                      </button>
-                    </div>
-                  ))}
+                {/* Napok Navigációja (Text-only) */}
+                <div className="flex items-center gap-6 border-b border-slate-800 pb-2 overflow-x-auto">
+                  {selectedPlanDetail.days.slice().sort((a,b) => a.order_index - b.order_index).map(day => {
+                    const isActive = activeDayId === day.id;
+                    return (
+                      <div key={day.id} className="flex items-center gap-2 shrink-0 group">
+                        <button
+                          onClick={() => setActiveDayId(day.id)}
+                          className={`text-sm transition-colors ${isActive ? 'font-bold text-emerald-500' : 'font-medium text-slate-400 hover:text-slate-200'}`}
+                        >
+                          {day.name}
+                        </button>
+                        {isActive && (
+                          <button
+                            type="button"
+                            onClick={(e) => { e.stopPropagation(); handleDeleteDay(day.id); }}
+                            className="text-slate-600 hover:text-red-400 transition-colors p-1"
+                            title="Nap törlése"
+                          >
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-3.5 h-3.5"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
                   {isAddingDay ? (
                     <form onSubmit={handleCreateDay}>
                       <input
@@ -703,19 +708,17 @@ export default function PlannerPage() {
                         onChange={(event) => setNewDayName(event.target.value)}
                         onBlur={() => setIsAddingDay(false)}
                         placeholder="Nap neve..."
-                        className="w-32 px-3 py-1.5 rounded-full text-sm font-semibold bg-slate-800 text-slate-300 border border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500"
+                        className="w-24 bg-transparent text-sm font-medium text-white border-b border-emerald-500 outline-none placeholder:text-slate-600"
                         autoFocus
                       />
                     </form>
                   ) : (
                     <button
                       onClick={() => setIsAddingDay(true)}
-                      className="w-8 h-8 flex items-center justify-center rounded-full bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-white transition-colors"
+                      className="text-sm font-medium text-slate-500 hover:text-emerald-500 transition-colors shrink-0"
                       title="Új nap hozzáadása"
                     >
-                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                      </svg>
+                      + Új nap
                     </button>
                   )}
                 </div>

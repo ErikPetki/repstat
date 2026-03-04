@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     AUTH_RATE_LIMIT_MAX_ATTEMPTS: int = 5
     REQUIRE_EMAIL_VERIFICATION: bool = False
     APP_BASE_URL: str = "http://localhost:3000"
+    SEED_DEMO_HISTORY: bool = False
+    DEMO_HISTORY_WORKOUT_COUNT: int = 9
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

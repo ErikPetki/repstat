@@ -2,10 +2,13 @@ from sqlalchemy import inspect, text
 
 from app.db.base import Base  # noqa: F401 - ensures model metadata is fully loaded
 from app.db.session import engine, SessionLocal
+from app.core.config import settings
 from app.models.muscle_group import MuscleGroup
 from app.models.exercise import Exercise
+from app.models.user import User
 # Feltételezzük, hogy ezek a modellek léteznek az app/models/planner.py-ban
 from app.models.planner import WorkoutPlan, PlanDay, PlanExercise
+from app.services.demo_data import seed_demo_history_for_user
 
 
 def _sqlite_add_column_if_missing(table_name: str, column_sql: str, column_name: str) -> None:
@@ -227,6 +230,14 @@ def seed_initial_data():
                 eid = get_ex_id(name)
                 if eid:
                     db.add(PlanExercise(day_id=al_day.id, exercise_id=eid, order_index=idx + 1, target_sets=sets, target_reps=reps))
+
+        if settings.SEED_DEMO_HISTORY:
+            users = db.query(User).all()
+            seeded_sessions = 0
+            for user in users:
+                seeded_sessions += seed_demo_history_for_user(db, user.id)
+            if seeded_sessions:
+                print(f"Demo history seed kész: {seeded_sessions} session.")
 
         db.commit()
         print("Alap adatok sikeresen feltöltve!")

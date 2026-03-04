@@ -123,38 +123,42 @@ export default function WorkoutStartPage() {
 
   return (
     <AppShell title="Edzés Indítása">
-      <div className="space-y-6 max-w-md mx-auto">
+      <div className="space-y-8 max-w-md mx-auto">
         
-        {/* Gyors indítás kártya */}
-        <button
-          onClick={startEmptyWorkout}
-          className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 p-6 rounded-2xl font-bold text-xl shadow-lg shadow-emerald-900/20 transition-transform active:scale-95 flex items-center justify-center gap-3"
-        >
-          <span>⚡️</span>
-          Gyors Indítás (Üres)
-        </button>
+        {/* Gyors indítás */}
+        <div>
+          <button
+            onClick={startEmptyWorkout}
+            className="w-full py-4 rounded-xl bg-emerald-500 text-slate-900 font-bold text-lg hover:bg-emerald-400 shadow-lg shadow-emerald-900/20 transition-all active:scale-[0.98] flex items-center justify-center gap-2"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-6 h-6">
+              <path strokeLinecap="round" strokeLinejoin="round" d="m3.75 13.5 10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75Z" />
+            </svg>
+            Gyors Indítás (Üres)
+          </button>
+        </div>
 
-        <div className="space-y-3">
-          <h2 className="text-slate-400 text-sm uppercase tracking-wider font-semibold ml-1">
+        <div className="space-y-4">
+          <h2 className="text-slate-400 text-sm uppercase tracking-wider font-semibold">
             Saját Tervek
           </h2>
           
           {loading ? (
             <div className="text-center py-8 text-slate-500">Betöltés...</div>
           ) : plans.length === 0 ? (
-            <div className="text-slate-500 text-center py-4 bg-slate-900 rounded-xl border border-slate-800">
+            <div className="text-slate-500 text-sm">
               Nincsenek még terveid.
             </div>
           ) : (
-            <div className="grid gap-3">
+            <div className="divide-y divide-slate-800">
               {plans.map((plan) => (
-                <div key={plan.id} className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+                <div key={plan.id} className="py-4">
                   <button
                     onClick={() => togglePlan(plan.id)}
-                    className="w-full text-left p-4 flex justify-between items-center hover:bg-slate-800/50 transition-colors"
+                    className="w-full text-left flex justify-between items-center group"
                   >
                     <div>
-                      <div className="font-semibold text-lg text-slate-100">
+                      <div className="font-semibold text-lg text-slate-200 group-hover:text-emerald-400 transition-colors">
                         {plan.name}
                       </div>
                       {plan.description && (
@@ -163,25 +167,27 @@ export default function WorkoutStartPage() {
                         </div>
                       )}
                     </div>
-                    <div className={`text-slate-500 transition-transform ${expandedPlanId === plan.id ? "rotate-180" : ""}`}>
-                      ▼
+                    <div className={`text-slate-600 transition-transform duration-200 ${expandedPlanId === plan.id ? "rotate-180 text-emerald-500" : "group-hover:text-slate-400"}`}>
+                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+                      </svg>
                     </div>
                   </button>
 
                   {/* Napok listája (lenyíló) */}
                   {expandedPlanId === plan.id && (
-                    <div className="border-t border-slate-800 bg-slate-950/30 p-2 space-y-2">
+                    <div className="mt-4 pl-4 space-y-2 border-l-2 border-slate-800">
                       {planDays.length === 0 ? (
-                        <p className="text-center text-sm text-slate-500 py-2">Betöltés...</p>
+                        <p className="text-sm text-slate-500 py-1">Betöltés...</p>
                       ) : (
                         planDays.map(day => (
                           <button
                             key={day.id}
                             onClick={() => startDaySession(plan.id, day)}
-                            className="w-full text-left p-3 rounded-lg bg-slate-800 hover:bg-emerald-600 hover:text-white transition-colors flex justify-between items-center group"
+                            className="w-full text-left py-3 px-3 rounded-lg hover:bg-slate-900 transition-colors flex justify-between items-center group"
                           >
-                            <span className="font-medium">{day.name}</span>
-                            <span className="text-xs text-slate-500 group-hover:text-emerald-200">
+                            <span className="font-medium text-slate-300 group-hover:text-white">{day.name}</span>
+                            <span className="text-xs text-slate-500 group-hover:text-emerald-400">
                               {day.exercises.length} gyakorlat
                             </span>
                           </button>
