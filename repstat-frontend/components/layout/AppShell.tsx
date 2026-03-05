@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { createContext, useContext, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { API_URL, clearToken } from "@/lib/api";
 import { usePlannerContext } from "@/contexts/PlannerContext";
 
@@ -32,6 +32,31 @@ export function AppShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const { plans } = usePlannerContext();
   const openMobileMenu = useMemo(() => () => setMobileOpen(true), []);
+
+  useEffect(() => {
+    const match = pathname.match(/^\/workout\/(\d+)$/);
+    if (match?.[1]) {
+      const id = Number(match[1]);
+      if (!Number.isNaN(id)) {
+        localStorage.setItem("repstat_active_workout_session_id", String(id));
+        localStorage.setItem("repstat_active_workout_in_progress", "1");
+      }
+    }
+  }, [pathname]);
+
+  const activeWorkoutSessionId = useMemo(() => {
+    const pathMatch = pathname.match(/^\/workout\/(\d+)$/);
+    if (pathMatch?.[1]) {
+      const id = Number(pathMatch[1]);
+      return Number.isNaN(id) ? null : id;
+    }
+    const inProgress = localStorage.getItem("repstat_active_workout_in_progress") === "1";
+    if (!inProgress) return null;
+    const stored = localStorage.getItem("repstat_active_workout_session_id");
+    if (!stored) return null;
+    const parsed = Number(stored);
+    return Number.isNaN(parsed) ? null : parsed;
+  }, [pathname]);
 
   function handleNavClick(href: string) {
     setMobileOpen(false);
@@ -66,6 +91,15 @@ export function AppShell({
       <button onClick={() => handleNavClick("/history")} className={navClasses(pathname === "/history")}>
         Edzéstörténet
       </button>
+
+      {activeWorkoutSessionId !== null && (
+        <button
+          onClick={() => handleNavClick(`/workout/${activeWorkoutSessionId}`)}
+          className={navClasses(pathname === `/workout/${activeWorkoutSessionId}`)}
+        >
+          Aktív edzés
+        </button>
+      )}
 
       <div className="app-section-label px-3 pt-5 pb-2">Tervek</div>
 

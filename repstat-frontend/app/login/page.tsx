@@ -53,57 +53,72 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-950 px-4">
+    <div className="min-h-screen px-4 py-10 md:py-14">
+      <div className="mx-auto w-full max-w-md">
+        <div className="mb-7">
+          <p className="text-sm md:text-base font-black uppercase tracking-[0.28em] text-[var(--foreground)]">
+            RepStat
+          </p>
+          <p className="mt-2 text-sm md:text-base app-muted">
+            Log your workouts and track your progress.
+          </p>
+          <div className="mt-4 h-px w-full bg-[var(--border)]" />
+          <p className="mt-3 text-[11px] uppercase tracking-[0.16em] app-muted">
+            Consistency • Strength • Progress
+          </p>
+        </div>
+
       <form
         onSubmit={onSubmit}
-        className="bg-slate-900 border border-slate-800 p-6 rounded-xl w-full max-w-sm space-y-4"
+        className="w-full space-y-4"
       >
-        <h1 className="text-xl text-white font-bold">RepStat belépés</h1>
-        <p className="text-sm text-slate-400">
-          Jelentkezz be a dashboard, blokkok és gyakorlatok kezeléséhez.
-        </p>
+        <div>
+          <input
+            id="email"
+            className="app-input h-12 text-base"
+            type="email"
+            value={email}
+            placeholder="EMAIL"
+            required
+            autoComplete="email"
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </div>
 
-        <input
-          className="w-full p-2 rounded bg-slate-800 text-white"
-          type="email"
-          value={email}
-          placeholder="Email"
-          required
-          autoComplete="email"
-          onChange={(e) => setEmail(e.target.value)}
-        />
-
-        <input
-          className="w-full p-2 rounded bg-slate-800 text-white"
-          type="password"
-          value={password}
-          placeholder="Jelszó"
-          required
-          autoComplete="current-password"
-          onChange={(e) => setPassword(e.target.value)}
-        />
+        <div>
+          <input
+            id="password"
+            className="app-input h-12 text-base"
+            type="password"
+            value={password}
+            placeholder="PASSWORD"
+            required
+            autoComplete="current-password"
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </div>
 
         {error && <p className="text-red-400 text-sm">{error}</p>}
 
         <button
           type="submit"
           disabled={loading}
-          className="w-full bg-emerald-500 text-black font-semibold p-2 rounded disabled:opacity-60 disabled:cursor-not-allowed"
+          className="app-btn-primary w-full h-12 text-base disabled:opacity-60 disabled:cursor-not-allowed"
         >
-          {loading ? "Belépés..." : "Belépés"}
+          {loading ? "Signing in..." : "Sign in"}
         </button>
 
-        <p className="text-sm text-slate-400">
-          Nincs még fiókod?{" "}
+        <p className="text-sm app-muted">
+          Don&apos;t have an account?{" "}
           <Link
             href="/register"
-            className="text-emerald-400 hover:text-emerald-300 underline"
+            className="text-[var(--accent)] hover:text-[var(--accent-strong)] underline underline-offset-4"
           >
-            Regisztrálj itt
+            Create one
           </Link>
-          .
         </p>
       </form>
     </div>
+  </div>
   );
 }

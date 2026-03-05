@@ -110,6 +110,7 @@ export function ActiveWorkoutLogger({
   const [numpadHeight, setNumpadHeight] = useState(0);
   const [swipedSetId, setSwipedSetId] = useState<number | null>(null);
   const [supersetFocusByGroup, setSupersetFocusByGroup] = useState<Record<number, number>>({});
+  const [justAddedSetId, setJustAddedSetId] = useState<number | null>(null);
   const autosaveTimerRef = useRef<number | null>(null);
   const listScrollRef = useRef<HTMLDivElement | null>(null);
   const historyScrollRef = useRef<HTMLDivElement | null>(null);
@@ -140,6 +141,65 @@ export function ActiveWorkoutLogger({
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (justAddedSetId === null) return;
+    const timer = window.setTimeout(() => {
+      setJustAddedSetId((prev) => (prev === justAddedSetId ? null : prev));
+    }, 520);
+    return () => window.clearTimeout(timer);
+  }, [justAddedSetId]);
+
+  useEffect(() => {
+    if (exercises.length === 0) {
+      return;
+    }
+
+    const currentStillExists =
+      activeCell !== null &&
+      exercises.some(
+        (exercise) =>
+          exercise.id === activeCell.exerciseId &&
+          exercise.sets.some((set) => set.id === activeCell.setId)
+      );
+    if (currentStillExists) return;
+
+    const firstExercise = [...exercises].sort((a, b) => a.order_index - b.order_index || a.id - b.id)[0];
+    if (!firstExercise || firstExercise.sets.length === 0) {
+      return;
+    }
+
+    const orderedSets = [...firstExercise.sets].sort((a, b) => a.set_index - b.set_index || a.id - b.id);
+    const targetSet =
+      orderedSets.find((set) => set.weight === null || set.reps === null || set.rir === null) ??
+      orderedSets[orderedSets.length - 1];
+    if (!targetSet) return;
+
+    const targetField: EditableField =
+      targetSet.weight === null
+        ? "weight"
+        : targetSet.reps === null
+          ? "reps"
+          : targetSet.rir === null
+            ? "rir"
+            : "weight";
+
+    const rafId = window.requestAnimationFrame(() => {
+      setActiveCell({
+        exerciseId: firstExercise.id,
+        setId: targetSet.id,
+        field: targetField,
+      });
+      if (firstExercise.superset_group_id !== null && firstExercise.superset_group_id !== undefined) {
+        setSupersetFocusByGroup((prev) =>
+          prev[firstExercise.superset_group_id!] === firstExercise.id
+            ? prev
+            : { ...prev, [firstExercise.superset_group_id!]: firstExercise.id }
+        );
+      }
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [exercises, activeCell]);
 
   useEffect(() => {
     if (!hasMountedRef.current) {
@@ -247,6 +307,7 @@ export function ActiveWorkoutLogger({
     if (activeCell.field === "rir" && trigger !== "confirm") {
       return;
     }
+    const finishedSetId = activeCell.setId;
 
     // RIR után Enter/Tab/confirm esetén automatikus új szett
     const currentExercise = exercises.find((exercise) => exercise.id === activeCell.exerciseId);
@@ -269,6 +330,7 @@ export function ActiveWorkoutLogger({
           }));
 
           if (nextIncompleteSet) {
+            setJustAddedSetId(finishedSetId);
             setActiveCell({
               exerciseId: nextExercise.id,
               setId: nextIncompleteSet.id,
@@ -281,6 +343,7 @@ export function ActiveWorkoutLogger({
           if (onAddSet) {
             const createdNext = await onAddSet(nextExercise.id);
             if (createdNext) {
+              setJustAddedSetId(finishedSetId);
               setActiveCell({
                 exerciseId: nextExercise.id,
                 setId: createdNext.id,
@@ -297,6 +360,7 @@ export function ActiveWorkoutLogger({
     if (onAddSet) {
       const created = await onAddSet(activeCell.exerciseId);
       if (created) {
+        setJustAddedSetId(finishedSetId);
         setActiveCell({
           exerciseId: activeCell.exerciseId,
           setId: created.id,
@@ -388,7 +452,6 @@ export function ActiveWorkoutLogger({
                         )
                         .map((set) => ({
                           exerciseId: item.id,
-                          exerciseName: item.name,
                           set,
                         }))
                     )
@@ -398,17 +461,16 @@ export function ActiveWorkoutLogger({
                 ? mergedSupersetHistory.map((entry, idx) => ({
                     id: entry.set.id,
                     exerciseId: entry.exerciseId,
-                    exerciseName: entry.exerciseName,
                     set: entry.set,
                     displayIndex: idx + 1,
                   }))
                 : compactHistory.map((set) => ({
                     id: set.id,
                     exerciseId: exercise.id,
-                    exerciseName: exercise.name,
                     set,
                     displayIndex: displayIndexBySetId.get(set.id) ?? set.set_index,
                   }));
+              const historyRowsForDisplay = [...historyRows].reverse();
 
               return (
                 <div key={exercise.id} className="py-1">
@@ -423,16 +485,26 @@ export function ActiveWorkoutLogger({
                               activeCell?.field === field;
                             const fieldLabel = field === "weight" ? "SULY" : field === "reps" ? "ISM" : "RIR";
                             const fieldValue = editingSet[field];
+                            const activeFormattedFieldValue =
+                              field === "weight"
+                                ? `SULY: ${formatNumber(editingSet.weight)}KG`
+                                : field === "reps"
+                                  ? `ISM: ${formatNumber(editingSet.reps)}`
+                                  : `RIR: ${formatNumber(editingSet.rir)}`;
+                            const inactiveFormattedFieldValue =
+                              field === "weight"
+                                ? `${formatNumber(editingSet.weight)}KG`
+                                : `${formatNumber(editingSet[field])}`;
                             return (
                           <button
                             key={`${editingSet.id}-${field}`}
                             type="button"
                             data-numpad-trigger="true"
                             onClick={() => openNumpad(exercise.id, editingSet.id, field)}
-                            className="text-left"
+                            className="text-left border-0 outline-none"
                           >
                             <div
-                              className={`h-12 w-full text-lg font-extrabold text-center flex items-center justify-center rounded-md transition-colors ${
+                              className={`h-12 w-full text-2xl md:text-3xl font-extrabold text-center flex items-center justify-center rounded-md transition-colors border-0 ${
                                 isFieldActive
                                   ? "bg-emerald-500/20 text-emerald-300"
                                   : "bg-transparent text-[var(--foreground)]"
@@ -442,7 +514,13 @@ export function ActiveWorkoutLogger({
                                   : ""
                               }`}
                             >
-                              {fieldValue ?? <span className="text-base md:text-lg tracking-wide app-muted">{fieldLabel}</span>}
+                              {fieldValue !== null ? (
+                                <span className="text-xl md:text-2xl tracking-wide">
+                                  {isFieldActive ? activeFormattedFieldValue : inactiveFormattedFieldValue}
+                                </span>
+                              ) : (
+                                <span className="text-2xl md:text-3xl tracking-wide app-muted">{fieldLabel}</span>
+                              )}
                             </div>
                           </button>
                             );
@@ -453,13 +531,13 @@ export function ActiveWorkoutLogger({
                   )}
 
                   {historyRows.length > 0 && (
-                    <div className="px-3 pt-1 pb-2">
-                      <div className="text-[10px] uppercase font-bold tracking-wider app-muted mb-1">
+                    <div className="px-3 py-1.5">
+                      <div className="text-xs uppercase font-bold tracking-wider app-muted mb-0.5 text-center">
                         Korábbi szettek
                       </div>
                       <div
                         ref={historyScrollRef}
-                        className="space-y-1 overflow-y-auto overscroll-contain pr-1"
+                        className="space-y-0.5 overflow-y-auto overscroll-contain pr-1"
                         style={{
                           maxHeight: activeCell
                             ? `max(7rem, calc(100dvh - ${numpadHeight + 292}px))`
@@ -467,7 +545,7 @@ export function ActiveWorkoutLogger({
                           scrollbarWidth: "thin",
                         }}
                       >
-                        {historyRows.map((row) => (
+                        {historyRowsForDisplay.map((row) => (
                           <div key={row.id} className="group relative overflow-hidden rounded-md">
                             <button
                               type="button"
@@ -508,14 +586,26 @@ export function ActiveWorkoutLogger({
                               onPointerMove={(event) => handleHistoryPointerMove(event, row.id)}
                               onPointerUp={handleHistoryPointerUp}
                               onPointerCancel={handleHistoryPointerCancel}
-                              className={`w-full min-h-11 px-2 py-1.5 text-left text-xs font-mono rounded-md hover:bg-[color-mix(in_oklab,var(--accent)_10%,transparent)] active:bg-[color-mix(in_oklab,var(--accent)_16%,transparent)] hover:text-[var(--foreground)] transition-[transform,color,background-color] ${
+                              className={`w-full min-h-10 px-2.5 py-1.5 text-left font-semibold tabular-nums rounded-md hover:bg-[color-mix(in_oklab,var(--accent)_10%,transparent)] active:bg-[color-mix(in_oklab,var(--accent)_16%,transparent)] hover:text-[var(--foreground)] transition-[transform,color,background-color] ${
                                 swipedSetId === row.id ? "-translate-x-20 md:translate-x-0" : "translate-x-0"
-                              } bg-transparent`}
+                              } ${justAddedSetId === row.id ? "history-set-fly-in" : ""} bg-transparent`}
                             >
-                              <span className="text-[var(--foreground)]">
-                                {row.exerciseName} • {row.displayIndex}. {formatNumber(row.set.weight)} x {formatNumber(row.set.reps)} @{" "}
-                                <span className={`font-bold ${rirTone(row.set.rir)}`}>{row.set.rir ?? "-"}</span>
-                              </span>
+                              <div className="grid grid-cols-3 gap-2 items-center text-center text-lg md:text-xl">
+                                <div className="relative">
+                                  <span className="absolute left-0 top-1/2 -translate-y-1/2 text-sm md:text-base text-white/60 tracking-wide">
+                                    {row.displayIndex}.
+                                  </span>
+                                  <span className="text-[var(--foreground)] tracking-wide">
+                                    {formatNumber(row.set.weight)}KG
+                                  </span>
+                                </div>
+                                <span className="text-[var(--foreground)] tracking-wide">
+                                  {formatNumber(row.set.reps)}
+                                </span>
+                                <span className={`font-bold tracking-wide ${rirTone(row.set.rir)}`}>
+                                  {row.set.rir ?? "-"}
+                                </span>
+                              </div>
                             </div>
                           </div>
                         ))}

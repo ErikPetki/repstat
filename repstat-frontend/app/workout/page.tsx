@@ -59,6 +59,8 @@ export default function WorkoutStartPage() {
         auth: true,
         body: { plan_id: null },
       });
+      localStorage.setItem("repstat_active_workout_session_id", String(session.id));
+      localStorage.setItem("repstat_active_workout_in_progress", "1");
       router.push(`/workout/${session.id}`);
     } catch (err) {
       console.error(err);
@@ -93,6 +95,8 @@ export default function WorkoutStartPage() {
         auth: true,
         body: { plan_id: planId, day_id: day.id },
       });
+      localStorage.setItem("repstat_active_workout_session_id", String(session.id));
+      localStorage.setItem("repstat_active_workout_in_progress", "1");
 
       // 2. Átmásoljuk a gyakorlatokat (Sets)
       // Párhuzamosan küldjük a kéréseket a gyorsaság érdekében

@@ -79,69 +79,87 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-950 px-4">
+    <div className="min-h-screen px-4 py-10 md:py-14">
+      <div className="mx-auto w-full max-w-md">
+        <div className="mb-7">
+          <p className="text-sm md:text-base font-black uppercase tracking-[0.28em] text-[var(--foreground)]">
+            RepStat
+          </p>
+          <p className="mt-2 text-sm md:text-base app-muted">
+            Create your account and build consistent workout logs.
+          </p>
+          <div className="mt-4 h-px w-full bg-[var(--border)]" />
+          <p className="mt-3 text-[11px] uppercase tracking-[0.16em] app-muted">
+            Consistency • Strength • Progress
+          </p>
+        </div>
+
       <form
         onSubmit={onSubmit}
-        className="bg-slate-900 border border-slate-800 p-6 rounded-xl w-full max-w-sm space-y-4"
+        className="w-full space-y-4"
       >
-        <h1 className="text-xl text-white font-bold">RepStat regisztráció</h1>
-        <p className="text-sm text-slate-400">
-          Új fiók létrehozása a teljes funkciókészlet eléréséhez.
-        </p>
+        <div>
+          <input
+            id="email"
+            className="app-input h-12 text-base"
+            type="email"
+            value={email}
+            placeholder="EMAIL"
+            required
+            autoComplete="email"
+            onChange={(event) => setEmail(event.target.value)}
+          />
+        </div>
 
-        <input
-          className="w-full p-2 rounded bg-slate-800 text-white"
-          type="email"
-          value={email}
-          placeholder="Email"
-          required
-          autoComplete="email"
-          onChange={(event) => setEmail(event.target.value)}
-        />
+        <div>
+          <input
+            id="password"
+            className="app-input h-12 text-base"
+            type="password"
+            value={password}
+            placeholder="PASSWORD"
+            required
+            minLength={8}
+            autoComplete="new-password"
+            onChange={(event) => setPassword(event.target.value)}
+          />
+        </div>
 
-        <input
-          className="w-full p-2 rounded bg-slate-800 text-white"
-          type="password"
-          value={password}
-          placeholder="Jelszó (min. 8 karakter, kis- és nagybetű, szám)"
-          required
-          minLength={8}
-          autoComplete="new-password"
-          onChange={(event) => setPassword(event.target.value)}
-        />
-
-        <input
-          className="w-full p-2 rounded bg-slate-800 text-white"
-          type="password"
-          value={confirmPassword}
-          placeholder="Jelszó megerősítése"
-          required
-          minLength={8}
-          autoComplete="new-password"
-          onChange={(event) => setConfirmPassword(event.target.value)}
-        />
+        <div>
+          <input
+            id="confirmPassword"
+            className="app-input h-12 text-base"
+            type="password"
+            value={confirmPassword}
+            placeholder="CONFIRM PASSWORD"
+            required
+            minLength={8}
+            autoComplete="new-password"
+            onChange={(event) => setConfirmPassword(event.target.value)}
+          />
+        </div>
 
         {error && <p className="text-red-400 text-sm">{error}</p>}
 
         <button
           type="submit"
           disabled={loading}
-          className="w-full bg-emerald-500 text-black font-semibold p-2 rounded disabled:opacity-60 disabled:cursor-not-allowed"
+          className="app-btn-primary w-full h-12 text-base disabled:opacity-60 disabled:cursor-not-allowed"
         >
-          {loading ? "Regisztráció..." : "Regisztráció"}
+          {loading ? "Creating account..." : "Create account"}
         </button>
 
-        <p className="text-sm text-slate-400">
-          Már van fiókod?{" "}
+        <p className="text-sm app-muted">
+          Already have an account?{" "}
           <Link
             href="/login"
-            className="text-emerald-400 hover:text-emerald-300 underline"
+            className="text-[var(--accent)] hover:text-[var(--accent-strong)] underline underline-offset-4"
           >
-            Lépj be itt
+            Sign in
           </Link>
-          .
         </p>
       </form>
     </div>
+  </div>
   );
 }

@@ -91,9 +91,16 @@ export default function ActiveWorkoutPage() {
   const [allExercises, setAllExercises] = useState<Exercise[]>([]);
   const [currentExerciseIndex, setCurrentExerciseIndex] = useState(0); // Fókusz módhoz
   const [loading, setLoading] = useState(true);
+  const [isExerciseMenuOpen, setIsExerciseMenuOpen] = useState(false);
+  const [isFinishSummaryOpen, setIsFinishSummaryOpen] = useState(false);
+  const [isFinishingWorkout, setIsFinishingWorkout] = useState(false);
+  const [isAddExerciseOpen, setIsAddExerciseOpen] = useState(false);
+  const [exerciseSearch, setExerciseSearch] = useState("");
   const [pendingDelete, setPendingDelete] = useState<PendingSetDelete | null>(null);
   const pendingDeleteRef = useRef<PendingSetDelete | null>(null);
   const deleteTimerRef = useRef<number | null>(null);
+  const hasRestoredStepRef = useRef(false);
+  const pendingJumpExerciseIdRef = useRef<number | null>(null);
 
   // Adatok betöltése
   useEffect(() => {
@@ -101,6 +108,8 @@ export default function ActiveWorkoutPage() {
       if (isNaN(sessionId)) return;
 
       try {
+        localStorage.setItem("repstat_active_workout_session_id", String(sessionId));
+        localStorage.setItem("repstat_active_workout_in_progress", "1");
         const [sessionData, exercisesData] = await Promise.all([
           apiFetch<WorkoutSessionDetail>(`/workouts/sessions/${sessionId}/detail`, { auth: true }),
           apiFetch<Exercise[]>("/exercises", { auth: true }),
@@ -220,6 +229,18 @@ export default function ActiveWorkoutPage() {
     }
   }, [exerciseSteps.length, currentExerciseIndex]);
 
+  useEffect(() => {
+    const pendingExerciseId = pendingJumpExerciseIdRef.current;
+    if (pendingExerciseId === null) return;
+    const targetIndex = exerciseSteps.findIndex((step) =>
+      step.entries.some((entry) => entry.exerciseId === pendingExerciseId)
+    );
+    if (targetIndex >= 0) {
+      setCurrentExerciseIndex(targetIndex);
+      pendingJumpExerciseIdRef.current = null;
+    }
+  }, [exerciseSteps]);
+
   // --- Műveletek ---
 
   async function handleAddSet(exerciseId: number): Promise<WorkoutSet | undefined> {
@@ -299,20 +320,27 @@ export default function ActiveWorkoutPage() {
     await Promise.all(promises);
   }
 
-  async function finishWorkout() {
-    if (confirm("Befejezed az edzést?")) {
-        if (pendingDeleteRef.current) {
-          try {
-            await commitDelete(pendingDeleteRef.current);
-          } catch (error) {
-            console.error(error);
-          }
-          pendingDeleteRef.current = null;
-          clearDeleteTimer();
-          setPendingDelete(null);
+  async function finalizeWorkout() {
+    if (isFinishingWorkout) return;
+    setIsFinishingWorkout(true);
+    try {
+      if (pendingDeleteRef.current) {
+        try {
+          await commitDelete(pendingDeleteRef.current);
+        } catch (error) {
+          console.error(error);
         }
-        await saveCurrentExerciseSets(); // Utolsó mentés
-        router.push("/history");
+        pendingDeleteRef.current = null;
+        clearDeleteTimer();
+        setPendingDelete(null);
+      }
+      await saveCurrentExerciseSets(); // Utolsó mentés
+      localStorage.removeItem("repstat_active_workout_session_id");
+      localStorage.removeItem("repstat_active_workout_in_progress");
+      localStorage.removeItem(`repstat_active_workout_step_${sessionId}`);
+      router.push("/history");
+    } finally {
+      setIsFinishingWorkout(false);
     }
   }
 
@@ -327,16 +355,67 @@ export default function ActiveWorkoutPage() {
     return { totalReps, totalVolume };
   }, [detail]);
 
+  const exerciseFinishSummary = useMemo(() => {
+    if (!detail) return [];
+    const grouped = new Map<number, { name: string; sets: number; reps: number; volume: number }>();
+    for (const set of detail.sets) {
+      if (set.weight === null || set.reps === null || set.rir === null) continue;
+      if (!grouped.has(set.exercise_id)) {
+        grouped.set(set.exercise_id, {
+          name: set.exercise_name || "Gyakorlat",
+          sets: 0,
+          reps: 0,
+          volume: 0,
+        });
+      }
+      const target = grouped.get(set.exercise_id)!;
+      target.sets += 1;
+      target.reps += set.reps;
+      target.volume += set.reps * set.weight;
+    }
+    return Array.from(grouped.values()).sort((a, b) => a.name.localeCompare(b.name, "hu"));
+  }, [detail]);
+
   useEffect(() => {
     return () => {
       clearDeleteTimer();
     };
   }, []);
 
+  useEffect(() => {
+    if (!isExerciseMenuOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsExerciseMenuOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isExerciseMenuOpen]);
+
   const safeExerciseIndex = useMemo(() => {
     if (exerciseSteps.length === 0) return 0;
     return Math.min(currentExerciseIndex, exerciseSteps.length - 1);
   }, [currentExerciseIndex, exerciseSteps.length]);
+
+  useEffect(() => {
+    hasRestoredStepRef.current = false;
+  }, [sessionId]);
+
+  useEffect(() => {
+    if (Number.isNaN(sessionId) || exerciseSteps.length === 0 || hasRestoredStepRef.current) return;
+    const stored = localStorage.getItem(`repstat_active_workout_step_${sessionId}`);
+    const parsed = stored ? Number(stored) : NaN;
+    if (!Number.isNaN(parsed) && parsed >= 0) {
+      setCurrentExerciseIndex(Math.min(parsed, exerciseSteps.length - 1));
+    }
+    hasRestoredStepRef.current = true;
+  }, [exerciseSteps.length, sessionId]);
+
+  useEffect(() => {
+    if (Number.isNaN(sessionId) || exerciseSteps.length === 0) return;
+    localStorage.setItem(`repstat_active_workout_step_${sessionId}`, String(safeExerciseIndex));
+  }, [safeExerciseIndex, sessionId, exerciseSteps.length]);
 
   const currentStep = exerciseSteps[safeExerciseIndex];
   const prevStep = safeExerciseIndex > 0 ? exerciseSteps[safeExerciseIndex - 1] : null;
@@ -389,6 +468,76 @@ export default function ActiveWorkoutPage() {
     await saveCurrentExerciseSets();
     setCurrentExerciseIndex(safeExerciseIndex + 1);
   }
+
+  async function goToExerciseIndex(index: number) {
+    if (index < 0 || index >= exerciseSteps.length) return;
+    if (index === safeExerciseIndex) {
+      setIsExerciseMenuOpen(false);
+      return;
+    }
+    await saveCurrentExerciseSets();
+    setCurrentExerciseIndex(index);
+    setIsExerciseMenuOpen(false);
+  }
+
+  async function deleteExerciseStep(step: ExerciseStep) {
+    const label = step.displayName;
+    if (!confirm(`Biztosan törlöd ezt a gyakorlatot?\n${label}`)) return;
+
+    if (pendingDeleteRef.current) {
+      try {
+        await commitDelete(pendingDeleteRef.current);
+      } catch (error) {
+        console.error(error);
+      }
+      pendingDeleteRef.current = null;
+      clearDeleteTimer();
+      setPendingDelete(null);
+    }
+
+    const setIds = step.entries.flatMap((entry) => entry.sets.map((set) => set.id));
+    if (setIds.length === 0) return;
+
+    try {
+      await Promise.all(
+        setIds.map((setId) =>
+          apiFetch<void>(`/workouts/sessions/${sessionId}/sets/${setId}`, {
+            method: "DELETE",
+            auth: true,
+          })
+        )
+      );
+      const idSet = new Set(setIds);
+      setDetail((prev) =>
+        prev
+          ? {
+              ...prev,
+              sets: prev.sets.filter((set) => !idSet.has(set.id)),
+            }
+          : null
+      );
+    } catch (error) {
+      console.error(error);
+      alert("Nem sikerült törölni a gyakorlatot.");
+    }
+  }
+
+  async function addExerciseToActiveWorkout(exerciseId: number) {
+    const created = await handleAddSet(exerciseId);
+    if (!created) return;
+    pendingJumpExerciseIdRef.current = exerciseId;
+    setExerciseSearch("");
+    setIsAddExerciseOpen(false);
+    setIsExerciseMenuOpen(false);
+  }
+
+  const filteredExercises = useMemo(() => {
+    const query = exerciseSearch.trim().toLowerCase();
+    if (!query) return allExercises.slice(0, 40);
+    return allExercises
+      .filter((exercise) => exercise.name.toLowerCase().includes(query))
+      .slice(0, 40);
+  }, [allExercises, exerciseSearch]);
 
   function handleLoggerSetUpdate(
     exerciseId: number,
@@ -486,11 +635,27 @@ export default function ActiveWorkoutPage() {
 
             {/* Középen: Terv/Nap */}
             <div className="min-w-0 flex items-center justify-center px-2">
-              <span className="text-base md:text-lg font-bold text-[var(--accent)] tracking-tight text-center leading-tight truncate">
+              <button
+                type="button"
+                onClick={() => setIsExerciseMenuOpen((prev) => !prev)}
+                className="min-w-0 inline-flex items-center justify-center gap-2 text-base md:text-lg font-bold text-[var(--accent)] tracking-tight text-center leading-tight hover:text-[var(--accent-strong)] transition-colors"
+                aria-expanded={isExerciseMenuOpen}
+                aria-haspopup="dialog"
+              >
+                <span className="truncate">
                 {detail?.session.plan_name
                   ? `${detail.session.plan_name}${detail.session.day_name ? ` - ${detail.session.day_name}` : ""}`
                   : "Szabad edzés"}
-              </span>
+                </span>
+                <span
+                  className={`shrink-0 text-sm transition-transform duration-200 ${
+                    isExerciseMenuOpen ? "rotate-180" : "rotate-0"
+                  }`}
+                  aria-hidden="true"
+                >
+                  ▼
+                </span>
+              </button>
             </div>
 
             <div className="min-w-[92px] flex items-center justify-end gap-2 text-right">
@@ -500,16 +665,6 @@ export default function ActiveWorkoutPage() {
                   {Math.round(workoutTotals.totalVolume).toLocaleString("hu-HU")}
                 </div>
               </div>
-              <button
-                onClick={finishWorkout}
-                className="h-8 w-8 inline-flex items-center justify-center rounded-full text-[var(--accent)] hover:text-[var(--accent-strong)] hover:bg-[color:color-mix(in_oklab,var(--accent)_12%,transparent)] active:bg-[color:color-mix(in_oklab,var(--accent)_20%,transparent)] transition-colors"
-                title="Edzés befejezése"
-                aria-label="Edzés befejezése"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.2} stroke="currentColor" className="w-5 h-5">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" />
-                </svg>
-              </button>
             </div>
         </div>
 
@@ -522,7 +677,7 @@ export default function ActiveWorkoutPage() {
                   onClick={() => {
                     void goToPrevExercise();
                   }}
-                  className="max-w-full h-8 px-2 inline-flex items-center rounded-md app-muted hover:text-[var(--foreground)] hover:bg-[color:color-mix(in_oklab,var(--accent)_10%,transparent)] transition-colors text-sm"
+                  className="max-w-full h-10 px-3 inline-flex items-center rounded-md text-sm font-semibold text-[var(--foreground)] hover:text-[var(--accent)] hover:bg-[color:color-mix(in_oklab,var(--accent)_12%,transparent)] active:bg-[color:color-mix(in_oklab,var(--accent)_20%,transparent)] transition-colors"
                   aria-label="Előző gyakorlat"
                   title={prevDisplayName}
                 >
@@ -546,14 +701,23 @@ export default function ActiveWorkoutPage() {
                   onClick={() => {
                     void goToNextExercise();
                   }}
-                  className="max-w-full h-8 px-2 inline-flex items-center rounded-md app-muted hover:text-[var(--foreground)] hover:bg-[color:color-mix(in_oklab,var(--accent)_10%,transparent)] transition-colors text-sm"
+                  className="max-w-full h-10 px-3 inline-flex items-center rounded-md text-sm font-semibold text-[var(--foreground)] hover:text-[var(--accent)] hover:bg-[color:color-mix(in_oklab,var(--accent)_12%,transparent)] active:bg-[color:color-mix(in_oklab,var(--accent)_20%,transparent)] transition-colors"
                   aria-label="Következő gyakorlat"
                   title={nextDisplayName}
                 >
                   <span className="truncate">{nextDisplayName} &gt;</span>
                 </button>
               ) : (
-                <span className="h-8 w-8" aria-hidden="true" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsExerciseMenuOpen(false);
+                    setIsFinishSummaryOpen(true);
+                  }}
+                  className="h-10 px-4 inline-flex items-center rounded-md text-sm font-bold text-[var(--accent)] hover:text-[var(--accent-strong)] hover:bg-[color:color-mix(in_oklab,var(--accent)_12%,transparent)] active:bg-[color:color-mix(in_oklab,var(--accent)_20%,transparent)] transition-colors"
+                >
+                  Edzés vége
+                </button>
               )}
               </div>
             </div>
@@ -618,6 +782,178 @@ export default function ActiveWorkoutPage() {
             </div>
           </div>
         )}
+
+        <div
+          className={`fixed inset-0 md:left-72 z-[95] bg-[color:color-mix(in_oklab,var(--surface)_92%,black_8%)] backdrop-blur-xl transition-[opacity,transform] duration-200 ${
+            isExerciseMenuOpen ? "opacity-100 translate-y-0 pointer-events-auto" : "opacity-0 -translate-y-2 pointer-events-none"
+          }`}
+          aria-hidden={!isExerciseMenuOpen}
+        >
+          <div className="h-full w-full overflow-y-auto px-4 pt-[max(env(safe-area-inset-top),20px)] pb-[max(env(safe-area-inset-bottom),20px)]">
+            <div className="max-w-2xl mx-auto">
+                <div className="flex items-center justify-between py-2">
+                  <div className="text-sm uppercase tracking-wide app-muted font-semibold">Gyakorlatok</div>
+                  <button
+                    type="button"
+                    onClick={() => setIsExerciseMenuOpen(false)}
+                    className="h-9 w-9 inline-flex items-center justify-center rounded-md app-muted hover:text-[var(--foreground)] hover:bg-[color:color-mix(in_oklab,var(--accent)_10%,transparent)] transition-colors"
+                    aria-label="Menü bezárása"
+                  >
+                    ✕
+                  </button>
+                </div>
+                <div className="mt-2 divide-y divide-[var(--border)]">
+                  {exerciseSteps.map((step, idx) => (
+                    <button
+                      key={step.id}
+                      type="button"
+                      onClick={() => {
+                        void goToExerciseIndex(idx);
+                      }}
+                      className={`w-full py-4 text-left flex items-center justify-between gap-3 transition-colors ${
+                        idx === safeExerciseIndex
+                          ? "text-[var(--accent)]"
+                          : "text-[var(--foreground)] hover:text-[var(--accent)]"
+                      }`}
+                    >
+                      <span className="min-w-0 truncate text-lg font-semibold">{step.displayName}</span>
+                      <span className="shrink-0">
+                        <span
+                          role="button"
+                          tabIndex={0}
+                          onClick={(event) => {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            void deleteExerciseStep(step);
+                          }}
+                          onKeyDown={(event) => {
+                            if (event.key !== "Enter" && event.key !== " ") return;
+                            event.preventDefault();
+                            event.stopPropagation();
+                            void deleteExerciseStep(step);
+                          }}
+                          className="inline-flex h-8 px-3 items-center justify-center rounded-md text-xs font-semibold text-red-300 hover:bg-red-500/12 active:bg-red-500/20 transition-colors"
+                        >
+                          Törlés
+                        </span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+
+                <div className="mt-4">
+                  <button
+                    type="button"
+                    onClick={() => setIsAddExerciseOpen((prev) => !prev)}
+                    className="w-full h-10 rounded-md text-sm font-semibold text-[var(--accent)] hover:bg-[color:color-mix(in_oklab,var(--accent)_10%,transparent)] active:bg-[color:color-mix(in_oklab,var(--accent)_18%,transparent)] transition-colors"
+                  >
+                    + Gyakorlat hozzáadása
+                  </button>
+
+                  {isAddExerciseOpen && (
+                    <div className="mt-2 space-y-2">
+                      <input
+                        value={exerciseSearch}
+                        onChange={(event) => setExerciseSearch(event.target.value)}
+                        placeholder="Keresés gyakorlatra..."
+                        className="w-full h-10 px-3 rounded-md bg-transparent border border-[var(--border)] text-sm text-[var(--foreground)] placeholder:app-muted focus:outline-none focus:border-[var(--accent)]"
+                      />
+                      <div className="max-h-56 overflow-y-auto divide-y divide-[var(--border)]">
+                        {filteredExercises.length === 0 ? (
+                          <div className="py-3 text-sm app-muted">Nincs találat</div>
+                        ) : (
+                          filteredExercises.map((exercise) => (
+                            <button
+                              key={exercise.id}
+                              type="button"
+                              onClick={() => {
+                                void addExerciseToActiveWorkout(exercise.id);
+                              }}
+                              className="w-full py-3 text-left text-sm text-[var(--foreground)] hover:text-[var(--accent)] transition-colors"
+                            >
+                              {exercise.name}
+                            </button>
+                          ))
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+        </div>
+
+        <div
+          className={`fixed inset-0 md:left-72 z-[100] bg-[color:color-mix(in_oklab,var(--surface)_92%,black_8%)] backdrop-blur-xl transition-[opacity,transform] duration-200 ${
+            isFinishSummaryOpen ? "opacity-100 translate-y-0 pointer-events-auto" : "opacity-0 translate-y-2 pointer-events-none"
+          }`}
+          aria-hidden={!isFinishSummaryOpen}
+        >
+          <div className="h-full w-full overflow-y-auto px-4 pt-[max(env(safe-area-inset-top),20px)] pb-[max(env(safe-area-inset-bottom),20px)]">
+            <div className="max-w-2xl mx-auto">
+              <div className="flex items-center justify-between py-2">
+                <div className="text-sm uppercase tracking-wide app-muted font-semibold">Edzés összesítő</div>
+                <button
+                  type="button"
+                  onClick={() => setIsFinishSummaryOpen(false)}
+                  className="h-9 w-9 inline-flex items-center justify-center rounded-md app-muted hover:text-[var(--foreground)] hover:bg-[color:color-mix(in_oklab,var(--accent)_10%,transparent)] transition-colors"
+                  aria-label="Összesítő bezárása"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="mt-4 grid grid-cols-3 gap-3">
+                <div>
+                  <div className="text-[10px] uppercase tracking-wide app-muted font-bold">Total reps</div>
+                  <div className="font-mono text-lg font-bold text-[var(--foreground)]">{workoutTotals.totalReps}</div>
+                </div>
+                <div>
+                  <div className="text-[10px] uppercase tracking-wide app-muted font-bold">Total volume</div>
+                  <div className="font-mono text-lg font-bold text-[var(--foreground)]">
+                    {Math.round(workoutTotals.totalVolume).toLocaleString("hu-HU")}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[10px] uppercase tracking-wide app-muted font-bold">Gyakorlatok</div>
+                  <div className="font-mono text-lg font-bold text-[var(--foreground)]">{exerciseFinishSummary.length}</div>
+                </div>
+              </div>
+
+              <div className="mt-5 divide-y divide-[var(--border)]">
+                {exerciseFinishSummary.length === 0 ? (
+                  <div className="py-5 text-sm app-muted">Még nincs teljesen kitöltött szett.</div>
+                ) : (
+                  exerciseFinishSummary.map((item) => (
+                    <div key={item.name} className="py-3 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="truncate font-semibold text-[var(--foreground)]">{item.name}</div>
+                        <div className="text-xs app-muted">{item.sets} szett</div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className="text-sm font-mono text-[var(--foreground)]">{item.reps} ism</div>
+                        <div className="text-xs app-muted">{Math.round(item.volume).toLocaleString("hu-HU")} vol</div>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="mt-6">
+                <button
+                  type="button"
+                  onClick={() => {
+                    void finalizeWorkout();
+                  }}
+                  disabled={isFinishingWorkout}
+                  className="w-full h-11 rounded-md text-sm font-semibold text-[var(--accent)] hover:bg-[color:color-mix(in_oklab,var(--accent)_10%,transparent)] active:bg-[color:color-mix(in_oklab,var(--accent)_18%,transparent)] disabled:opacity-50 transition-colors"
+                >
+                  {isFinishingWorkout ? "Mentés..." : "Edzés befejezése"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
 
         </div>
       </div>
