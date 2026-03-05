@@ -1,8 +1,8 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { FormEvent, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { AppShell } from "@/components/layout/AppShell";
 import { apiFetch } from "@/lib/api";
 import { usePlannerContext } from "@/contexts/PlannerContext";
@@ -56,17 +56,12 @@ interface MuscleGroup {
   name: string;
 }
 
-export default function PlannerPage() {
+function PlannerPageContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { refreshPlans } = usePlannerContext();
 
-  const selectedPlanId = (() => {
-    if (typeof window === "undefined") return null;
-    const id = new URLSearchParams(window.location.search).get("id");
-    if (!id) return null;
-    const parsed = Number(id);
-    return Number.isNaN(parsed) ? null : parsed;
-  })();
+  const selectedPlanId = searchParams.get("id") ? Number(searchParams.get("id")) : null;
   const [selectedPlanDetail, setSelectedPlanDetail] =
     useState<WorkoutPlanDetail | null>(null);
   const [allExercises, setAllExercises] = useState<Exercise[]>([]);
@@ -1151,5 +1146,19 @@ export default function PlannerPage() {
         </div>
       )}
     </AppShell>
+  );
+}
+
+export default function PlannerPage() {
+  return (
+    <Suspense
+      fallback={
+        <AppShell title="Edzéstervező">
+          <div className="app-muted">Betöltés...</div>
+        </AppShell>
+      }
+    >
+      <PlannerPageContent />
+    </Suspense>
   );
 }

@@ -25,9 +25,14 @@ class UserCreate(UserBase):
     @field_validator("email")
     @classmethod
     def validate_allowed_email(cls, value: str) -> str:
-        # Környezeti változóból olvassuk, alapértelmezettként a te címeddel
-        allowed_emails = [os.getenv("ADMIN_EMAIL", "petkierik@gmail.com").lower()]
-        
+        # Környezeti változó: ADMIN_EMAIL=mail1@x.com,mail2@y.com
+        raw = os.getenv("ADMIN_EMAIL", "petkierik@gmail.com")
+        allowed_emails = {
+            email.strip().lower()
+            for email in raw.split(",")
+            if email.strip()
+        }
+
         if value.lower() not in allowed_emails:
             raise ValueError("A regisztráció jelenleg csak az adminisztrátor számára engedélyezett.")
         return value

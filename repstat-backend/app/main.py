@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from app.core.config import settings
 from app.db.bootstrap import bootstrap_database
 from app.routers import auth, users, exercises, planner, workouts
 
@@ -20,6 +21,8 @@ origins = [
     "http://127.0.0.1:3000",
     "http://127.0.0.1:3001",
 ]
+if settings.APP_BASE_URL and settings.APP_BASE_URL not in origins:
+    origins.append(settings.APP_BASE_URL)
 
 app.add_middleware(
     CORSMiddleware,

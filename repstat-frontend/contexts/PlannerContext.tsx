@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useState, useEffect, ReactNode, useCallback } from "react";
+import { usePathname } from "next/navigation";
 import { apiFetch } from "@/lib/api";
 
 export interface WorkoutPlan {
@@ -19,6 +20,7 @@ interface PlannerContextType {
 const PlannerContext = createContext<PlannerContextType | undefined>(undefined);
 
 export function PlannerProvider({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
   const [plans, setPlans] = useState<WorkoutPlan[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -28,15 +30,29 @@ export function PlannerProvider({ children }: { children: ReactNode }) {
       const data = await apiFetch<WorkoutPlan[]>("/planner/plans", { auth: true });
       setPlans(data);
     } catch (error) {
-      console.error("Nem sikerült betölteni a terveket a menühöz.", error);
+      const message = error instanceof Error ? error.message : String(error);
+      const isAuthError =
+        message.includes("Nem sikerült hitelesíteni a felhasználót") ||
+        message.includes("API error: 401");
+
+      if (!isAuthError) {
+        console.error("Nem sikerült betölteni a terveket a menühöz.", error);
+      }
+      setPlans([]);
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
+    const isPublicRoute = pathname === "/login" || pathname === "/register";
+    if (isPublicRoute) {
+      setPlans([]);
+      setLoading(false);
+      return;
+    }
     refreshPlans();
-  }, [refreshPlans]);
+  }, [pathname, refreshPlans]);
 
   return (
     <PlannerContext.Provider value={{ plans, loading, refreshPlans }}>
