@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { API_URL, clearToken } from "@/lib/api";
 import { usePlannerContext } from "@/contexts/PlannerContext";
 
@@ -28,6 +29,7 @@ export function AppShell({
 }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const canUseDOM = typeof document !== "undefined";
   const [searchString, setSearchString] = useState(() =>
     typeof window !== "undefined" ? window.location.search : ""
   );
@@ -190,15 +192,108 @@ export function AppShell({
     activeWorkoutSessionId !== null ? `/workout/${activeWorkoutSessionId}` : "/workout";
   const mobileHeaderHeight = "calc(56px + env(safe-area-inset-top))";
   const mobileItemClasses = (active: boolean) =>
-    `h-10 rounded-xl flex items-center justify-center transition-all duration-300 ease-out active:scale-95 ${
+    `h-12 rounded-xl flex items-center justify-center transition-all duration-300 ease-out active:scale-95 ${
       active
         ? "text-[var(--accent)] bg-[color:color-mix(in_oklab,var(--accent)_16%,transparent)] -translate-y-0.5 scale-[1.04]"
         : "text-[var(--foreground)]/75 translate-y-0 scale-100"
     }`;
 
+  const mobileBottomNav =
+    showMobileBottomNav && canUseDOM
+      ? createPortal(
+          <nav
+            className={`md:hidden fixed left-0 right-0 z-30 transition-all duration-200 ${
+              mobileInputFocused ? "opacity-0 translate-y-3 pointer-events-none" : "opacity-100 translate-y-0"
+            }`}
+            style={{
+              bottom: 0,
+              backgroundColor: "transparent",
+              backdropFilter: "blur(16px)",
+              WebkitBackdropFilter: "blur(16px)",
+              maskImage:
+                "linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,0.3) 8px, rgba(0,0,0,0.76) 18px, rgba(0,0,0,1) 28px, rgba(0,0,0,1) 100%)",
+              WebkitMaskImage:
+                "linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,0.3) 8px, rgba(0,0,0,0.76) 18px, rgba(0,0,0,1) 28px, rgba(0,0,0,1) 100%)",
+            }}
+          >
+            <div
+              className="absolute inset-x-0 bottom-0 pointer-events-none"
+              style={{
+                height: "env(safe-area-inset-bottom)",
+                background:
+                  "linear-gradient(to top, color-mix(in oklab, var(--background) 100%, transparent), color-mix(in oklab, var(--background) 84%, transparent))",
+              }}
+            />
+            <div
+              className="relative grid grid-cols-5 items-center px-3 pt-1"
+              style={{ paddingBottom: "max(calc(env(safe-area-inset-bottom) - 10px), 8px)" }}
+            >
+              <button
+                type="button"
+                onClick={() => handleNavClick("/dashboard")}
+                className={mobileItemClasses(pathname === "/dashboard")}
+                aria-label="Dashboard"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="h-6 w-6">
+                  <path d="M3.75 3.75h7.5v7.5h-7.5zM12.75 3.75h7.5v4.5h-7.5zM12.75 9.75h7.5v10.5h-7.5zM3.75 12.75h7.5v7.5h-7.5z" />
+                </svg>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleNavClick("/planner")}
+                className={mobileItemClasses(pathname === "/planner")}
+                aria-label="Planner"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.8} stroke="currentColor" className="h-6 w-6">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.008v.008H3.75V6.75Zm0 5.25h.008v.008H3.75V12Zm0 5.25h.008v.008H3.75v-.008Z" />
+                </svg>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleNavClick(mobileStartWorkoutHref)}
+                className={`h-12 rounded-xl flex items-center justify-center text-[var(--accent)] active:scale-95 transition-all duration-300 ease-out ${
+                  pathname.startsWith("/workout") ? "-translate-y-0.5 scale-[1.04]" : "translate-y-0 scale-100"
+                }`}
+                aria-label="Gyors indítás"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="h-7 w-7">
+                  <path fillRule="evenodd" d="M4.5 5.653c0-1.426 1.529-2.33 2.779-1.643l11.54 6.348c1.295.712 1.295 2.573 0 3.285L7.28 19.991c-1.25.687-2.779-.217-2.779-1.643V5.653z" clipRule="evenodd" />
+                </svg>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleNavClick("/history")}
+                className={mobileItemClasses(pathname.startsWith("/history"))}
+                aria-label="History"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.8} stroke="currentColor" className="h-6 w-6">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6l4 2m5-2a9 9 0 1 1-3.078-6.767M12 3v3m0 12v3m9-9h-3M6 12H3" />
+                </svg>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleNavClick("/settings")}
+                className={mobileItemClasses(pathname === "/settings")}
+                aria-label="Settings"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.8} stroke="currentColor" className="h-6 w-6">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 0 1 0 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 0 1 0-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281Z" />
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                </svg>
+              </button>
+            </div>
+          </nav>,
+          document.body
+        )
+      : null;
+
   return (
     <AppShellMobileMenuContext.Provider value={openMobileMenu}>
-      <div className="h-[100svh] md:h-screen text-slate-900 dark:text-slate-50 flex overflow-hidden">
+      <div className="h-[100dvh] md:h-screen text-slate-900 dark:text-slate-50 flex overflow-hidden">
       <aside className="hidden md:flex w-60 flex-col border-r border-[var(--border)] bg-[var(--bg-elev)] flex-shrink-0">
         <div className="h-16 flex items-center px-6 border-b border-[var(--border)]">
           <span className="text-lg font-bold tracking-tight text-[var(--foreground)]">RepStat</span>
@@ -281,96 +376,9 @@ export function AppShell({
           )}
         </main>
 
-        {showMobileBottomNav && (
-          <nav
-            className={`md:hidden fixed left-0 right-0 z-30 transition-all duration-200 ${
-              mobileInputFocused ? "opacity-0 translate-y-3 pointer-events-none" : "opacity-100 translate-y-0"
-            }`}
-            style={{
-              bottom: "-4px",
-              backgroundColor: "transparent",
-              backdropFilter: "blur(16px)",
-              WebkitBackdropFilter: "blur(16px)",
-              maskImage:
-                "linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,0.3) 8px, rgba(0,0,0,0.76) 18px, rgba(0,0,0,1) 28px, rgba(0,0,0,1) 100%)",
-              WebkitMaskImage:
-                "linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,0.3) 8px, rgba(0,0,0,0.76) 18px, rgba(0,0,0,1) 28px, rgba(0,0,0,1) 100%)",
-            }}
-          >
-              <div
-                className="absolute inset-x-0 bottom-0 pointer-events-none"
-                style={{
-                  height: "env(safe-area-inset-bottom)",
-                  background:
-                    "linear-gradient(to top, color-mix(in oklab, var(--background) 100%, transparent), color-mix(in oklab, var(--background) 84%, transparent))",
-                }}
-              />
-              <div
-                className="relative grid grid-cols-5 items-end px-3 pt-0"
-                style={{ paddingBottom: "0px" }}
-              >
-              <button
-                type="button"
-                onClick={() => handleNavClick("/dashboard")}
-                className={mobileItemClasses(pathname === "/dashboard")}
-                aria-label="Dashboard"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="h-6 w-6">
-                  <path d="M3.75 3.75h7.5v7.5h-7.5zM12.75 3.75h7.5v4.5h-7.5zM12.75 9.75h7.5v10.5h-7.5zM3.75 12.75h7.5v7.5h-7.5z" />
-                </svg>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleNavClick("/planner")}
-                className={mobileItemClasses(pathname === "/planner")}
-                aria-label="Planner"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.8} stroke="currentColor" className="h-6 w-6">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.008v.008H3.75V6.75Zm0 5.25h.008v.008H3.75V12Zm0 5.25h.008v.008H3.75v-.008Z" />
-                </svg>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleNavClick(mobileStartWorkoutHref)}
-                className={`h-10 rounded-xl flex items-center justify-center text-[var(--accent)] active:scale-95 transition-all duration-300 ease-out ${
-                  pathname.startsWith("/workout") ? "-translate-y-0.5 scale-[1.04]" : "translate-y-0 scale-100"
-                }`}
-                aria-label="Gyors indítás"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="h-7 w-7">
-                  <path fillRule="evenodd" d="M4.5 5.653c0-1.426 1.529-2.33 2.779-1.643l11.54 6.348c1.295.712 1.295 2.573 0 3.285L7.28 19.991c-1.25.687-2.779-.217-2.779-1.643V5.653z" clipRule="evenodd" />
-                </svg>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleNavClick("/history")}
-                className={mobileItemClasses(pathname.startsWith("/history"))}
-                aria-label="History"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.8} stroke="currentColor" className="h-6 w-6">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6l4 2m5-2a9 9 0 1 1-3.078-6.767M12 3v3m0 12v3m9-9h-3M6 12H3" />
-                </svg>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleNavClick("/settings")}
-                className={mobileItemClasses(pathname === "/settings")}
-                aria-label="Settings"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.8} stroke="currentColor" className="h-6 w-6">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 0 1 0 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 0 1 0-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281Z" />
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
-                </svg>
-              </button>
-              </div>
-            </nav>
-        )}
       </div>
       </div>
+      {mobileBottomNav}
     </AppShellMobileMenuContext.Provider>
   );
 }
