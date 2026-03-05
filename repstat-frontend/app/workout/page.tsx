@@ -147,9 +147,7 @@ export default function WorkoutStartPage() {
             Saját Tervek
           </h2>
           
-          {loading ? (
-            <div className="text-center py-8 text-slate-500">Betöltés...</div>
-          ) : plans.length === 0 ? (
+          {loading ? null : plans.length === 0 ? (
             <div className="app-muted text-sm">
               Nincsenek még terveid.
             </div>
@@ -181,9 +179,7 @@ export default function WorkoutStartPage() {
                   {/* Napok listája (lenyíló) */}
                   {expandedPlanId === plan.id && (
                     <div className="mt-4 pl-4 space-y-2 border-l-2 border-[var(--border)]">
-                      {planDays.length === 0 ? (
-                        <p className="text-sm app-muted py-1">Betöltés...</p>
-                      ) : (
+                      {planDays.length === 0 ? null : (
                         planDays.map(day => (
                           <button
                             key={day.id}

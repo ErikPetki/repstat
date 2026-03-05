@@ -196,6 +196,7 @@ export function AppShell({
   const mobileStartWorkoutHref =
     activeWorkoutSessionId !== null ? `/workout/${activeWorkoutSessionId}` : "/workout";
   const mobileHeaderHeight = "calc(56px + env(safe-area-inset-top))";
+  const mobileBottomNavMinHeight = "calc(56px + env(safe-area-inset-bottom))";
   const mobileItemClasses = (active: boolean) =>
     `h-12 rounded-xl flex items-center justify-center transition-all duration-300 ease-out active:scale-95 ${
       active
@@ -207,12 +208,11 @@ export function AppShell({
     showMobileBottomNav && canUseDOM && isHydrated
       ? createPortal(
           <nav
-            className={`md:hidden fixed left-0 right-0 z-30 transition-all duration-200 ${
-              mobileInputFocused ? "opacity-0 translate-y-3 pointer-events-none" : "opacity-100 translate-y-0"
+            className={`md:hidden fixed inset-x-0 bottom-0 z-[80] isolate transition-opacity duration-200 ${
+              mobileInputFocused ? "opacity-0 pointer-events-none" : "opacity-100 pointer-events-auto"
             }`}
             style={{
-              bottom: 0,
-              height: "calc(56px + env(safe-area-inset-bottom))",
+              minHeight: mobileBottomNavMinHeight,
             }}
           >
             <div
@@ -224,9 +224,10 @@ export function AppShell({
               }}
             />
             <div
-              className="relative grid h-full grid-cols-5 items-end px-3 pt-1"
+              className="relative grid grid-cols-5 items-end px-3 pt-1"
               style={{
-                paddingBottom: "max(env(safe-area-inset-bottom), 8px)",
+                minHeight: mobileBottomNavMinHeight,
+                paddingBottom: "env(safe-area-inset-bottom)",
               }}
             >
               <button
@@ -359,7 +360,7 @@ export function AppShell({
         <main
           key={pathname + searchString}
           className={`flex-1 w-full overflow-y-auto overscroll-contain ${
-            showMobileBottomNav ? "pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0" : ""
+            showMobileBottomNav ? "pb-[calc(56px+env(safe-area-inset-bottom))] md:pb-0" : ""
           }`}
         >
           {fullBleed ? (

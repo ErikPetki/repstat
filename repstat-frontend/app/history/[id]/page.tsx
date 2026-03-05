@@ -72,7 +72,7 @@ export default function HistoryDetailPage() {
   if (loading) {
     return (
       <AppShell title="Edzés részletei">
-        <p className="text-slate-400 text-sm">Betöltés...</p>
+        <div className="h-5 w-24 rounded bg-[color:color-mix(in_oklab,var(--surface)_88%,transparent)] animate-pulse" aria-hidden="true" />
       </AppShell>
     );
   }

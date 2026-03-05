@@ -75,7 +75,7 @@ export default function HistoryPage() {
       )}
 
       {loading ? (
-        <p className="text-slate-400 text-sm">Betöltés...</p>
+        <div className="h-5 w-24 rounded bg-[color:color-mix(in_oklab,var(--surface)_88%,transparent)] animate-pulse" aria-hidden="true" />
       ) : (
         <div className="space-y-4">
           <input

@@ -616,7 +616,13 @@ export default function ActiveWorkoutPage() {
     setPendingDelete(null);
   }
 
-  if (loading) return <div className="p-8 text-center app-muted">Edzés betöltése...</div>;
+  if (loading) {
+    return (
+      <div className="p-8">
+        <div className="mx-auto h-6 w-36 rounded bg-[color:color-mix(in_oklab,var(--surface)_88%,transparent)] animate-pulse" aria-hidden="true" />
+      </div>
+    );
+  }
 
   return (
     <AppShell title="Aktív edzés" fullBleed hideMobileHeader>

@@ -72,7 +72,12 @@ export default function SettingsPage() {
                     </button>
                   </>
                 )}
-                {!mounted && <div className="px-3 py-1.5 text-sm app-muted">Betöltés...</div>}
+                {!mounted && (
+                  <div
+                    className="h-8 w-28 rounded-md bg-[color:color-mix(in_oklab,var(--surface)_88%,transparent)] animate-pulse"
+                    aria-hidden="true"
+                  />
+                )}
               </div>
             </div>
           </div>

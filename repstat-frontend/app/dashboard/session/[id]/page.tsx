@@ -195,7 +195,7 @@ export default function SessionDetailPage() {
         )}
 
         {loading || !session ? (
-          <p className="text-slate-400 text-sm">Betöltés...</p>
+          <div className="h-5 w-24 rounded bg-slate-800/80 animate-pulse" aria-hidden="true" />
         ) : (
           <>
             <section className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-1 shadow-lg">

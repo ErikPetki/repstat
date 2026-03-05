@@ -42,7 +42,7 @@ export default function ExercisesPage() {
     null
   );
 
-  // Betöltés belépés után
+  // Adatok lekérése belépés után
   useEffect(() => {
     async function loadAll() {
       try {
@@ -230,7 +230,7 @@ export default function ExercisesPage() {
       )}
 
       {loading ? (
-        <p className="app-muted text-sm">Betöltés...</p>
+        <div className="h-5 w-24 rounded bg-[color:color-mix(in_oklab,var(--surface)_88%,transparent)] animate-pulse" aria-hidden="true" />
       ) : (
         <div>
           {!selectedMuscleGroupId ? (

@@ -160,7 +160,7 @@ export default function BlocksPage() {
             </div>
 
             {loading ? (
-              <p className="text-slate-400 text-sm">Betöltés...</p>
+              <div className="h-5 w-24 rounded bg-slate-800/80 animate-pulse" aria-hidden="true" />
             ) : blocks.length === 0 ? (
               <p className="text-slate-400 text-sm">
                 Még nincs blokkod. Hozz létre egyet bal oldalt! 💪

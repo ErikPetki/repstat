@@ -769,7 +769,7 @@ function PlannerPageContent() {
       )}
 
       {loading ? (
-        <p className="app-muted text-sm">Betöltés...</p>
+        <div className="h-5 w-24 rounded bg-[color:color-mix(in_oklab,var(--surface)_88%,transparent)] animate-pulse" aria-hidden="true" />
       ) : (
         <div>
           {!selectedPlanDetail ? (
@@ -1180,7 +1180,7 @@ export default function PlannerPage() {
     <Suspense
       fallback={
         <AppShell title="Edzéstervező">
-          <div className="app-muted">Betöltés...</div>
+          <div className="h-6 w-28 rounded bg-[color:color-mix(in_oklab,var(--surface)_88%,transparent)] animate-pulse" aria-hidden="true" />
         </AppShell>
       }
     >
