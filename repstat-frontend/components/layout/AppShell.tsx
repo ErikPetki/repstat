@@ -150,6 +150,10 @@ export function AppShell({
         Dashboard
       </button>
 
+      <button onClick={() => handleNavClick("/statistics")} className={navClasses(pathname === "/statistics")}>
+        Statisztika
+      </button>
+
       <button onClick={() => handleNavClick("/history")} className={navClasses(pathname === "/history")}>
         Edzéstörténet
       </button>
@@ -232,12 +236,12 @@ export function AppShell({
             >
               <button
                 type="button"
-                onClick={() => handleNavClick("/dashboard")}
-                className={mobileItemClasses(pathname === "/dashboard")}
-                aria-label="Dashboard"
+                onClick={() => handleNavClick("/statistics")}
+                className={mobileItemClasses(pathname === "/statistics")}
+                aria-label="Statisztika"
               >
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="h-6 w-6">
-                  <path d="M3.75 3.75h7.5v7.5h-7.5zM12.75 3.75h7.5v4.5h-7.5zM12.75 9.75h7.5v10.5h-7.5zM3.75 12.75h7.5v7.5h-7.5z" />
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.8} stroke="currentColor" className="h-6 w-6">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 3v18m0 0h18M7.5 16.5l3.75-3.75 3 3 5.25-6.75" />
                 </svg>
               </button>
 
@@ -319,10 +323,13 @@ export function AppShell({
       <div className="flex-1 flex flex-col h-full overflow-hidden relative">
         {!hideMobileHeader && (
           <header
-            className="md:hidden fixed top-0 left-0 right-0 border-b border-[var(--border)]/60 flex items-center justify-between px-4 bg-transparent flex-shrink-0 z-30"
+            className="md:hidden fixed top-0 left-0 right-0 flex items-center justify-between px-4 flex-shrink-0 z-30 isolate"
             style={{
               paddingTop: "env(safe-area-inset-top)",
               minHeight: mobileHeaderHeight,
+              backgroundColor: "color-mix(in oklab, var(--background) 60%, transparent)",
+              backdropFilter: "blur(16px)",
+              WebkitBackdropFilter: "blur(16px)",
             }}
           >
           <div className="flex items-center gap-3">
