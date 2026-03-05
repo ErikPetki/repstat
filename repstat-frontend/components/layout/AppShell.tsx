@@ -207,26 +207,15 @@ export function AppShell({
             }`}
             style={{
               bottom: 0,
-              backgroundColor: "transparent",
+              paddingBottom: "env(safe-area-inset-bottom)",
+              backgroundColor: "color-mix(in oklab, var(--background) 24%, transparent)",
               backdropFilter: "blur(16px)",
               WebkitBackdropFilter: "blur(16px)",
-              maskImage:
-                "linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,0.3) 8px, rgba(0,0,0,0.76) 18px, rgba(0,0,0,1) 28px, rgba(0,0,0,1) 100%)",
-              WebkitMaskImage:
-                "linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,0.3) 8px, rgba(0,0,0,0.76) 18px, rgba(0,0,0,1) 28px, rgba(0,0,0,1) 100%)",
             }}
           >
             <div
-              className="absolute inset-x-0 bottom-0 pointer-events-none"
-              style={{
-                height: "env(safe-area-inset-bottom)",
-                background:
-                  "linear-gradient(to top, color-mix(in oklab, var(--background) 100%, transparent), color-mix(in oklab, var(--background) 84%, transparent))",
-              }}
-            />
-            <div
-              className="relative grid grid-cols-5 items-center px-3 pt-1"
-              style={{ paddingBottom: "max(calc(env(safe-area-inset-bottom) - 10px), 8px)" }}
+              className="relative grid grid-cols-5 items-center px-3 pt-1 pb-2"
+              style={{ transform: "translateY(15px)" }}
             >
               <button
                 type="button"
