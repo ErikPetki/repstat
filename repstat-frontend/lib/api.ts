@@ -9,6 +9,7 @@ interface ApiOptions {
   method?: HttpMethod;
   body?: unknown;
   auth?: boolean;
+  cache?: RequestCache;
   _retry?: boolean;
 }
 
@@ -39,6 +40,7 @@ export async function apiFetch<T>(
     method: options.method ?? "GET",
     headers,
     credentials: "include",
+    cache: options.cache,
     body: options.body ? JSON.stringify(options.body) : undefined,
   });
 
