@@ -10,6 +10,9 @@ A RepStat egy Progressive Web App (PWA) edzésnapló, amely lehetővé teszi a f
 - **Előző Teljesítmény (History):** Edzés közben mutatja az adott gyakorlatnál legutóbb elért eredményeket.
 - **Biztonságos Fiókkezelés:** JWT token alapú authentikáció és autorizáció.
 
+### Mobil layout megjegyzés
+- A mobil shell magassága `h-lvh`, hogy iOS Safari alatt az alsó navbar stabilan a képernyő alján maradjon.
+
 ---
 
 ## 🚀 Technológiai Stukktúra

@@ -1,8 +1,7 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { createPortal } from "react-dom";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { API_URL, clearToken } from "@/lib/api";
 import { usePlannerContext } from "@/contexts/PlannerContext";
 
@@ -15,6 +14,13 @@ interface AppShellProps {
 }
 
 const AppShellMobileMenuContext = createContext<(() => void) | null>(null);
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  const tag = target.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA";
+}
 
 export function useAppShellMobileMenu() {
   return useContext(AppShellMobileMenuContext);
@@ -29,18 +35,17 @@ export function AppShell({
 }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const isHydrated = useSyncExternalStore(
-    () => () => {},
-    () => true,
-    () => false
-  );
-  const canUseDOM = typeof document !== "undefined";
   const [searchString, setSearchString] = useState(() =>
     typeof window !== "undefined" ? window.location.search : ""
   );
   const { plans } = usePlannerContext();
   const openMobileMenu = useMemo(() => null, []);
   const [mobileInputFocused, setMobileInputFocused] = useState(false);
+  const [mobileViewportBottomInset, setMobileViewportBottomInset] = useState(0);
+  const [mobileNavVisible, setMobileNavVisible] = useState(true);
+  const [mobileNavRepaintTick, setMobileNavRepaintTick] = useState(0);
+  const [mobileNavRenderVersion, setMobileNavRenderVersion] = useState(0);
+  const mobileNavShowTimerRef = useRef<number | null>(null);
   const searchParams = useMemo(() => new URLSearchParams(searchString), [searchString]);
   const plannerQueryId = searchParams.get("id");
   const hasPlannerQueryId = plannerQueryId !== null && plannerQueryId.trim() !== "";
@@ -67,14 +72,7 @@ export function AppShell({
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-
-    const isEditableTarget = (target: EventTarget | null): boolean => {
-      if (!(target instanceof HTMLElement)) return false;
-      if (target.isContentEditable) return true;
-      const tag = target.tagName;
-      return tag === "INPUT" || tag === "TEXTAREA";
-    };
-
+    
     const onFocusIn = (event: FocusEvent) => {
       if (!window.matchMedia("(max-width: 767px)").matches) return;
       if (isEditableTarget(event.target)) {
@@ -96,6 +94,40 @@ export function AppShell({
     return () => {
       document.removeEventListener("focusin", onFocusIn);
       document.removeEventListener("focusout", onFocusOut);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+
+    let rafId = 0;
+
+    const updateViewportInset = () => {
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        const nextInset = Math.max(
+          0,
+          Math.round(window.innerHeight - (viewport.height + viewport.offsetTop))
+        );
+        setMobileViewportBottomInset((prev) => (prev === nextInset ? prev : nextInset));
+        if (nextInset === 0 && !isEditableTarget(document.activeElement)) {
+          setMobileInputFocused(false);
+        }
+      });
+    };
+
+    updateViewportInset();
+    viewport.addEventListener("resize", updateViewportInset);
+    viewport.addEventListener("scroll", updateViewportInset);
+    window.addEventListener("resize", updateViewportInset);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      viewport.removeEventListener("resize", updateViewportInset);
+      viewport.removeEventListener("scroll", updateViewportInset);
+      window.removeEventListener("resize", updateViewportInset);
     };
   }, []);
 
@@ -201,6 +233,38 @@ export function AppShell({
     activeWorkoutSessionId !== null ? `/workout/${activeWorkoutSessionId}` : "/workout";
   const mobileHeaderHeight = "calc(56px + env(safe-area-inset-top))";
   const mobileBottomNavMinHeight = "calc(56px + env(safe-area-inset-bottom))";
+  const isKeyboardLikelyOpen = mobileViewportBottomInset > 80;
+  const hideMobileBottomNav = mobileInputFocused || isKeyboardLikelyOpen;
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    if (mobileNavShowTimerRef.current !== null) {
+      window.clearTimeout(mobileNavShowTimerRef.current);
+      mobileNavShowTimerRef.current = null;
+    }
+
+    if (hideMobileBottomNav) {
+      mobileNavShowTimerRef.current = window.setTimeout(() => {
+        setMobileNavVisible(false);
+      }, 0);
+      return;
+    }
+
+    mobileNavShowTimerRef.current = window.setTimeout(() => {
+      setMobileNavVisible(true);
+      setMobileNavRenderVersion((prev) => prev + 1);
+      setMobileNavRepaintTick((prev) => prev + 1);
+    }, 90);
+
+    return () => {
+      if (mobileNavShowTimerRef.current !== null) {
+        window.clearTimeout(mobileNavShowTimerRef.current);
+        mobileNavShowTimerRef.current = null;
+      }
+    };
+  }, [hideMobileBottomNav]);
+
   const mobileItemClasses = (active: boolean) =>
     `h-12 rounded-xl flex items-center justify-center transition-all duration-300 ease-out active:scale-95 ${
       active
@@ -209,31 +273,32 @@ export function AppShell({
     }`;
 
   const mobileBottomNav =
-    showMobileBottomNav && canUseDOM && isHydrated
-      ? createPortal(
-          <nav
-            className={`md:hidden fixed inset-x-0 bottom-0 z-[80] isolate transition-opacity duration-200 ${
-              mobileInputFocused ? "opacity-0 pointer-events-none" : "opacity-100 pointer-events-auto"
-            }`}
-            style={{
-              minHeight: mobileBottomNavMinHeight,
-            }}
-          >
-            <div
-              className="absolute inset-0"
-              style={{
-                backgroundColor: "color-mix(in oklab, var(--background) 60%, transparent)",
-                backdropFilter: "blur(16px)",
-                WebkitBackdropFilter: "blur(16px)",
-              }}
-            />
-            <div
-              className="relative grid grid-cols-5 items-end px-3 pt-1"
-              style={{
-                minHeight: mobileBottomNavMinHeight,
-                paddingBottom: "env(safe-area-inset-bottom)",
-              }}
-            >
+    showMobileBottomNav ? (
+      <nav
+        key={mobileNavRenderVersion}
+        className={`md:hidden absolute inset-x-0 bottom-0 z-30 isolate ${
+          mobileNavVisible ? "block pointer-events-auto" : "hidden pointer-events-none"
+        }`}
+        style={{
+          minHeight: mobileBottomNavMinHeight,
+          transform: mobileNavRepaintTick % 2 === 0 ? "translateZ(0)" : "translate3d(0,0,0)",
+        }}
+      >
+        <div
+          className="absolute inset-0"
+          style={{
+            backgroundColor: "color-mix(in oklab, var(--background) 60%, transparent)",
+            backdropFilter: "blur(16px)",
+            WebkitBackdropFilter: "blur(16px)",
+          }}
+        />
+        <div
+          className="relative grid grid-cols-5 items-end px-3 pt-1"
+          style={{
+            minHeight: mobileBottomNavMinHeight,
+            paddingBottom: "env(safe-area-inset-bottom)",
+          }}
+        >
               <button
                 type="button"
                 onClick={() => handleNavClick("/statistics")}
@@ -291,15 +356,13 @@ export function AppShell({
                   <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
                 </svg>
               </button>
-            </div>
-          </nav>,
-          document.body
-        )
-      : null;
+        </div>
+      </nav>
+    ) : null;
 
   return (
     <AppShellMobileMenuContext.Provider value={openMobileMenu}>
-      <div className="min-h-dvh md:min-h-screen bg-[var(--background)] text-slate-900 dark:text-slate-50 flex overflow-hidden">
+      <div className="h-lvh md:min-h-screen bg-[var(--background)] text-slate-900 dark:text-slate-50 flex overflow-hidden">
       <aside className="hidden md:flex w-60 flex-col border-r border-[var(--border)] bg-[var(--bg-elev)] flex-shrink-0">
         <div className="h-16 flex items-center px-6 border-b border-[var(--border)]">
           <span className="text-lg font-bold tracking-tight text-[var(--foreground)]">RepStat</span>
@@ -320,7 +383,7 @@ export function AppShell({
         </div>
       </aside>
 
-      <div className="flex-1 flex flex-col h-full overflow-hidden relative">
+      <div className="flex-1 flex flex-col h-full min-h-0 overflow-hidden relative">
         {!hideMobileHeader && (
           <header
             className="md:hidden fixed top-0 left-0 right-0 flex items-center justify-between px-4 flex-shrink-0 z-30 isolate"
@@ -366,7 +429,7 @@ export function AppShell({
 
         <main
           key={pathname + searchString}
-          className={`flex-1 w-full overflow-y-auto overscroll-contain ${
+          className={`flex-1 min-h-0 w-full overflow-y-auto overscroll-contain ${
             showMobileBottomNav ? "pb-[calc(56px+env(safe-area-inset-bottom))] md:pb-0" : ""
           }`}
         >
@@ -386,10 +449,10 @@ export function AppShell({
             </div>
           )}
         </main>
+        {mobileBottomNav}
 
       </div>
       </div>
-      {mobileBottomNav}
     </AppShellMobileMenuContext.Provider>
   );
 }
