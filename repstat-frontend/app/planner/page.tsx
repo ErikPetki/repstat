@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { AppShell } from "@/components/layout/AppShell";
 import { apiFetch } from "@/lib/api";
 import { usePlannerContext } from "@/contexts/PlannerContext";
@@ -58,10 +58,15 @@ interface MuscleGroup {
 
 export default function PlannerPage() {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const { refreshPlans } = usePlannerContext();
 
-  const selectedPlanId = searchParams.get("id") ? Number(searchParams.get("id")) : null;
+  const selectedPlanId = (() => {
+    if (typeof window === "undefined") return null;
+    const id = new URLSearchParams(window.location.search).get("id");
+    if (!id) return null;
+    const parsed = Number(id);
+    return Number.isNaN(parsed) ? null : parsed;
+  })();
   const [selectedPlanDetail, setSelectedPlanDetail] =
     useState<WorkoutPlanDetail | null>(null);
   const [allExercises, setAllExercises] = useState<Exercise[]>([]);
