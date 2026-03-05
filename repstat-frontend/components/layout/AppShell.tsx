@@ -233,6 +233,11 @@ export function AppShell({
     activeWorkoutSessionId !== null ? `/workout/${activeWorkoutSessionId}` : "/workout";
   const mobileHeaderHeight = "calc(56px + env(safe-area-inset-top))";
   const mobileBottomNavMinHeight = "calc(56px + env(safe-area-inset-bottom))";
+  const mobileGlassOverlayStyle = {
+    backgroundColor: "transparent",
+    backdropFilter: "blur(7px)",
+    WebkitBackdropFilter: "blur(7px)",
+  } as const;
   const isKeyboardLikelyOpen = mobileViewportBottomInset > 80;
   const hideMobileBottomNav = mobileInputFocused || isKeyboardLikelyOpen;
 
@@ -286,11 +291,7 @@ export function AppShell({
       >
         <div
           className="absolute inset-0"
-          style={{
-            backgroundColor: "color-mix(in oklab, var(--background) 60%, transparent)",
-            backdropFilter: "blur(16px)",
-            WebkitBackdropFilter: "blur(16px)",
-          }}
+          style={mobileGlassOverlayStyle}
         />
         <div
           className="relative grid grid-cols-5 items-end px-3 pt-1"
@@ -386,33 +387,28 @@ export function AppShell({
       <div className="flex-1 flex flex-col h-full min-h-0 overflow-hidden relative">
         {!hideMobileHeader && (
           <header
-            className="md:hidden fixed top-0 left-0 right-0 flex items-center justify-between px-4 flex-shrink-0 z-30 isolate"
+            className="md:hidden fixed top-0 left-0 right-0 flex-shrink-0 z-30 isolate"
             style={{
               paddingTop: "env(safe-area-inset-top)",
               minHeight: mobileHeaderHeight,
-              backgroundColor: "color-mix(in oklab, var(--background) 60%, transparent)",
-              backdropFilter: "blur(16px)",
-              WebkitBackdropFilter: "blur(16px)",
             }}
           >
-          <div className="flex items-center gap-3">
-            <span className="text-lg font-black uppercase tracking-[0.14em] text-[var(--accent)]">RepStat</span>
-            {title && <h1 className="text-base font-semibold text-[var(--foreground)]">{title}</h1>}
-          </div>
+            <div
+              className="absolute inset-0"
+              style={mobileGlassOverlayStyle}
+            />
+            <div className="relative flex min-h-[56px] items-center justify-between px-4">
+              <div className="flex items-center gap-3">
+                <span className="text-lg font-black uppercase tracking-[0.14em] text-[var(--accent)]">RepStat</span>
+                {title && <h1 className="text-base font-semibold text-[var(--foreground)]">{title}</h1>}
+              </div>
 
-          <button onClick={handleLogout} className="app-btn-secondary text-xs px-2.5 py-1.5 hidden sm:inline-flex items-center">
-            Kijelentkezés
-          </button>
+              <button onClick={handleLogout} className="app-btn-secondary text-xs px-2.5 py-1.5 hidden sm:inline-flex items-center">
+                Kijelentkezés
+              </button>
+            </div>
           </header>
         )}
-        {!hideMobileHeader && (
-          <div
-            className="md:hidden flex-shrink-0"
-            style={{ height: mobileHeaderHeight }}
-            aria-hidden="true"
-          />
-        )}
-
         {mobileInputFocused && (
           <button
             type="button"
@@ -431,6 +427,8 @@ export function AppShell({
           key={pathname + searchString}
           className={`flex-1 min-h-0 w-full overflow-y-auto overscroll-contain ${
             showMobileBottomNav ? "pb-[calc(56px+env(safe-area-inset-bottom))] md:pb-0" : ""
+          } ${
+            !hideMobileHeader ? "pt-[calc(56px+env(safe-area-inset-top))] md:pt-0" : ""
           }`}
         >
           {fullBleed ? (
