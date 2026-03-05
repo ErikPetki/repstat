@@ -51,6 +51,7 @@ export function AppShell({
       const id = Number(pathMatch[1]);
       return Number.isNaN(id) ? null : id;
     }
+    if (typeof window === "undefined") return null;
     const inProgress = localStorage.getItem("repstat_active_workout_in_progress") === "1";
     if (!inProgress) return null;
     const stored = localStorage.getItem("repstat_active_workout_session_id");
