@@ -4,6 +4,7 @@ import { FormEvent, Suspense, useEffect, useMemo, useRef, useState } from "react
 import { flushSync } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AppShell } from "@/components/layout/AppShell";
+import { PlannerExercisesTabs } from "@/components/layout/PlannerExercisesTabs";
 import { apiFetch } from "@/lib/api";
 import { usePlannerContext } from "@/contexts/PlannerContext";
 
@@ -59,7 +60,7 @@ interface MuscleGroup {
 function PlannerPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { refreshPlans } = usePlannerContext();
+  const { refreshPlans, plans } = usePlannerContext();
 
   const selectedPlanId = searchParams.get("id") ? Number(searchParams.get("id")) : null;
   const [selectedPlanDetail, setSelectedPlanDetail] =
@@ -759,6 +760,8 @@ function PlannerPageContent() {
         ) : null
       }
     >
+      <PlannerExercisesTabs />
+
       {error && (
         <p className="mb-4 text-sm text-red-400 bg-red-950/40 border border-red-800 rounded-lg px-3 py-2">
           {error}
@@ -770,35 +773,58 @@ function PlannerPageContent() {
       ) : (
         <div>
           {!selectedPlanDetail ? (
-            <div className="space-y-4 max-w-md mx-auto mt-10">
-            <h2 className="text-lg font-semibold text-center text-[var(--foreground)]">Új terv létrehozása</h2>
-            <form onSubmit={handleCreatePlan} className="pt-2">
-              <input
-                type="text"
-                value={newPlanName}
-                onChange={(event) => setNewPlanName(event.target.value)}
-                placeholder="+ Új terv hozzáadása..."
-                className="app-input text-sm"
-              />
-              {newPlanName && (
-                <div className="space-y-2 mt-2 animate-in fade-in duration-200">
-                  <textarea
-                    value={newPlanDescription}
-                    onChange={(event) => setNewPlanDescription(event.target.value)}
-                    placeholder="Leírás (opcionális)"
-                    rows={2}
+            <div className="space-y-8 max-w-xl mx-auto mt-6">
+              {plans.length > 0 && (
+                <section className="space-y-3">
+                  <h2 className="text-base font-semibold text-[var(--foreground)]">Jelenlegi tervek</h2>
+                  <div className="divide-y divide-[var(--border)]">
+                    {plans.map((plan) => (
+                      <button
+                        key={plan.id}
+                        type="button"
+                        onClick={() => router.push(`/planner?id=${plan.id}`)}
+                        className="w-full py-3 text-left transition-colors hover:text-[var(--accent)]"
+                      >
+                        <div className="text-sm font-semibold text-[var(--foreground)]">{plan.name}</div>
+                        {plan.description && (
+                          <div className="mt-1 text-xs app-muted">{plan.description}</div>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              <section className="space-y-4">
+                <h2 className="text-lg font-semibold text-center text-[var(--foreground)]">Új terv létrehozása</h2>
+                <form onSubmit={handleCreatePlan} className="pt-2">
+                  <input
+                    type="text"
+                    value={newPlanName}
+                    onChange={(event) => setNewPlanName(event.target.value)}
+                    placeholder="+ Új terv hozzáadása..."
                     className="app-input text-sm"
                   />
-                  <button
-                    type="submit"
-                    disabled={saving || !newPlanName.trim()}
-                    className="w-full px-3 py-2 app-btn-primary text-sm disabled:opacity-50"
-                  >
-                    Terv létrehozása
-                  </button>
-                </div>
-              )}
-            </form>
+                  {newPlanName && (
+                    <div className="space-y-2 mt-2 animate-in fade-in duration-200">
+                      <textarea
+                        value={newPlanDescription}
+                        onChange={(event) => setNewPlanDescription(event.target.value)}
+                        placeholder="Leírás (opcionális)"
+                        rows={2}
+                        className="app-input text-sm"
+                      />
+                      <button
+                        type="submit"
+                        disabled={saving || !newPlanName.trim()}
+                        className="w-full px-3 py-2 app-btn-primary text-sm disabled:opacity-50"
+                      >
+                        Terv létrehozása
+                      </button>
+                    </div>
+                  )}
+                </form>
+              </section>
             </div>
           ) : (
             <div>

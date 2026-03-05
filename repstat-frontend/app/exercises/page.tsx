@@ -4,6 +4,7 @@ import { useEffect, useState, FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api";
 import { AppShell } from "@/components/layout/AppShell";
+import { PlannerExercisesTabs } from "@/components/layout/PlannerExercisesTabs";
 
 interface MuscleGroup {
   id: number;
@@ -220,6 +221,8 @@ export default function ExercisesPage() {
 
   return (
     <AppShell title="Gyakorlatok">
+      <PlannerExercisesTabs />
+
       {error && (
         <p className="mb-4 text-sm text-red-400 bg-red-950/40 border border-red-800 rounded-lg px-3 py-2">
           {error}
