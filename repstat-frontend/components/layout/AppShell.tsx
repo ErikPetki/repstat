@@ -81,7 +81,7 @@ export function AppShell({
   }
 
   function navClasses(isActive: boolean) {
-    return `${isActive ? "app-nav-item app-nav-item-active" : "app-nav-item"} text-sm font-medium`;
+    return `${isActive ? "app-nav-item app-nav-item-active" : "app-nav-item"} text-base md:text-sm font-medium`;
   }
 
   const renderNavLinks = () => (
@@ -168,16 +168,16 @@ export function AppShell({
 
       <div className={`fixed inset-0 z-40 md:hidden transition ${mobileOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"}`}>
         <div className="absolute inset-0 bg-black/55" onClick={() => setMobileOpen(false)} />
-        <aside className="absolute left-0 top-0 bottom-0 w-72 bg-[var(--surface)] border-r border-[var(--border)] p-4 rounded-none">
-          <div className="flex items-center justify-between mb-4">
-            <span className="text-sm font-semibold text-[var(--accent)]">RepStat</span>
-            <button onClick={() => setMobileOpen(false)} className="app-muted hover:text-[var(--foreground)] text-xl leading-none">×</button>
+        <aside className="absolute inset-0 bg-[var(--surface)] border-r border-[var(--border)] p-5 rounded-none">
+          <div className="flex items-center justify-between mb-5">
+            <span className="text-base font-bold tracking-[0.14em] uppercase text-[var(--accent)]">RepStat</span>
+            <button onClick={() => setMobileOpen(false)} className="app-muted hover:text-[var(--foreground)] text-2xl leading-none">×</button>
           </div>
           <nav className="flex flex-col gap-1">
             {renderNavLinks()}
             <div className="mt-4 pt-4 border-t border-[var(--border)] flex flex-col gap-1">
-              <button onClick={() => handleNavClick("/settings")} className="app-nav-item text-sm font-medium">Beállítások</button>
-              <button onClick={handleLogout} className="app-nav-item text-sm font-medium">Kijelentkezés</button>
+              <button onClick={() => handleNavClick("/settings")} className="app-nav-item text-base font-medium">Beállítások</button>
+              <button onClick={handleLogout} className="app-nav-item text-base font-medium">Kijelentkezés</button>
             </div>
           </nav>
         </aside>
