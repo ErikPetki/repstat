@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { API_URL, clearToken } from "@/lib/api";
 import { usePlannerContext } from "@/contexts/PlannerContext";
@@ -27,11 +27,12 @@ export function AppShell({
   hideMobileHeader = false,
 }: AppShellProps) {
   const pathname = usePathname();
-  const searchParams = useSearchParams();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const { plans } = usePlannerContext();
   const openMobileMenu = useMemo(() => () => setMobileOpen(true), []);
+  const searchString = typeof window !== "undefined" ? window.location.search : "";
+  const searchParams = useMemo(() => new URLSearchParams(searchString), [searchString]);
 
   useEffect(() => {
     const match = pathname.match(/^\/workout\/(\d+)$/);
@@ -209,7 +210,7 @@ export function AppShell({
           </header>
         )}
 
-        <main key={pathname + searchParams.toString()} className="flex-1 w-full overflow-y-auto">
+        <main key={pathname + searchString} className="flex-1 w-full overflow-y-auto">
           {fullBleed ? (
             <div className="h-full w-full animate-in fade-in slide-in-from-bottom-4 duration-300">
               {children}
