@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { API_URL, clearToken } from "@/lib/api";
 import { usePlannerContext } from "@/contexts/PlannerContext";
@@ -29,6 +29,11 @@ export function AppShell({
 }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const isHydrated = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  );
   const canUseDOM = typeof document !== "undefined";
   const [searchString, setSearchString] = useState(() =>
     typeof window !== "undefined" ? window.location.search : ""
@@ -199,7 +204,7 @@ export function AppShell({
     }`;
 
   const mobileBottomNav =
-    showMobileBottomNav && canUseDOM
+    showMobileBottomNav && canUseDOM && isHydrated
       ? createPortal(
           <nav
             className={`md:hidden fixed left-0 right-0 z-30 transition-all duration-200 ${
@@ -207,15 +212,22 @@ export function AppShell({
             }`}
             style={{
               bottom: 0,
-              paddingBottom: "env(safe-area-inset-bottom)",
-              backgroundColor: "color-mix(in oklab, var(--background) 24%, transparent)",
-              backdropFilter: "blur(16px)",
-              WebkitBackdropFilter: "blur(16px)",
+              height: "calc(56px + env(safe-area-inset-bottom))",
             }}
           >
             <div
-              className="relative grid grid-cols-5 items-center px-3 pt-1 pb-2"
-              style={{ transform: "translateY(15px)" }}
+              className="absolute inset-0"
+              style={{
+                backgroundColor: "color-mix(in oklab, var(--background) 60%, transparent)",
+                backdropFilter: "blur(16px)",
+                WebkitBackdropFilter: "blur(16px)",
+              }}
+            />
+            <div
+              className="relative grid h-full grid-cols-5 items-end px-3 pt-1"
+              style={{
+                paddingBottom: "max(env(safe-area-inset-bottom), 8px)",
+              }}
             >
               <button
                 type="button"
@@ -282,7 +294,7 @@ export function AppShell({
 
   return (
     <AppShellMobileMenuContext.Provider value={openMobileMenu}>
-      <div className="h-[100dvh] md:h-screen text-slate-900 dark:text-slate-50 flex overflow-hidden">
+      <div className="min-h-dvh md:min-h-screen bg-[var(--background)] text-slate-900 dark:text-slate-50 flex overflow-hidden">
       <aside className="hidden md:flex w-60 flex-col border-r border-[var(--border)] bg-[var(--bg-elev)] flex-shrink-0">
         <div className="h-16 flex items-center px-6 border-b border-[var(--border)]">
           <span className="text-lg font-bold tracking-tight text-[var(--foreground)]">RepStat</span>
@@ -346,7 +358,9 @@ export function AppShell({
 
         <main
           key={pathname + searchString}
-          className={`flex-1 w-full overflow-y-auto overscroll-contain ${showMobileBottomNav ? "pb-20 md:pb-0" : ""}`}
+          className={`flex-1 w-full overflow-y-auto overscroll-contain ${
+            showMobileBottomNav ? "pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0" : ""
+          }`}
         >
           {fullBleed ? (
             <div className="h-full w-full animate-in fade-in slide-in-from-bottom-4 duration-300">

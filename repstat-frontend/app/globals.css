@@ -23,7 +23,7 @@
 }
 
 .dark {
-  --background: #070b12;
+  --background: #020617;
   --foreground: #eef4ff;
   --bg-elev: #0d1420;
   --surface: rgba(15, 24, 39, 0.72);
@@ -47,6 +47,8 @@ body {
 
 html,
 body {
+  min-height: 100%;
+  background: var(--background);
   overscroll-behavior-y: none;
 }
 
