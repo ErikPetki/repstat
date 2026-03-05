@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { createContext, useContext, useMemo, useState } from "react";
 import { API_URL, clearToken } from "@/lib/api";
 import { usePlannerContext } from "@/contexts/PlannerContext";
 
@@ -9,14 +9,29 @@ interface AppShellProps {
   title?: string;
   headerActions?: React.ReactNode;
   children: React.ReactNode;
+  fullBleed?: boolean;
+  hideMobileHeader?: boolean;
 }
 
-export function AppShell({ title, headerActions, children }: AppShellProps) {
+const AppShellMobileMenuContext = createContext<(() => void) | null>(null);
+
+export function useAppShellMobileMenu() {
+  return useContext(AppShellMobileMenuContext);
+}
+
+export function AppShell({
+  title,
+  headerActions,
+  children,
+  fullBleed = false,
+  hideMobileHeader = false,
+}: AppShellProps) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const { plans } = usePlannerContext();
+  const openMobileMenu = useMemo(() => () => setMobileOpen(true), []);
 
   function handleNavClick(href: string) {
     setMobileOpen(false);
@@ -86,7 +101,8 @@ export function AppShell({ title, headerActions, children }: AppShellProps) {
   );
 
   return (
-    <div className="h-screen text-slate-900 dark:text-slate-50 flex overflow-hidden">
+    <AppShellMobileMenuContext.Provider value={openMobileMenu}>
+      <div className="h-screen text-slate-900 dark:text-slate-50 flex overflow-hidden">
       <aside className="hidden md:flex w-72 flex-col border-r border-[var(--border)] bg-[var(--surface)]/85 backdrop-blur-xl flex-shrink-0">
         <div className="h-16 flex items-center px-6 border-b border-[var(--border)]">
           <span className="text-lg font-bold tracking-tight text-[var(--foreground)]">RepStat</span>
@@ -132,7 +148,8 @@ export function AppShell({ title, headerActions, children }: AppShellProps) {
       </div>
 
       <div className="flex-1 flex flex-col h-full overflow-hidden relative">
-        <header className="md:hidden h-14 border-b border-[var(--border)] flex items-center justify-between px-4 bg-[var(--surface)]/90 backdrop-blur-xl flex-shrink-0 z-20">
+        {!hideMobileHeader && (
+          <header className="md:hidden h-14 border-b border-[var(--border)] flex items-center justify-between px-4 bg-[var(--surface)]/90 backdrop-blur-xl flex-shrink-0 z-20">
           <div className="flex items-center gap-3">
             <button
               className="inline-flex items-center justify-center rounded-md border border-[var(--border)] p-1.5 app-muted hover:text-[var(--foreground)]"
@@ -155,20 +172,28 @@ export function AppShell({ title, headerActions, children }: AppShellProps) {
           <button onClick={handleLogout} className="app-btn-secondary text-xs px-2.5 py-1.5 hidden sm:inline-flex items-center">
             Kijelentkezés
           </button>
-        </header>
+          </header>
+        )}
 
         <main key={pathname + searchParams.toString()} className="flex-1 w-full overflow-y-auto">
-          <div className="max-w-6xl mx-auto px-4 md:px-7 py-5 md:py-7 animate-in fade-in slide-in-from-bottom-4 duration-300">
-            {title && (
-              <div className="hidden md:flex items-center justify-between gap-4 mb-7">
-                <h1 className="text-3xl font-bold tracking-tight text-[var(--foreground)]">{title}</h1>
-                {headerActions}
-              </div>
-            )}
-            {children}
-          </div>
+          {fullBleed ? (
+            <div className="h-full w-full animate-in fade-in slide-in-from-bottom-4 duration-300">
+              {children}
+            </div>
+          ) : (
+            <div className="max-w-6xl mx-auto px-4 md:px-7 py-5 md:py-7 animate-in fade-in slide-in-from-bottom-4 duration-300">
+              {title && (
+                <div className="hidden md:flex items-center justify-between gap-4 mb-7">
+                  <h1 className="text-3xl font-bold tracking-tight text-[var(--foreground)]">{title}</h1>
+                  {headerActions}
+                </div>
+              )}
+              {children}
+            </div>
+          )}
         </main>
       </div>
-    </div>
+      </div>
+    </AppShellMobileMenuContext.Provider>
   );
 }

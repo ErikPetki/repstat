@@ -214,6 +214,7 @@ def get_workout_session_detail(
             "exercise_name": s.exercise.name,
             # Hozzáadjuk a superset group id-t, ha létezik
             "superset_group_id": plan_exercise.superset_group_id if plan_exercise else None,
+            "plan_order_index": plan_exercise.order_index if plan_exercise else None,
             "set_index": s.set_index,
             "weight": s.weight,
             "reps": s.reps,
