@@ -10,15 +10,15 @@ export function PlannerExercisesTabs() {
   const exercisesActive = pathname.startsWith("/exercises");
 
   return (
-    <div className="mb-4">
-      <div className="grid grid-cols-2 gap-2 rounded-xl border border-[var(--border)] p-1 bg-[color:color-mix(in_oklab,var(--surface)_75%,transparent)]">
+    <div className="mb-5 border-b border-[var(--border)]">
+      <div className="grid grid-cols-2 w-full">
         <button
           type="button"
           onClick={() => router.push("/planner")}
-          className={`h-10 rounded-lg text-sm font-semibold transition-colors ${
+          className={`w-full py-3 text-base font-semibold text-center transition-colors border-b-2 ${
             plannerActive
-              ? "text-[var(--accent)] bg-[color:color-mix(in_oklab,var(--accent)_14%,transparent)]"
-              : "text-[var(--foreground)] hover:text-[var(--accent-strong)]"
+              ? "text-[var(--accent)] border-[var(--accent)]"
+              : "text-[var(--foreground)] border-transparent hover:text-[var(--accent-strong)]"
           }`}
         >
           Tervek
@@ -26,10 +26,10 @@ export function PlannerExercisesTabs() {
         <button
           type="button"
           onClick={() => router.push("/exercises")}
-          className={`h-10 rounded-lg text-sm font-semibold transition-colors ${
+          className={`w-full py-3 text-base font-semibold text-center transition-colors border-b-2 ${
             exercisesActive
-              ? "text-[var(--accent)] bg-[color:color-mix(in_oklab,var(--accent)_14%,transparent)]"
-              : "text-[var(--foreground)] hover:text-[var(--accent-strong)]"
+              ? "text-[var(--accent)] border-[var(--accent)]"
+              : "text-[var(--foreground)] border-transparent hover:text-[var(--accent-strong)]"
           }`}
         >
           Gyakorlatok
@@ -38,4 +38,3 @@ export function PlannerExercisesTabs() {
     </div>
   );
 }
-

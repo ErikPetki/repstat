@@ -1,10 +1,31 @@
 "use client";
 
-import { FormEvent, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { CSSProperties, FormEvent, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import {
+  closestCenter,
+  DndContext,
+  DragEndEvent,
+  DragOverEvent,
+  DragStartEvent,
+  KeyboardSensor,
+  MouseSensor,
+  TouchSensor,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { AppShell } from "@/components/layout/AppShell";
 import { PlannerExercisesTabs } from "@/components/layout/PlannerExercisesTabs";
+import { SwipeRevealRow } from "@/components/ui/SwipeRevealRow";
 import { apiFetch } from "@/lib/api";
 import { usePlannerContext } from "@/contexts/PlannerContext";
 
@@ -57,6 +78,49 @@ interface MuscleGroup {
   name: string;
 }
 
+function SortablePlannerItem({
+  id,
+  className,
+  style,
+  onClick,
+  children,
+}: {
+  id: string;
+  className: string;
+  style?: CSSProperties;
+  onClick?: React.MouseEventHandler<HTMLDivElement>;
+  children: (handleProps: {
+    attributes: ReturnType<typeof useSortable>["attributes"];
+    listeners: ReturnType<typeof useSortable>["listeners"];
+    setActivatorNodeRef: ReturnType<typeof useSortable>["setActivatorNodeRef"];
+    isDragging: boolean;
+  }) => React.ReactNode;
+}) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
+    id,
+    transition: {
+      duration: 140,
+      easing: "cubic-bezier(0.2, 0, 0, 1)",
+    },
+  });
+  const sortableStyle: CSSProperties = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    ...style,
+  };
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={sortableStyle}
+      className={`${className} ${isDragging ? "planner-item-dragging" : ""}`}
+      onClick={onClick}
+    >
+      {children({ attributes, listeners, setActivatorNodeRef, isDragging })}
+    </div>
+  );
+}
+
 function PlannerPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -83,13 +147,20 @@ function PlannerPageContent() {
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const [menuPosition, setMenuPosition] = useState<{ top: number; left: number } | null>(null);
   const [draggedItemId, setDraggedItemId] = useState<string | null>(null);
-  const [dropIndicator, setDropIndicator] = useState<{ targetId: string; position: "top" | "bottom" } | null>(null);
+  const [draggedOverId, setDraggedOverId] = useState<string | null>(null);
   const [isPlanMenuOpen, setIsPlanMenuOpen] = useState(false);
   const [isRenamingPlan, setIsRenamingPlan] = useState(false);
   const [renamingPlanName, setRenamingPlanName] = useState("");
+  const [isRenamingDay, setIsRenamingDay] = useState(false);
+  const [renamingDayName, setRenamingDayName] = useState("");
+  const [openPlanSwipeId, setOpenPlanSwipeId] = useState<number | null>(null);
+  const [openDayExerciseSwipeId, setOpenDayExerciseSwipeId] = useState<string | null>(null);
+  const [replacingPlanExerciseId, setReplacingPlanExerciseId] = useState<number | null>(null);
+  const lastDragEndAtRef = useRef(0);
+  const dragOverRafRef = useRef<number | null>(null);
+  const pendingDraggedOverIdRef = useRef<string | null>(null);
+  const committedDraggedOverIdRef = useRef<string | null>(null);
   const planMenuRef = useRef<HTMLDivElement | null>(null);
-  const draggedItemIdRef = useRef<string | null>(null);
-  const dropIndicatorRef = useRef<{ targetId: string; position: "top" | "bottom" } | null>(null);
 
   const muscleGroupsById = useMemo(
     () => new Map(muscleGroups.map((mg) => [mg.id, mg.name])),
@@ -136,6 +207,7 @@ function PlannerPageContent() {
   useEffect(() => {
     if (!selectedPlanId) {
       setSelectedPlanDetail(null);
+      setOpenPlanSwipeId(null);
       return;
     }
 
@@ -173,6 +245,20 @@ function PlannerPageContent() {
   }, [selectedPlanDetail?.id, selectedPlanDetail?.name]);
 
   useEffect(() => {
+    if (!selectedPlanDetail || activeDayId === null) {
+      setRenamingDayName("");
+      setIsRenamingDay(false);
+      setOpenDayExerciseSwipeId(null);
+      setReplacingPlanExerciseId(null);
+      return;
+    }
+    const activeDay = selectedPlanDetail.days.find((day) => day.id === activeDayId);
+    setRenamingDayName(activeDay?.name ?? "");
+    setOpenDayExerciseSwipeId(null);
+    setReplacingPlanExerciseId(null);
+  }, [selectedPlanDetail, activeDayId]);
+
+  useEffect(() => {
     if (!isPlanMenuOpen) return;
 
     const onDocMouseDown = (event: MouseEvent) => {
@@ -185,10 +271,6 @@ function PlannerPageContent() {
     document.addEventListener("mousedown", onDocMouseDown);
     return () => document.removeEventListener("mousedown", onDocMouseDown);
   }, [isPlanMenuOpen]);
-
-  const handleBackToPlans = () => {
-    router.push("/planner");
-  };
 
   async function handleRenamePlanSubmit(event: FormEvent) {
     event.preventDefault();
@@ -270,6 +352,7 @@ function PlannerPageContent() {
         auth: true,
       });
 
+      setOpenPlanSwipeId((prev) => (prev === planId ? null : prev));
       await refreshPlans();
       if (selectedPlanId === planId) {
         router.push("/planner");
@@ -344,6 +427,43 @@ function PlannerPageContent() {
     }
   }
 
+  async function handleRenameDaySubmit(event: FormEvent) {
+    event.preventDefault();
+    if (!selectedPlanDetail || activeDayId === null) return;
+
+    const trimmed = renamingDayName.trim();
+    if (!trimmed) return;
+    const activeDay = selectedPlanDetail.days.find((day) => day.id === activeDayId);
+    if (!activeDay) return;
+    if (trimmed === activeDay.name.trim()) {
+      setIsRenamingDay(false);
+      return;
+    }
+
+    try {
+      setSaving(true);
+      setError(null);
+      await apiFetch<PlanDay>(`/planner/days/${activeDayId}`, {
+        method: "PUT",
+        auth: true,
+        body: { name: trimmed },
+      });
+
+      const refreshed = await apiFetch<WorkoutPlanDetail>(
+        `/planner/plans/${selectedPlanDetail.id}/detail`,
+        { auth: true }
+      );
+      setSelectedPlanDetail(refreshed);
+      setIsRenamingDay(false);
+      setIsDayMenuOpen(false);
+    } catch (renameError) {
+      console.error(renameError);
+      setError("Nem sikerült átnevezni a napot.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function handleAddExerciseToDay(dayId: number) {
     const selectedExercise = newExerciseByDay[dayId];
     if (!selectedExercise) return;
@@ -394,9 +514,70 @@ function PlannerPageContent() {
         );
         setSelectedPlanDetail(refreshed);
       }
+      setSelectedPlanExerciseIds((prev) => prev.filter((id) => id !== planExerciseId));
+      setOpenDayExerciseSwipeId(null);
     } catch (err) {
       console.error(err);
       setError("Nem sikerült törölni a gyakorlatot.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDeletePlanExerciseGroup(planExerciseIds: number[]) {
+    if (planExerciseIds.length === 0) return;
+    if (!confirm(`${planExerciseIds.length} gyakorlat törlésére készülsz. Biztos vagy benne?`)) return;
+
+    try {
+      setSaving(true);
+      setError(null);
+      await Promise.all(
+        planExerciseIds.map((id) =>
+          apiFetch<void>(`/planner/exercises/${id}`, {
+            method: "DELETE",
+            auth: true,
+          })
+        )
+      );
+      if (selectedPlanDetail) {
+        const refreshed = await apiFetch<WorkoutPlanDetail>(
+          `/planner/plans/${selectedPlanDetail.id}/detail`,
+          { auth: true }
+        );
+        setSelectedPlanDetail(refreshed);
+      }
+      setSelectedPlanExerciseIds((prev) => prev.filter((id) => !planExerciseIds.includes(id)));
+      setOpenDayExerciseSwipeId(null);
+    } catch (err) {
+      console.error(err);
+      setError("Nem sikerült törölni a gyakorlatokat.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleReplacePlanExercise(planExerciseId: number, nextExerciseId: number) {
+    try {
+      setSaving(true);
+      setError(null);
+      await apiFetch<PlanExercise>(`/planner/exercises/${planExerciseId}`, {
+        method: "PUT",
+        auth: true,
+        body: { exercise_id: nextExerciseId },
+      });
+
+      if (selectedPlanDetail) {
+        const refreshed = await apiFetch<WorkoutPlanDetail>(
+          `/planner/plans/${selectedPlanDetail.id}/detail`,
+          { auth: true }
+        );
+        setSelectedPlanDetail(refreshed);
+      }
+      setReplacingPlanExerciseId(null);
+      setOpenDayExerciseSwipeId(null);
+    } catch (err) {
+      console.error(err);
+      setError("Nem sikerült lecserélni a gyakorlatot.");
     } finally {
       setSaving(false);
     }
@@ -541,223 +722,153 @@ function PlannerPageContent() {
     setSelectedPlanExerciseIds([]);
   }
 
-  // --- Drag and Drop Handlers ---
+  // --- Drag and Drop Handlers (dnd-kit) ---
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 8 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+  );
 
-  const handleDragStart = (e: React.DragEvent, itemId: string) => {
-    draggedItemIdRef.current = itemId;
-    setDraggedItemId(itemId);
-    e.dataTransfer.effectAllowed = "move";
-    // Opcionális: itt beállíthatnánk egyedi drag képet
-  };
-
-  const handleDragEnd = () => {
-    draggedItemIdRef.current = null;
-    dropIndicatorRef.current = null;
-    setDraggedItemId(null);
-    setDropIndicator(null);
-  };
-
-  const handleDragOver = (e: React.DragEvent, targetId: string) => {
-    e.preventDefault();
-    e.dataTransfer.dropEffect = "move";
-
-    const activeDraggedItemId = draggedItemIdRef.current ?? draggedItemId;
-    if (!activeDraggedItemId || !selectedPlanDetail || activeDayId === null) return;
-
-    if (activeDraggedItemId === targetId) {
-      dropIndicatorRef.current = null;
-      setDropIndicator(null);
-      return;
-    }
-
-    const activeDay = selectedPlanDetail.days.find((d) => d.id === activeDayId);
-    if (!activeDay) return;
-
-    const sortedExercises = activeDay.exercises
-      .slice()
-      .sort((a, b) => a.order_index - b.order_index);
-    const visualItems: string[] = [];
+  const getVisualItemIds = (sortedExercises: PlanExercise[]) => {
+    const visualIds: string[] = [];
     const processedSupersetGroups = new Set<number>();
 
     sortedExercises.forEach((exercise) => {
       if (exercise.superset_group_id) {
         if (processedSupersetGroups.has(exercise.superset_group_id)) return;
         processedSupersetGroups.add(exercise.superset_group_id);
-        visualItems.push(`group-${exercise.superset_group_id}`);
+        visualIds.push(`group-${exercise.superset_group_id}`);
       } else {
-        visualItems.push(`exercise-${exercise.id}`);
+        visualIds.push(`exercise-${exercise.id}`);
       }
     });
 
-    const draggedIndex = visualItems.indexOf(activeDraggedItemId);
-    const targetIndex = visualItems.indexOf(targetId);
-
-    if (draggedIndex === -1 || targetIndex === -1) return;
-
-    const rect = e.currentTarget.getBoundingClientRect();
-    const midY = rect.top + rect.height / 2;
-    const position = e.clientY < midY ? "top" : "bottom";
-
-    if (targetIndex === draggedIndex + 1 && position === "top") {
-      dropIndicatorRef.current = null;
-      setDropIndicator(null);
-      return;
-    }
-
-    if (targetIndex === draggedIndex - 1 && position === "bottom") {
-      dropIndicatorRef.current = null;
-      setDropIndicator(null);
-      return;
-    }
-
-    if (
-      dropIndicator?.targetId !== targetId ||
-      dropIndicator?.position !== position
-    ) {
-      const nextIndicator = { targetId, position } as const;
-      dropIndicatorRef.current = nextIndicator;
-      setDropIndicator(nextIndicator);
-    }
+    return visualIds;
   };
 
-  const handleIndicatorDragOver = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.dataTransfer.dropEffect = "move";
+  const getExercisesForVisualId = (exercises: PlanExercise[], visualId: string) => {
+    if (visualId.startsWith("group-")) {
+      const groupId = Number(visualId.replace("group-", ""));
+      return exercises.filter((exercise) => exercise.superset_group_id === groupId);
+    }
+    const exerciseId = Number(visualId.replace("exercise-", ""));
+    return exercises.filter((exercise) => exercise.id === exerciseId);
   };
 
-  const handleDrop = async (
-    e: React.DragEvent,
+  const reorderExercisesByVisualIds = async (
     dayId: number,
-    explicitTargetId?: string,
-    explicitPosition?: "top" | "bottom"
+    activeVisualId: string,
+    overVisualId: string
   ) => {
-    e.preventDefault();
-
-    const activeDraggedItemId = draggedItemIdRef.current;
-    const activeDropIndicator = dropIndicatorRef.current;
-    const targetItemId: string | null = explicitTargetId ?? activeDropIndicator?.targetId ?? null;
-    let position: "top" | "bottom" | null = explicitPosition ?? activeDropIndicator?.position ?? null;
-
-    if (targetItemId && !position) {
-      const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-      const midY = rect.top + rect.height / 2;
-      position = e.clientY < midY ? "top" : "bottom";
-    }
-
-    // Ha nincs dropIndicator (pl. nem valid helyre húztuk), akkor nem csinálunk semmit
-    if (!activeDraggedItemId || !targetItemId || !position) {
-      dropIndicatorRef.current = null;
-      setDropIndicator(null);
-      return;
-    }
-
-    if (activeDraggedItemId === targetItemId) {
-      dropIndicatorRef.current = null;
-      setDropIndicator(null);
-      return;
-    }
-
-    const activeDay = selectedPlanDetail?.days.find(d => d.id === dayId);
-    if (!activeDay) {
-      setDropIndicator(null);
-      return;
-    }
-
-    const exercises = activeDay.exercises.slice().sort((a, b) => a.order_index - b.order_index);
-    
-    const getExercisesForId = (id: string) => {
-      if (id.startsWith('group-')) {
-        const groupId = Number(id.replace('group-', ''));
-        return exercises.filter(e => e.superset_group_id === groupId);
-      } else {
-        const exId = Number(id.replace('exercise-', ''));
-        return exercises.filter(e => e.id === exId);
-      }
-    };
-
-    const draggedExercises = getExercisesForId(activeDraggedItemId);
-    const targetExercises = getExercisesForId(targetItemId);
-
-    if (draggedExercises.length === 0 || targetExercises.length === 0) return;
-
-    const remaining = exercises.filter(e => !draggedExercises.includes(e));
-    const targetIndex = remaining.findIndex(e => e.id === targetExercises[0].id);
-    
-    if (targetIndex === -1) return;
-
-    // Ha az alsó felére dobtuk, akkor mögé szúrjuk be (index + 1)
-    const insertIndex = position === "bottom" ? targetIndex + 1 : targetIndex;
-
-    const newOrder = [...remaining.slice(0, insertIndex), ...draggedExercises, ...remaining.slice(insertIndex)];
-    const updatedExercises = newOrder.map((ex, idx) => ({ ...ex, order_index: idx + 1 }));
-    
-    const updateState = () => {
-      if (selectedPlanDetail) {
-        const updatedDays = selectedPlanDetail.days.map(d => d.id === dayId ? { ...d, exercises: updatedExercises } : d);
-        setSelectedPlanDetail({ ...selectedPlanDetail, days: updatedDays });
-      }
-      draggedItemIdRef.current = null;
-      dropIndicatorRef.current = null;
+    if (!selectedPlanDetail || activeVisualId === overVisualId) {
       setDraggedItemId(null);
-      setDropIndicator(null);
-    };
-
-    if ((document as any).startViewTransition) {
-      (document as any).startViewTransition(() => {
-        flushSync(() => {
-          updateState();
-        });
-      });
-    } else {
-      updateState();
+      return;
     }
 
-    await apiFetch(`/planner/days/${dayId}/exercises/reorder`, { method: "POST", auth: true, body: { exercise_ids: updatedExercises.map(e => e.id) } });
+    const activeDay = selectedPlanDetail.days.find((day) => day.id === dayId);
+    if (!activeDay) {
+      setDraggedItemId(null);
+      return;
+    }
+
+    const sortedExercises = activeDay.exercises.slice().sort((a, b) => a.order_index - b.order_index);
+    const visualIds = getVisualItemIds(sortedExercises);
+    const oldIndex = visualIds.indexOf(activeVisualId);
+    const newIndex = visualIds.indexOf(overVisualId);
+
+    if (oldIndex === -1 || newIndex === -1 || oldIndex === newIndex) {
+      setDraggedItemId(null);
+      return;
+    }
+
+    const reorderedVisualIds = arrayMove(visualIds, oldIndex, newIndex);
+    const reorderedExercises = reorderedVisualIds.flatMap((visualId) =>
+      getExercisesForVisualId(sortedExercises, visualId)
+    );
+    const updatedExercises = reorderedExercises.map((exercise, index) => ({
+      ...exercise,
+      order_index: index + 1,
+    }));
+
+    const updateState = () => {
+      if (!selectedPlanDetail) return;
+      const updatedDays = selectedPlanDetail.days.map((day) =>
+        day.id === dayId ? { ...day, exercises: updatedExercises } : day
+      );
+      setSelectedPlanDetail({ ...selectedPlanDetail, days: updatedDays });
+      setDraggedItemId(null);
+    };
+    updateState();
+
+    await apiFetch(`/planner/days/${dayId}/exercises/reorder`, {
+      method: "POST",
+      auth: true,
+      body: { exercise_ids: updatedExercises.map((exercise) => exercise.id) },
+    });
+  };
+
+  const handleDndDragStart = (event: DragStartEvent) => {
+    setOpenDayExerciseSwipeId(null);
+    setReplacingPlanExerciseId(null);
+    setDraggedItemId(String(event.active.id));
+    setDraggedOverId(null);
+    pendingDraggedOverIdRef.current = null;
+    committedDraggedOverIdRef.current = null;
+  };
+
+  const handleDndDragOver = (event: DragOverEvent) => {
+    pendingDraggedOverIdRef.current = event.over ? String(event.over.id) : null;
+    if (dragOverRafRef.current !== null) return;
+    dragOverRafRef.current = window.requestAnimationFrame(() => {
+      dragOverRafRef.current = null;
+      const nextOverId = pendingDraggedOverIdRef.current;
+      if (committedDraggedOverIdRef.current === nextOverId) return;
+      committedDraggedOverIdRef.current = nextOverId;
+      setDraggedOverId(nextOverId);
+    });
+  };
+
+  const handleDndDragCancel = () => {
+    if (dragOverRafRef.current !== null) {
+      window.cancelAnimationFrame(dragOverRafRef.current);
+      dragOverRafRef.current = null;
+    }
+    pendingDraggedOverIdRef.current = null;
+    committedDraggedOverIdRef.current = null;
+    lastDragEndAtRef.current = Date.now();
+    setDraggedItemId(null);
+    setDraggedOverId(null);
+  };
+
+  const handleDndDragEnd = async (event: DragEndEvent) => {
+    if (dragOverRafRef.current !== null) {
+      window.cancelAnimationFrame(dragOverRafRef.current);
+      dragOverRafRef.current = null;
+    }
+    pendingDraggedOverIdRef.current = null;
+    committedDraggedOverIdRef.current = null;
+    const activeId = String(event.active.id);
+    const overId = event.over ? String(event.over.id) : null;
+
+    if (!overId || activeId === overId || activeDayId === null) {
+      lastDragEndAtRef.current = Date.now();
+      setDraggedItemId(null);
+      setDraggedOverId(null);
+      return;
+    }
+
+    lastDragEndAtRef.current = Date.now();
+    await reorderExercisesByVisualIds(activeDayId, activeId, overId);
+    setDraggedOverId(null);
   };
 
   return (
     <AppShell
       title={selectedPlanDetail?.name ?? undefined}
-      headerActions={
-        selectedPlanDetail ? (
-          <div className="relative" ref={planMenuRef}>
-            <button
-              type="button"
-              onClick={() => setIsPlanMenuOpen((prev) => !prev)}
-              className="h-9 w-9 inline-flex items-center justify-center rounded-full border border-[var(--border)] app-muted hover:text-[var(--foreground)] hover:border-[var(--accent)]/50 transition-colors"
-              aria-label="Terv műveletek"
-              title="Terv műveletek"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="h-5 w-5">
-                <path d="M12 7a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM12 13.5A1.5 1.5 0 1 0 12 10.5a1.5 1.5 0 0 0 0 3ZM12 20a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z" />
-              </svg>
-            </button>
-            {isPlanMenuOpen && (
-              <div className="absolute right-0 mt-2 w-44 rounded-lg border border-[var(--border)] bg-[var(--background)]/95 backdrop-blur p-1 z-30 shadow-lg shadow-black/10">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsPlanMenuOpen(false);
-                    setIsRenamingPlan(true);
-                  }}
-                  className="w-full text-left px-3 py-2 rounded-md text-sm text-[var(--foreground)] hover:bg-[color:color-mix(in_oklab,var(--surface)_88%,transparent)]"
-                >
-                  Terv átnevezése
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsPlanMenuOpen(false);
-                    handleDeletePlan(selectedPlanDetail.id);
-                  }}
-                  className="w-full text-left px-3 py-2 rounded-md text-sm text-red-500 hover:bg-red-500/10"
-                >
-                  Terv törlése
-                </button>
-              </div>
-            )}
-          </div>
-        ) : null
+      mobileTitle={
+        selectedPlanDetail
+          ? `Tervek ⸱ ${selectedPlanDetail.name}`
+          : "Tervek"
       }
     >
       <PlannerExercisesTabs />
@@ -775,21 +886,27 @@ function PlannerPageContent() {
           {!selectedPlanDetail ? (
             <div className="space-y-8 max-w-xl mx-auto mt-6">
               {plans.length > 0 && (
-                <section className="space-y-3">
-                  <h2 className="text-base font-semibold text-[var(--foreground)]">Jelenlegi tervek</h2>
+                <section>
                   <div className="divide-y divide-[var(--border)]">
                     {plans.map((plan) => (
-                      <button
+                      <SwipeRevealRow
                         key={plan.id}
-                        type="button"
-                        onClick={() => router.push(`/planner?id=${plan.id}`)}
-                        className="w-full py-3 text-left transition-colors hover:text-[var(--accent)]"
+                        rowId={plan.id}
+                        openRowId={openPlanSwipeId}
+                        setOpenRowId={setOpenPlanSwipeId}
+                        onDelete={() => handleDeletePlan(plan.id)}
                       >
-                        <div className="text-sm font-semibold text-[var(--foreground)]">{plan.name}</div>
-                        {plan.description && (
-                          <div className="mt-1 text-xs app-muted">{plan.description}</div>
-                        )}
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => router.push(`/planner?id=${plan.id}`)}
+                          className="w-full py-4 text-left transition-colors hover:text-[var(--accent)]"
+                        >
+                          <div className="text-2xl sm:text-3xl font-semibold text-[var(--foreground)] tracking-tight">{plan.name}</div>
+                          {plan.description && (
+                            <div className="mt-1 text-sm app-muted">{plan.description}</div>
+                          )}
+                        </button>
+                      </SwipeRevealRow>
                     ))}
                   </div>
                 </section>
@@ -829,7 +946,23 @@ function PlannerPageContent() {
           ) : (
             <div>
               <section className="space-y-4">
-                <div>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1 flex items-start gap-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedPlanDetail(null);
+                      router.push("/planner");
+                    }}
+                    className="inline-flex items-center justify-center h-11 w-11 -ml-1.5 -mr-1 app-muted hover:text-[var(--foreground)] transition-colors shrink-0 mt-0.5"
+                    aria-label="Vissza"
+                    title="Vissza"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" />
+                    </svg>
+                  </button>
+                  <div className="min-w-0 flex-1">
                   {isRenamingPlan ? (
                     <form onSubmit={handleRenamePlanSubmit} className="flex items-center gap-2 max-w-lg mb-2">
                       <input
@@ -858,66 +991,186 @@ function PlannerPageContent() {
                       </button>
                     </form>
                   ) : null}
-                  <div className="mt-2 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:gap-2 text-xs app-muted">
-                    {selectedPlanDetail.description && (
-                      <span>{selectedPlanDetail.description}</span>
+                  <div className="mt-1.5">
+                    <span className="text-3xl sm:text-4xl font-bold tracking-tight text-[var(--foreground)]">
+                      {selectedPlanDetail.name}
+                    </span>
+                  </div>
+                  </div>
+                  </div>
+                  <div className="relative shrink-0 mt-1" ref={planMenuRef}>
+                    <button
+                      type="button"
+                      onClick={() => setIsPlanMenuOpen((prev) => !prev)}
+                      className="h-9 w-9 inline-flex items-center justify-center app-muted hover:text-[var(--foreground)] transition-colors"
+                      aria-label="Terv műveletek"
+                      title="Terv műveletek"
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="h-5 w-5">
+                        <path d="M12 7a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM12 13.5A1.5 1.5 0 1 0 12 10.5a1.5 1.5 0 0 0 0 3ZM12 20a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z" />
+                      </svg>
+                    </button>
+                    {isPlanMenuOpen && (
+                      <div className="absolute right-0 mt-2 w-44 rounded-lg border border-[var(--border)] bg-[var(--background)]/95 backdrop-blur p-1 z-30 shadow-lg shadow-black/10">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsPlanMenuOpen(false);
+                            setIsRenamingPlan(true);
+                          }}
+                          className="w-full text-left px-3 py-2 rounded-md text-sm text-[var(--foreground)] hover:bg-[color:color-mix(in_oklab,var(--surface)_88%,transparent)]"
+                        >
+                          Terv átnevezése
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsPlanMenuOpen(false);
+                            setIsAddingDay(true);
+                            setIsRenamingDay(false);
+                            setNewDayName("");
+                          }}
+                          className="w-full text-left px-3 py-2 rounded-md text-sm text-[var(--foreground)] hover:bg-[color:color-mix(in_oklab,var(--surface)_88%,transparent)]"
+                        >
+                          Új nap hozzáadása
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const activeDay = selectedPlanDetail.days.find((day) => day.id === activeDayId);
+                            setRenamingDayName(activeDay?.name ?? "");
+                            setIsRenamingDay(true);
+                            setIsAddingDay(false);
+                            setIsPlanMenuOpen(false);
+                          }}
+                          disabled={activeDayId === null}
+                          className="w-full text-left px-3 py-2 rounded-md text-sm text-[var(--foreground)] hover:bg-[color:color-mix(in_oklab,var(--surface)_88%,transparent)] disabled:opacity-40"
+                        >
+                          Nap átnevezése
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (activeDayId !== null) handleDeleteDay(activeDayId);
+                            setIsPlanMenuOpen(false);
+                          }}
+                          disabled={activeDayId === null}
+                          className="w-full text-left px-3 py-2 rounded-md text-sm text-red-500 hover:bg-red-500/10 disabled:opacity-40"
+                        >
+                          Nap törlése
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (activeDayId !== null) setAddingExerciseDayId(activeDayId);
+                            setIsAddingDay(false);
+                            setIsRenamingDay(false);
+                            setIsPlanMenuOpen(false);
+                          }}
+                          disabled={activeDayId === null}
+                          className="w-full text-left px-3 py-2 rounded-md text-sm text-[var(--foreground)] hover:bg-[color:color-mix(in_oklab,var(--surface)_88%,transparent)] disabled:opacity-40"
+                        >
+                          Gyakorlat hozzáadása
+                        </button>
+                        <div className="my-1 h-px bg-[var(--border)]" />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsPlanMenuOpen(false);
+                            handleDeletePlan(selectedPlanDetail.id);
+                          }}
+                          className="w-full text-left px-3 py-2 rounded-md text-sm text-red-500 hover:bg-red-500/10"
+                        >
+                          Terv törlése
+                        </button>
+                      </div>
                     )}
-                    {selectedPlanDetail.description && (
-                      <span className="hidden sm:inline">•</span>
-                    )}
-                    <span>{selectedPlanDetail.days.length} nap</span>
-                    <span className="hidden sm:inline">•</span>
-                    <span>{selectedPlanDetail.days.reduce((sum, d) => sum + d.exercises.length, 0)} gyakorlat</span>
                   </div>
                 </div>
 
                 {/* Napok Navigációja (Text-only) */}
-                <div className="sticky top-0 z-10 flex items-center gap-5 border-b border-[var(--border)] pb-2 pt-1 overflow-x-auto bg-transparent">
-                  {selectedPlanDetail.days.slice().sort((a,b) => a.order_index - b.order_index).map(day => {
-                    const isActive = activeDayId === day.id;
-                    return (
-                      <div key={day.id} className="flex items-center gap-2 shrink-0 group">
-                        <button
-                          onClick={() => setActiveDayId(day.id)}
-                          className={`text-sm transition-colors ${isActive ? 'font-bold text-[var(--accent)]' : 'font-medium app-muted hover:text-[var(--foreground)]'}`}
-                        >
-                          {day.name}
-                        </button>
-                        {isActive && (
+                <div className="sticky top-0 z-10 border-b border-[var(--border)] bg-transparent">
+                  <div
+                    className="grid w-full"
+                    style={{
+                      gridTemplateColumns: `repeat(${Math.max(selectedPlanDetail.days.length, 1)}, minmax(0, 1fr))`,
+                    }}
+                  >
+                    {selectedPlanDetail.days
+                      .slice()
+                      .sort((a, b) => a.order_index - b.order_index)
+                      .map((day) => {
+                        const isActive = activeDayId === day.id;
+                        return (
                           <button
-                            type="button"
-                            onClick={(e) => { e.stopPropagation(); handleDeleteDay(day.id); }}
-                            className="app-muted hover:text-red-500 transition-colors p-1"
-                            title="Nap törlése"
+                            key={day.id}
+                            onClick={() => {
+                              setActiveDayId(day.id);
+                              setIsRenamingDay(false);
+                              setIsAddingDay(false);
+                            }}
+                            className={`w-full py-3 text-base font-semibold text-center transition-colors border-b-2 ${
+                              isActive
+                                ? "text-[var(--accent)] border-[var(--accent)]"
+                                : "text-[var(--foreground)] border-transparent hover:text-[var(--accent-strong)]"
+                            }`}
                           >
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-3.5 h-3.5"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
+                            {day.name}
                           </button>
-                        )}
-                      </div>
-                    );
-                  })}
-                  {isAddingDay ? (
-                    <form onSubmit={handleCreateDay}>
-                      <input
-                        type="text"
-                        value={newDayName}
-                        onChange={(event) => setNewDayName(event.target.value)}
-                        onBlur={() => setIsAddingDay(false)}
-                        placeholder="Nap neve..."
-                        className="w-24 bg-transparent text-sm font-medium text-[var(--foreground)] border-b border-[var(--accent)] outline-none placeholder:app-muted"
-                        autoFocus
-                      />
-                    </form>
-                  ) : (
-                    <button
-                      onClick={() => setIsAddingDay(true)}
-                      className="text-sm font-medium app-muted hover:text-[var(--accent)] transition-colors shrink-0"
-                      title="Új nap hozzáadása"
-                    >
-                      + Új nap
-                    </button>
-                  )}
+                        );
+                      })}
+                  </div>
                 </div>
+                {isAddingDay && (
+                  <form onSubmit={handleCreateDay} className="mt-3 flex items-center gap-2 max-w-lg">
+                    <input
+                      type="text"
+                      value={newDayName}
+                      onChange={(event) => setNewDayName(event.target.value)}
+                      placeholder="Nap neve..."
+                      className="app-input text-sm"
+                      autoFocus
+                    />
+                    <button type="submit" className="px-3 py-2 rounded-lg app-btn-primary text-sm" disabled={saving || !newDayName.trim()}>
+                      Hozzáad
+                    </button>
+                    <button
+                      type="button"
+                      className="px-3 py-2 rounded-lg app-btn-secondary text-sm"
+                      onClick={() => {
+                        setNewDayName("");
+                        setIsAddingDay(false);
+                      }}
+                    >
+                      Mégse
+                    </button>
+                  </form>
+                )}
+                {isRenamingDay && activeDayId !== null && (
+                  <form onSubmit={handleRenameDaySubmit} className="mt-3 flex items-center gap-2 max-w-lg">
+                    <input
+                      type="text"
+                      value={renamingDayName}
+                      onChange={(event) => setRenamingDayName(event.target.value)}
+                      className="app-input text-sm"
+                      autoFocus
+                    />
+                    <button type="submit" className="px-3 py-2 rounded-lg app-btn-primary text-sm" disabled={saving || !renamingDayName.trim()}>
+                      Mentés
+                    </button>
+                    <button
+                      type="button"
+                      className="px-3 py-2 rounded-lg app-btn-secondary text-sm"
+                      onClick={() => {
+                        const activeDay = selectedPlanDetail.days.find((day) => day.id === activeDayId);
+                        setRenamingDayName(activeDay?.name ?? "");
+                        setIsRenamingDay(false);
+                      }}
+                    >
+                      Mégse
+                    </button>
+                  </form>
+                )}
 
                 {/* Aktív nap tartalma */}
                 <div className="pt-4">
@@ -928,159 +1181,235 @@ function PlannerPageContent() {
                     }
 
                     const sortedExercises = activeDay.exercises.slice().sort((a, b) => a.order_index - b.order_index);
+                    const visualItems = getVisualItemIds(sortedExercises).map((itemId) => {
+                      if (itemId.startsWith("group-")) {
+                        const groupId = Number(itemId.replace("group-", ""));
+                        const groupExercises = sortedExercises.filter(
+                          (exercise) => exercise.superset_group_id === groupId
+                        );
+                        return { type: "group" as const, itemId, groupExercises };
+                      }
+                      const planExerciseId = Number(itemId.replace("exercise-", ""));
+                      const planExercise = sortedExercises.find((exercise) => exercise.id === planExerciseId);
+                      return { type: "exercise" as const, itemId, planExercise };
+                    });
+                    const visualItemIds = visualItems.map((item) => item.itemId);
+                    const projectedVisualItemIds =
+                      draggedItemId && draggedOverId
+                        ? (() => {
+                            const oldIndex = visualItemIds.indexOf(draggedItemId);
+                            const newIndex = visualItemIds.indexOf(draggedOverId);
+                            if (oldIndex === -1 || newIndex === -1 || oldIndex === newIndex) return visualItemIds;
+                            return arrayMove(visualItemIds, oldIndex, newIndex);
+                          })()
+                        : visualItemIds;
+                    const displayIndexByItemId = new Map(
+                      projectedVisualItemIds.map((itemId, index) => [itemId, index + 1])
+                    );
+                    const replacingPlanExercise = replacingPlanExerciseId
+                      ? sortedExercises.find((exercise) => exercise.id === replacingPlanExerciseId)
+                      : null;
 
                     return (
-                      <div className="space-y-3">
-                        <div className="space-y-2">
-                          {sortedExercises.length === 0 && addingExerciseDayId !== activeDay.id ? (
+                      <div className="space-y-4">
+                        <div className="space-y-2.5">
+                          {visualItems.length === 0 && addingExerciseDayId !== activeDay.id ? (
                             <p className="app-muted italic text-xs">Nincs gyakorlat ehhez a naphoz.</p>
-                          ) : (() => {
-                              const elements: React.ReactNode[] = [];
-                              const processedSupersetGroups = new Set<number>();
-    
-                              sortedExercises.forEach((exercise) => {
-                                if (exercise.superset_group_id) {
-                                  if (processedSupersetGroups.has(exercise.superset_group_id)) return;
-    
-                                  const group = sortedExercises.filter(e => e.superset_group_id === exercise.superset_group_id);
-                                  processedSupersetGroups.add(exercise.superset_group_id);
-                                  const isSelected = group.every(ex => selectedPlanExerciseIds.includes(ex.id));
-                                  const exerciseNames = group.map(e => allExercises.find(ae => ae.id === e.exercise_id)?.name || `Gyakorlat #${e.exercise_id}`).join(", ");
-    
-                                  const itemId = `group-${exercise.superset_group_id}`;
-                                  const isDropTarget = dropIndicator?.targetId === itemId;
+                          ) : (
+                            <DndContext
+                              sensors={sensors}
+                              collisionDetection={closestCenter}
+                              modifiers={[restrictToVerticalAxis]}
+                              autoScroll={true}
+                              onDragStart={handleDndDragStart}
+                              onDragOver={handleDndDragOver}
+                              onDragCancel={handleDndDragCancel}
+                              onDragEnd={handleDndDragEnd}
+                            >
+                              <SortableContext
+                                items={visualItems.map((item) => item.itemId)}
+                                strategy={verticalListSortingStrategy}
+                              >
+                                {visualItems.map((item) => {
+                                  if (item.type === "group") {
+                                    const group = item.groupExercises;
+                                    const representativeExercise = group[0];
+                                    const isSelected = group.every((exercise) =>
+                                      selectedPlanExerciseIds.includes(exercise.id)
+                                    );
+                                    const exerciseNames = group
+                                      .map(
+                                        (exercise) =>
+                                          allExercises.find((allExercise) => allExercise.id === exercise.exercise_id)?.name
+                                          || `Gyakorlat #${exercise.exercise_id}`
+                                      )
+                                      .join(", ");
+                                    const groupExerciseIds = group.map((exercise) => exercise.id);
 
-                                  if (isDropTarget && dropIndicator.position === "top") {
-                                    elements.push(
-                                      <div 
-                                        key={`drop-top-${itemId}`} 
-                                        className="my-2 px-2 animate-in fade-in duration-150" 
-                                      onDragOver={handleIndicatorDragOver}
-                                        onDrop={(e) => handleDrop(e, activeDay.id, itemId, "top")}
+                                    return (
+                                      <SwipeRevealRow
+                                        key={item.itemId}
+                                        rowId={item.itemId}
+                                        openRowId={openDayExerciseSwipeId}
+                                        setOpenRowId={setOpenDayExerciseSwipeId}
+                                        className="overflow-visible"
+                                        onDelete={() => handleDeletePlanExerciseGroup(groupExerciseIds)}
+                                        disabled={saving || Boolean(draggedItemId)}
                                       >
-                                        <div className="planner-drop-line" />
-                                      </div>
+                                        <SortablePlannerItem
+                                          id={item.itemId}
+                                          className={`planner-item exercise-row group flex items-center justify-between py-3 px-3 rounded-lg transition-colors cursor-pointer select-none [-webkit-touch-callout:none] ${
+                                            isSelected
+                                              ? "border border-[var(--accent)]/50 text-[var(--foreground)]"
+                                              : "hover:bg-[color:color-mix(in_oklab,var(--surface)_84%,transparent)]"
+                                          } ${draggedItemId === item.itemId ? "planner-item-dragging" : ""} ${draggedItemId ? "planner-item--dragging-active" : ""}`}
+                                          onClick={(event) => {
+                                            if (Date.now() - lastDragEndAtRef.current < 220) return;
+                                            const allCurrentlySelected = groupExerciseIds.every((id) =>
+                                              selectedPlanExerciseIds.includes(id)
+                                            );
+                                            const newSelection = allCurrentlySelected
+                                              ? selectedPlanExerciseIds.filter((id) => !groupExerciseIds.includes(id))
+                                              : [...new Set([...selectedPlanExerciseIds, ...groupExerciseIds])];
+                                            setSelectedPlanExerciseIds(newSelection);
+                                            setMenuAnchor(event.currentTarget);
+                                          }}
+                                        >
+                                          {({ attributes, listeners, setActivatorNodeRef }) => (
+                                            <div className="flex items-start justify-between gap-3 w-full min-w-0">
+                                              <div className="flex items-start gap-3 min-w-0">
+                                                <span className="app-muted font-mono text-xs w-5 text-center select-none mt-0.5">
+                                                  {displayIndexByItemId.get(item.itemId) ?? representativeExercise.order_index}.
+                                                </span>
+                                                <div className="min-w-0">
+                                                  <p className="text-[var(--foreground)] font-semibold text-[15px] leading-5 break-words">
+                                                    {exerciseNames}
+                                                  </p>
+                                                  <p className="text-[11px] uppercase tracking-wide text-[var(--accent)] mt-1">Szuperszett</p>
+                                                </div>
+                                              </div>
+                                              <button
+                                                ref={setActivatorNodeRef}
+                                                type="button"
+                                                className="cursor-grab active:cursor-grabbing p-1 mt-0.5 app-muted hover:text-[var(--foreground)] touch-none shrink-0"
+                                                aria-label="Elem mozgatása"
+                                                {...attributes}
+                                                {...listeners}
+                                              >
+                                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4">
+                                                  <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 9h16.5m-16.5 6.75h16.5" />
+                                                </svg>
+                                              </button>
+                                            </div>
+                                          )}
+                                        </SortablePlannerItem>
+                                      </SwipeRevealRow>
                                     );
                                   }
 
-                                  elements.push(
-                                    <div
-                                      key={itemId}
-                                      draggable
-                                      onDragStart={(e) => handleDragStart(e, itemId)}
-                                      onDragEnd={handleDragEnd}
-                                      onDragOver={(e) => handleDragOver(e, itemId)}
-                                      onDrop={(e) => handleDrop(e, activeDay.id, itemId)}
-                                      className={`planner-item exercise-row group flex items-center justify-between py-2 px-2 rounded-lg transition-colors cursor-pointer ${isSelected ? "border border-[var(--accent)]/50 text-[var(--foreground)]" : "hover:bg-[color:color-mix(in_oklab,var(--surface)_84%,transparent)]"} ${draggedItemId === itemId ? 'planner-item-dragging' : ''}`}
-                                      style={{ viewTransitionName: itemId } as any}
-                                      onClick={(e) => {
-                                        const groupIds = group.map(ex => ex.id);
-                                        const allCurrentlySelected = groupIds.every(id => selectedPlanExerciseIds.includes(id));
-                                        const newSelection = allCurrentlySelected
-                                          ? selectedPlanExerciseIds.filter(id => !groupIds.includes(id))
-                                          : [...new Set([...selectedPlanExerciseIds, ...groupIds])];
-                                        setSelectedPlanExerciseIds(newSelection);
-                                        setMenuAnchor(e.currentTarget);
-                                      }}
-                                    >
-                                      <div className="flex items-center gap-3">
-                                        <div className="cursor-grab active:cursor-grabbing p-1 -ml-1 app-muted hover:text-[var(--foreground)]">
-                                          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4">
-                                            <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 9h16.5m-16.5 6.75h16.5" />
-                                          </svg>
-                                        </div>
-                                        <span className="app-muted font-mono text-xs w-4 text-center select-none">{exercise.order_index}.</span>
-                                        <span className="text-[var(--foreground)] font-medium text-sm">
-                                          {exerciseNames}
-                                          <span className="text-[var(--accent)] font-normal ml-1">szuperszett</span>
-                                        </span>
-                                      </div>
-                                    </div>
-                                  );
-
-                                  if (isDropTarget && dropIndicator.position === "bottom") {
-                                    elements.push(
-                                      <div 
-                                        key={`drop-bottom-${itemId}`} 
-                                        className="my-2 px-2 animate-in fade-in duration-150" 
-                                        onDragOver={handleIndicatorDragOver}
-                                        onDrop={(e) => handleDrop(e, activeDay.id, itemId, "bottom")}
-                                      >
-                                        <div className="planner-drop-line" />
-                                      </div>
-                                    );
-                                  }
-                                }
-                                else {
-                                  const exerciseInfo = allExercises.find((e) => e.id === exercise.exercise_id);
+                                  const exercise = item.planExercise;
+                                  if (!exercise) return null;
+                                  const exerciseInfo = allExercises.find((allExercise) => allExercise.id === exercise.exercise_id);
                                   const muscleGroup = muscleGroupsById.get(exerciseInfo?.muscle_group_id || 0);
                                   const isSelected = selectedPlanExerciseIds.includes(exercise.id);
-                                  
-                                  const itemId = `exercise-${exercise.id}`;
-                                  const isDropTarget = dropIndicator?.targetId === itemId;
 
-                                  if (isDropTarget && dropIndicator.position === "top") {
-                                    elements.push(
-                                      <div 
-                                        key={`drop-top-${itemId}`} 
-                                        className="my-2 px-2 animate-in fade-in duration-150" 
-                                        onDragOver={handleIndicatorDragOver}
-                                        onDrop={(e) => handleDrop(e, activeDay.id, itemId, "top")}
-                                      >
-                                        <div className="planner-drop-line" />
-                                      </div>
-                                    );
-                                  }
-
-                                  elements.push(
-                                    <div
-                                      key={itemId}
-                                      draggable
-                                      onDragStart={(e) => handleDragStart(e, itemId)}
-                                      onDragEnd={handleDragEnd}
-                                      onDragOver={(e) => handleDragOver(e, itemId)}
-                                      onDrop={(e) => handleDrop(e, activeDay.id, itemId)}
-                                      className={`planner-item exercise-row group flex items-center justify-between py-2 px-2 rounded-lg transition-colors cursor-pointer ${isSelected ? "border border-[var(--accent)]/50 text-[var(--foreground)]" : "hover:bg-[color:color-mix(in_oklab,var(--surface)_84%,transparent)]"} ${draggedItemId === itemId ? 'planner-item-dragging' : ''}`}
-                                      style={{ viewTransitionName: itemId } as any}
-                                      onClick={(e) => handleToggleExerciseSelection(exercise.id, e.currentTarget)}
+                                  return (
+                                    <SwipeRevealRow
+                                      key={item.itemId}
+                                      rowId={item.itemId}
+                                      openRowId={openDayExerciseSwipeId}
+                                      setOpenRowId={setOpenDayExerciseSwipeId}
+                                      className="overflow-visible"
+                                      onEdit={() => {
+                                        setReplacingPlanExerciseId(exercise.id);
+                                      }}
+                                      editLabel="Csere"
+                                      editVariant="swap"
+                                      onDelete={() => handleDeletePlanExercise(exercise.id)}
+                                      disabled={saving || Boolean(draggedItemId)}
                                     >
-                                      <div className="flex items-center gap-3">
-                                        <div className="cursor-grab active:cursor-grabbing p-1 -ml-1 app-muted hover:text-[var(--foreground)]">
-                                          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4">
-                                            <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 9h16.5m-16.5 6.75h16.5" />
-                                          </svg>
-                                        </div>
-                                        <span className="app-muted font-mono text-xs w-4 text-center select-none">{exercise.order_index}.</span>
-                                        <span className="text-[var(--foreground)] font-medium text-sm">{exerciseInfo?.name ?? `Gyakorlat #${exercise.exercise_id}`}</span>
-                                        {muscleGroup && <span className="text-[10px] px-1.5 py-0.5 rounded border border-[var(--border)] app-muted">{muscleGroup}</span>}
-                                      </div>
-                                    </div>
-                                  );
-
-                                  if (isDropTarget && dropIndicator.position === "bottom") {
-                                    elements.push(
-                                      <div 
-                                        key={`drop-bottom-${itemId}`} 
-                                        className="my-2 px-2 animate-in fade-in duration-150" 
-                                        onDragOver={handleIndicatorDragOver}
-                                        onDrop={(e) => handleDrop(e, activeDay.id, itemId, "bottom")}
+                                      <SortablePlannerItem
+                                        id={item.itemId}
+                                        className={`planner-item exercise-row group flex items-center justify-between py-3 px-3 rounded-lg transition-colors cursor-pointer select-none [-webkit-touch-callout:none] ${
+                                          isSelected
+                                            ? "border border-[var(--accent)]/50 text-[var(--foreground)]"
+                                            : "hover:bg-[color:color-mix(in_oklab,var(--surface)_84%,transparent)]"
+                                        } ${draggedItemId === item.itemId ? "planner-item-dragging" : ""} ${draggedItemId ? "planner-item--dragging-active" : ""}`}
+                                        onClick={(event) => {
+                                          if (Date.now() - lastDragEndAtRef.current < 220) return;
+                                          handleToggleExerciseSelection(exercise.id, event.currentTarget);
+                                        }}
                                       >
-                                        <div className="planner-drop-line" />
-                                      </div>
-                                    );
-                                  }
-                                }
-                              });
-    
-                              return elements;
-                          })()}
+                                        {({ attributes, listeners, setActivatorNodeRef }) => (
+                                          <div className="flex items-start justify-between gap-3 w-full min-w-0">
+                                            <div className="flex items-start gap-3 min-w-0">
+                                              <span className="app-muted font-mono text-xs w-5 text-center select-none mt-0.5">
+                                                {displayIndexByItemId.get(item.itemId) ?? exercise.order_index}.
+                                              </span>
+                                              <div className="min-w-0">
+                                                <p className="text-[var(--foreground)] font-semibold text-[15px] leading-5 break-words">
+                                                  {exerciseInfo?.name ?? `Gyakorlat #${exercise.exercise_id}`}
+                                                  {muscleGroup && (
+                                                    <span className="ml-2 text-[11px] font-normal app-muted opacity-80 align-middle">
+                                                      {muscleGroup}
+                                                    </span>
+                                                  )}
+                                                </p>
+                                              </div>
+                                            </div>
+                                            <button
+                                              ref={setActivatorNodeRef}
+                                              type="button"
+                                              className="cursor-grab active:cursor-grabbing p-1 mt-0.5 app-muted hover:text-[var(--foreground)] touch-none shrink-0"
+                                              aria-label="Elem mozgatása"
+                                              {...attributes}
+                                              {...listeners}
+                                            >
+                                              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4">
+                                                <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 9h16.5m-16.5 6.75h16.5" />
+                                              </svg>
+                                            </button>
+                                          </div>
+                                        )}
+                                      </SortablePlannerItem>
+                                    </SwipeRevealRow>
+                                  );
+                                })}
+                              </SortableContext>
+                            </DndContext>
+                          )}
                         </div>
+
+                        {replacingPlanExercise ? (
+                          <div className="mt-2">
+                            <select
+                              onChange={(event) => {
+                                const nextValue = Number(event.target.value);
+                                if (!Number.isFinite(nextValue) || nextValue === replacingPlanExercise.exercise_id) return;
+                                handleReplacePlanExercise(replacingPlanExercise.id, nextValue);
+                              }}
+                              onBlur={() => {
+                                setReplacingPlanExerciseId(null);
+                              }}
+                              className="w-full app-input text-base"
+                              autoFocus
+                            >
+                              {allExercises
+                                .filter((exercise) => exercise.id !== replacingPlanExercise.exercise_id)
+                                .map((exercise) => (
+                                  <option key={exercise.id} value={exercise.id}>
+                                    {exercise.name}
+                                  </option>
+                                ))}
+                            </select>
+                          </div>
+                        ) : null}
 
                         {/* Gyakorlat hozzáadása */}
                         {addingExerciseDayId === activeDay.id ? (
-                          <div className="animate-in fade-in slide-in-from-top-2 mt-2 space-y-2">
+                          <div className="animate-in fade-in slide-in-from-top-2 mt-2 space-y-3">
                             <p className="text-[11px] app-muted uppercase tracking-wide">Új gyakorlat a naphoz</p>
-                            <div className="flex gap-2">
+                            <div className="flex gap-3">
                               <select
                                 value={newExerciseByDay[activeDay.id] ?? ""}
                                 onChange={(event) =>
@@ -1090,7 +1419,7 @@ function PlannerPageContent() {
                                       event.target.value === "" ? "" : Number(event.target.value),
                                   }))
                                 }
-                                className="flex-1 app-input text-sm"
+                                className="flex-1 app-input text-base"
                                 autoFocus
                               >
                                 <option value="">Válassz gyakorlatot...</option>
@@ -1104,26 +1433,14 @@ function PlannerPageContent() {
                                 type="button"
                                 onClick={() => handleAddExerciseToDay(activeDay.id)}
                                 disabled={saving || !newExerciseByDay[activeDay.id]}
-                                className="px-3 py-2 rounded-lg app-btn-primary text-sm font-semibold disabled:opacity-50"
+                                className="px-4 py-2.5 rounded-lg app-btn-primary text-sm font-semibold disabled:opacity-50"
                               >
                                 Hozzáad
                               </button>
-                              <button type="button" onClick={() => setAddingExerciseDayId(null)} className="px-3 py-2 rounded-lg app-btn-secondary text-sm">Mégse</button>
+                              <button type="button" onClick={() => setAddingExerciseDayId(null)} className="px-4 py-2.5 rounded-lg app-btn-secondary text-sm font-medium">Mégse</button>
                             </div>
                           </div>
-                        ) : (
-                          <div className="mt-3 planner-add-row">
-                            <div className="planner-add-line" />
-                            <button
-                              type="button"
-                              onClick={() => setAddingExerciseDayId(activeDay.id)}
-                              className="planner-add-trigger text-xs app-muted whitespace-nowrap"
-                            >
-                              + Gyakorlat hozzáadása
-                            </button>
-                            <div className="planner-add-line" />
-                          </div>
-                        )}
+                        ) : null}
                       </div>
                     );
                   })()}
@@ -1142,7 +1459,7 @@ function PlannerPageContent() {
             left: `${menuPosition.left}px`,
             transform: "translateX(-50%)",
           }}
-          className="flex items-center gap-1 p-1 rounded-full border border-[var(--border)] bg-[var(--background)]/92 backdrop-blur z-50 animate-in fade-in zoom-in-95"
+          className="flex items-center gap-1 p-1 rounded-lg border border-[var(--border)] bg-[var(--background)]/92 backdrop-blur z-50 animate-in fade-in zoom-in-95"
         >
           <span className="text-xs font-medium text-[var(--foreground)] pl-3 pr-2">
             {selectedPlanExerciseIds.length} kijelölve
@@ -1152,7 +1469,7 @@ function PlannerPageContent() {
             <button
               onClick={handleLinkSelected}
               disabled={saving}
-              className="px-3 py-1.5 rounded-full app-btn-primary text-xs font-semibold disabled:opacity-50"
+              className="px-3 py-1.5 rounded-md app-btn-primary text-xs font-semibold disabled:opacity-50"
             >
               Szuperszettbe
             </button>
@@ -1161,12 +1478,12 @@ function PlannerPageContent() {
             <button
               onClick={handleUnlinkSelected}
               disabled={saving}
-              className="px-3 py-1.5 rounded-full app-btn-secondary text-xs font-semibold disabled:opacity-50"
+              className="px-3 py-1.5 rounded-md app-btn-secondary text-xs font-semibold disabled:opacity-50"
             >
               Szétválasztás
             </button>
           )}
-          <button onClick={handleDeleteSelected} disabled={saving} className="px-3 py-1.5 rounded-full border border-red-500/50 text-red-500 text-xs font-semibold hover:text-red-400 disabled:opacity-50">
+          <button onClick={handleDeleteSelected} disabled={saving} className="px-3 py-1.5 rounded-md border border-red-500/50 text-red-500 text-xs font-semibold hover:text-red-400 disabled:opacity-50">
             Törlés
           </button>
         </div>
@@ -1179,7 +1496,7 @@ export default function PlannerPage() {
   return (
     <Suspense
       fallback={
-        <AppShell title="Edzéstervező">
+        <AppShell title="Edzéstervező" mobileTitle="Tervek">
           <div className="h-6 w-28 rounded bg-[color:color-mix(in_oklab,var(--surface)_88%,transparent)] animate-pulse" aria-hidden="true" />
         </AppShell>
       }

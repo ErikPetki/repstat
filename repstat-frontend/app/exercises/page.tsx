@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api";
 import { AppShell } from "@/components/layout/AppShell";
 import { PlannerExercisesTabs } from "@/components/layout/PlannerExercisesTabs";
+import { SwipeRevealRow } from "@/components/ui/SwipeRevealRow";
 
 interface MuscleGroup {
   id: number;
@@ -15,6 +16,7 @@ interface Exercise {
   id: number;
   name: string;
   muscle_group_id: number;
+  is_strength_exercise: boolean;
 }
 
 export default function ExercisesPage() {
@@ -26,6 +28,7 @@ export default function ExercisesPage() {
   const [newGroupName, setNewGroupName] = useState("");
   const [newExerciseName, setNewExerciseName] = useState("");
   const [selectedMuscleGroupId, setSelectedMuscleGroupId] = useState<number | null>(null);
+  const [isStrengthExercise, setIsStrengthExercise] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [savingGroup, setSavingGroup] = useState(false);
@@ -41,6 +44,8 @@ export default function ExercisesPage() {
   const [deletingExerciseId, setDeletingExerciseId] = useState<number | null>(
     null
   );
+  const [openGroupSwipeId, setOpenGroupSwipeId] = useState<number | null>(null);
+  const [openExerciseSwipeId, setOpenExerciseSwipeId] = useState<number | null>(null);
 
   // Adatok lekérése belépés után
   useEffect(() => {
@@ -128,6 +133,10 @@ export default function ExercisesPage() {
       setMuscleGroups((prev) => prev.filter((g) => g.id !== id));
       // opcionálisan a hozzá tartozó gyakorlatokat is kiszedheted:
       setExercises((prev) => prev.filter((ex) => ex.muscle_group_id !== id));
+      setOpenGroupSwipeId((prev) => (prev === id ? null : prev));
+      if (selectedMuscleGroupId === id) {
+        setSelectedMuscleGroupId(null);
+      }
 
       if (editingGroupId === id) {
         setEditingGroupId(null);
@@ -154,6 +163,7 @@ export default function ExercisesPage() {
       const body = {
         name: newExerciseName.trim(),
         muscle_group_id: selectedMuscleGroupId,
+        is_strength_exercise: isStrengthExercise,
       };
 
       if (editingExerciseId === null) {
@@ -180,6 +190,7 @@ export default function ExercisesPage() {
       }
 
       setNewExerciseName("");
+      setIsStrengthExercise(false);
       setEditingExerciseId(null);
     } catch (err) {
       console.error(err);
@@ -203,10 +214,12 @@ export default function ExercisesPage() {
       });
 
       setExercises((prev) => prev.filter((ex) => ex.id !== id));
+      setOpenExerciseSwipeId((prev) => (prev === id ? null : prev));
 
       if (editingExerciseId === id) {
         setEditingExerciseId(null);
         setNewExerciseName("");
+        setIsStrengthExercise(false);
       }
     } catch (err) {
       console.error(err);
@@ -218,9 +231,12 @@ export default function ExercisesPage() {
 
   const selectedGroup = muscleGroups.find(g => g.id === selectedMuscleGroupId);
   const filteredExercises = exercises.filter(ex => ex.muscle_group_id === selectedMuscleGroupId);
+  const exercisesMobileTitle = selectedGroup
+    ? `Gyakorlatok ⸱ ${selectedGroup.name}`
+    : "Gyakorlatok";
 
   return (
-    <AppShell title="Gyakorlatok">
+    <AppShell title="Gyakorlatok" mobileTitle={exercisesMobileTitle}>
       <PlannerExercisesTabs />
 
       {error && (
@@ -239,35 +255,26 @@ export default function ExercisesPage() {
               <h2 className="text-lg font-semibold text-[var(--foreground)]">Izomcsoportok</h2>
               <ul className="divide-y divide-[var(--border)] mb-4">
                 {muscleGroups.map((g) => (
-                  <li key={g.id} className="group flex items-center justify-between px-3 py-3 hover:bg-[color:color-mix(in_oklab,var(--surface)_84%,transparent)] transition-colors">
-                    <button
-                      onClick={() => setSelectedMuscleGroupId(g.id)}
-                      className="flex-1 text-left font-semibold text-[var(--foreground)] hover:text-[var(--accent)] transition-colors"
+                  <li key={g.id}>
+                    <SwipeRevealRow
+                      rowId={g.id}
+                      openRowId={openGroupSwipeId}
+                      setOpenRowId={setOpenGroupSwipeId}
+                      onEdit={() => {
+                        setEditingGroupId(g.id);
+                        setNewGroupName(g.name);
+                      }}
+                      onDelete={() => handleDeleteMuscleGroup(g.id)}
+                      disabled={deletingGroupId === g.id}
                     >
-                      {g.name}
-                    </button>
-                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                       <button
                         type="button"
-                        onClick={() => {
-                          setEditingGroupId(g.id);
-                          setNewGroupName(g.name);
-                        }}
-                        className="p-1.5 rounded-full hover:bg-[var(--bg-elev)] app-muted hover:text-[var(--foreground)]"
-                        title="Szerkesztés"
+                        onClick={() => setSelectedMuscleGroupId(g.id)}
+                        className="w-full px-3 py-3 text-left font-semibold text-[var(--foreground)] hover:text-[var(--accent)] transition-colors"
                       >
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4"><path strokeLinecap="round" strokeLinejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Zm0 0L19.5 7.125" /></svg>
+                        {g.name}
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteMuscleGroup(g.id)}
-                        className="p-1.5 rounded-full hover:bg-red-100 dark:hover:bg-red-900/30 text-red-600 dark:text-red-400"
-                        disabled={deletingGroupId === g.id}
-                        title="Törlés"
-                      >
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
-                      </button>
-                    </div>
+                    </SwipeRevealRow>
                   </li>
                 ))}
               </ul>
@@ -294,50 +301,52 @@ export default function ExercisesPage() {
           ) : (
             // --- GYAKORLATOK LISTÁJA (Drill-down) ---
             <div className="space-y-4">
-              <div className="flex items-center gap-2 mb-4">
+              <div className="flex items-center justify-between gap-2 mb-4">
+                <h2 className="text-lg font-semibold text-[var(--foreground)]">{selectedGroup?.name}</h2>
                 <button 
                   onClick={() => {
                     setSelectedMuscleGroupId(null);
                     setEditingExerciseId(null);
                     setNewExerciseName("");
+                    setIsStrengthExercise(false);
+                    setOpenExerciseSwipeId(null);
                   }} 
-                  className="app-muted hover:text-[var(--foreground)]"
+                  className="inline-flex items-center justify-center h-9 w-9 rounded-md app-muted hover:text-[var(--foreground)] transition-colors"
+                  aria-label="Vissza"
+                  title="Vissza"
                 >
                   <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" />
                   </svg>
                 </button>
-                <h2 className="text-lg font-semibold text-[var(--foreground)]">{selectedGroup?.name}</h2>
               </div>
 
               <ul className="divide-y divide-[var(--border)] mb-4">
                 {filteredExercises.map((ex) => (
-                  <li key={ex.id} className="group flex items-center justify-between px-3 py-3 hover:bg-[color:color-mix(in_oklab,var(--surface)_84%,transparent)] transition-colors">
-                    <span className="font-medium text-[var(--foreground)]">
-                      {ex.name}
-                    </span>
-                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingExerciseId(ex.id);
-                          setNewExerciseName(ex.name);
-                        }}
-                        className="p-1.5 rounded-full hover:bg-[var(--bg-elev)] app-muted hover:text-[var(--foreground)]"
-                        title="Szerkesztés"
-                      >
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4"><path strokeLinecap="round" strokeLinejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Zm0 0L19.5 7.125" /></svg>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteExercise(ex.id)}
-                        className="p-1.5 rounded-full hover:bg-red-100 dark:hover:bg-red-900/30 text-red-600 dark:text-red-400"
-                        disabled={deletingExerciseId === ex.id}
-                        title="Törlés"
-                      >
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
-                      </button>
-                    </div>
+                  <li key={ex.id}>
+                    <SwipeRevealRow
+                      rowId={ex.id}
+                      openRowId={openExerciseSwipeId}
+                      setOpenRowId={setOpenExerciseSwipeId}
+                      onEdit={() => {
+                        setEditingExerciseId(ex.id);
+                        setNewExerciseName(ex.name);
+                        setIsStrengthExercise(Boolean(ex.is_strength_exercise));
+                      }}
+                      onDelete={() => handleDeleteExercise(ex.id)}
+                      disabled={deletingExerciseId === ex.id}
+                    >
+                      <div className="w-full px-3 py-3 font-medium text-[var(--foreground)]">
+                        <div className="flex items-center justify-between gap-2">
+                          <span>{ex.name}</span>
+                          {ex.is_strength_exercise && (
+                            <span className="rounded-full border border-[var(--accent)]/40 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--accent)]">
+                              Erő
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </SwipeRevealRow>
                   </li>
                 ))}
               </ul>
@@ -350,6 +359,28 @@ export default function ExercisesPage() {
                   onChange={(e) => setNewExerciseName(e.target.value)}
                   className="app-input text-sm"
                 />
+                {newExerciseName && (
+                  <label className="mt-2 flex items-center justify-between gap-3 rounded-lg border border-[var(--border)] px-3 py-2 text-sm text-[var(--foreground)]">
+                    <span>Erőgyakorlat (1RM statisztikákhoz)</span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={isStrengthExercise}
+                      onClick={() => setIsStrengthExercise((prev) => !prev)}
+                      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                        isStrengthExercise
+                          ? "bg-[color:color-mix(in_oklab,var(--accent)_70%,transparent)]"
+                          : "bg-[color:color-mix(in_oklab,var(--border)_65%,transparent)]"
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform ${
+                          isStrengthExercise ? "translate-x-5" : "translate-x-1"
+                        }`}
+                      />
+                    </button>
+                  </label>
+                )}
                 {newExerciseName && (
                   <button
                     type="submit"

@@ -8,7 +8,9 @@ from app.schemas.planner import (
     WorkoutPlanCreate,
     WorkoutPlanUpdate,
     PlanDayCreate,
+    PlanDayUpdate,
     PlanExerciseCreate,
+    PlanExerciseUpdate,
 )
 
 
@@ -130,6 +132,22 @@ def get_day_by_id(
     )
 
 
+def update_plan_day(
+    db: Session,
+    *,
+    day: PlanDay,
+    day_in: PlanDayUpdate,
+) -> PlanDay:
+    if day_in.name is not None:
+        day.name = day_in.name
+    if day_in.order_index is not None:
+        day.order_index = day_in.order_index
+
+    db.commit()
+    db.refresh(day)
+    return day
+
+
 # --------- PlanExercise ---------
 
 
@@ -185,6 +203,30 @@ def delete_plan_exercise(db: Session, plan_exercise: PlanExercise):
     """
     db.delete(plan_exercise)
     # A session commit-ot a FastAPI dependency injection rendszere kezeli.
+
+
+def update_plan_exercise(
+    db: Session,
+    *,
+    plan_exercise: PlanExercise,
+    ex_in: PlanExerciseUpdate,
+) -> PlanExercise:
+    if ex_in.exercise_id is not None:
+        plan_exercise.exercise_id = ex_in.exercise_id
+    if ex_in.order_index is not None:
+        plan_exercise.order_index = ex_in.order_index
+    if ex_in.target_sets is not None:
+        plan_exercise.target_sets = ex_in.target_sets
+    if ex_in.target_reps is not None:
+        plan_exercise.target_reps = ex_in.target_reps
+    if ex_in.notes is not None:
+        plan_exercise.notes = ex_in.notes
+    if ex_in.superset_group_id is not None:
+        plan_exercise.superset_group_id = ex_in.superset_group_id
+
+    db.commit()
+    db.refresh(plan_exercise)
+    return plan_exercise
 
 
 def reorder_exercises(db: Session, day_id: int, exercise_ids: List[int]):

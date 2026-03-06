@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, ForeignKey
+from sqlalchemy import Boolean, Column, Integer, String, ForeignKey
 from sqlalchemy.orm import relationship
 
 from app.db.session import Base
@@ -13,6 +13,7 @@ class Exercise(Base):
     user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
 
     muscle_group_id = Column(Integer, ForeignKey("muscle_groups.id"), nullable=False)
+    is_strength_exercise = Column(Boolean, nullable=False, default=False, server_default="0")
 
     # kapcsolat visszafelé
     muscle_group = relationship("MuscleGroup", back_populates="exercises")

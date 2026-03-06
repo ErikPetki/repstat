@@ -38,8 +38,22 @@ class PlanDayCreate(PlanDayBase):
     pass
 
 
+class PlanDayUpdate(BaseModel):
+    name: Optional[str] = None
+    order_index: Optional[int] = None
+
+
 class PlanExerciseCreate(PlanExerciseBase):
     pass
+
+
+class PlanExerciseUpdate(BaseModel):
+    exercise_id: Optional[int] = None
+    order_index: Optional[int] = None
+    target_sets: Optional[int] = None
+    target_reps: Optional[int] = None
+    notes: Optional[str] = None
+    superset_group_id: Optional[int] = None
 
 
 # --------- Read Models ---------

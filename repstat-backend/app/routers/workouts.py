@@ -14,6 +14,7 @@ from app.schemas.workout import (
     WorkoutSessionCreate,
     WorkoutSessionRead,
     WorkoutSetCreate,
+    WorkoutSetUpdate,
     WorkoutSetRead,
 )
 from app.crud import workout as workout_crud
@@ -219,6 +220,9 @@ def get_workout_session_detail(
             "weight": s.weight,
             "reps": s.reps,
             "rir": s.rir,
+            "created_at": s.created_at,
+            "logged_at": s.logged_at,
+            "tempo": s.tempo,
             "notes": s.notes
         })
 
@@ -266,7 +270,7 @@ def delete_workout_session(
 def update_workout_set(
     session_id: int,
     set_id: int,
-    set_in: WorkoutSetCreate,
+    set_in: WorkoutSetUpdate,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):

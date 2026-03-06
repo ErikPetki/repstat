@@ -1,11 +1,14 @@
+from datetime import datetime
 from typing import List, Optional
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
+from app.models.exercise import Exercise
 from app.models.workout import WorkoutSession, WorkoutSet
 from app.schemas.workout import (
     WorkoutSessionCreate,
     WorkoutSetCreate,
+    WorkoutSetUpdate,
 )
 
 
@@ -89,6 +92,9 @@ def create_set(
         weight=set_in.weight,
         reps=set_in.reps,
         rir=set_in.rir,
+        created_at=set_in.created_at or datetime.utcnow(),
+        logged_at=set_in.logged_at or datetime.utcnow(),
+        tempo=set_in.tempo,
         notes=set_in.notes,
     )
     db.add(db_set)
@@ -108,6 +114,32 @@ def get_session_sets(
         .order_by(WorkoutSet.set_index.asc(), WorkoutSet.id.asc())
         .all()
     )
+
+
+def get_user_sets_for_analytics(
+    db: Session,
+    *,
+    user_id: int,
+    exercise_id: int | None = None,
+    include_muscle_group: bool = False,
+) -> list[tuple[WorkoutSet, WorkoutSession]]:
+    load_option = joinedload(WorkoutSet.exercise)
+    if include_muscle_group:
+        load_option = load_option.joinedload(Exercise.muscle_group)
+
+    query = (
+        db.query(WorkoutSet, WorkoutSession)
+        .join(WorkoutSession, WorkoutSet.session_id == WorkoutSession.id)
+        .filter(
+            WorkoutSession.user_id == user_id,
+            WorkoutSet.weight.isnot(None),
+            WorkoutSet.reps.isnot(None),
+        )
+        .options(load_option)
+    )
+    if exercise_id is not None:
+        query = query.filter(WorkoutSet.exercise_id == exercise_id)
+    return query.all()
 
 
 def get_set_by_id(
@@ -131,12 +163,15 @@ def get_set_by_id(
 def update_set(
     db: Session,
     db_set: WorkoutSet,
-    set_in: WorkoutSetCreate,
+    set_in: WorkoutSetUpdate,
 ) -> WorkoutSet:
     db_set.exercise_id = set_in.exercise_id
     db_set.weight = set_in.weight
     db_set.reps = set_in.reps
     db_set.rir = set_in.rir
+    db_set.created_at = set_in.created_at or db_set.created_at or datetime.utcnow()
+    db_set.logged_at = set_in.logged_at or datetime.utcnow()
+    db_set.tempo = set_in.tempo
     db_set.notes = set_in.notes
 
     db.commit()

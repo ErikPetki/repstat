@@ -165,10 +165,13 @@ body {
   will-change: transform;
 }
 
+.planner-item--dragging-active {
+  transition: transform 120ms cubic-bezier(0.2, 0, 0, 1) !important;
+}
+
 .planner-item-dragging {
-  transform: scale(1.01);
-  opacity: 0.72;
-  box-shadow: 0 12px 26px color-mix(in oklab, var(--accent) 20%, transparent);
+  opacity: 0.88;
+  box-shadow: none;
 }
 
 .planner-drop-line {

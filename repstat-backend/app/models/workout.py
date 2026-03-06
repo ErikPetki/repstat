@@ -7,6 +7,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Float,
+    Index,
 )
 from sqlalchemy.orm import relationship
 
@@ -17,12 +18,20 @@ from app.db.session import Base
 
 class WorkoutSession(Base):
     __tablename__ = "workout_sessions"
+    __table_args__ = (
+        Index(
+            "ix_workout_sessions_user_id_session_date_id",
+            "user_id",
+            "session_date",
+            "id",
+        ),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
 
     # Mikor volt az edzés (lehet külön a created_at-től)
-    session_date = Column(DateTime, default=datetime.utcnow)
+    session_date = Column(DateTime, default=datetime.utcnow, index=True)
 
     # Opcionálisan összeköthetjük egy tervvel / nappal
     plan_id = Column(Integer, ForeignKey("workout_plans.id"), nullable=True)
@@ -56,10 +65,14 @@ class WorkoutSession(Base):
 
 class WorkoutSet(Base):
     __tablename__ = "workout_sets"
+    __table_args__ = (
+        Index("ix_workout_sets_exercise_id_logged_at", "exercise_id", "logged_at"),
+        Index("ix_workout_sets_session_id_set_index_id", "session_id", "set_index", "id"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     session_id = Column(Integer, ForeignKey("workout_sessions.id"), nullable=False)
-    exercise_id = Column(Integer, ForeignKey("exercises.id"), nullable=False)
+    exercise_id = Column(Integer, ForeignKey("exercises.id"), nullable=False, index=True)
 
     set_index = Column(Integer, default=1)  # hanyadik sorozat az adott gyakorlatból
     weight = Column(Float, nullable=True)
@@ -67,6 +80,9 @@ class WorkoutSet(Base):
 
     rir = Column(Integer, nullable=True)  # "reps in reserve" – opcionális
     notes = Column(String, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=True)
+    logged_at = Column(DateTime, default=datetime.utcnow, nullable=True, index=True)
+    tempo = Column(String, nullable=True)
 
     session = relationship("WorkoutSession", back_populates="sets")
     exercise = relationship("Exercise")

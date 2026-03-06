@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.db.bootstrap import bootstrap_database
-from app.routers import auth, users, exercises, planner, workouts
+from app.routers import auth, users, exercises, planner, workouts, analytics
 
 app = FastAPI(
     title="RepStat API",
@@ -44,3 +44,4 @@ app.include_router(users.router, prefix="/users", tags=["users"])
 app.include_router(exercises.router, tags=["exercises"])
 app.include_router(planner.router)
 app.include_router(workouts.router)
+app.include_router(analytics.router)

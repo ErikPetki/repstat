@@ -25,6 +25,7 @@ class MuscleGroupRead(MuscleGroupBase):
 class ExerciseBase(BaseModel):
     name: str
     muscle_group_id: int
+    is_strength_exercise: bool = False
 
 
 class ExerciseCreate(ExerciseBase):
@@ -35,4 +36,3 @@ class ExerciseRead(ExerciseBase):
     id: int
 
     model_config = ConfigDict(from_attributes=True)
-

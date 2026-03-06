@@ -21,10 +21,26 @@ def _sqlite_add_column_if_missing(table_name: str, column_sql: str, column_name:
         conn.execute(text(f"ALTER TABLE {table_name} ADD COLUMN {column_sql}"))
 
 
+def _sqlite_create_index_if_missing(table_name: str, index_name: str, columns_sql: str) -> None:
+    inspector = inspect(engine)
+    indexes = {idx["name"] for idx in inspector.get_indexes(table_name)}
+    if index_name in indexes:
+        return
+
+    with engine.begin() as conn:
+        conn.execute(text(f"CREATE INDEX {index_name} ON {table_name} ({columns_sql})"))
+
+
 def seed_initial_data():
     db = SessionLocal()
     try:
         print("Alap adatok ellenőrzése / inicializálása...")
+        strength_exercise_names = {
+            "Fekvenyomás",
+            "Guggolás",
+            "Felhúzás",
+            "Mellről nyomás",
+        }
 
         # 1. Izomcsoportok létrehozása
         muscles = {
@@ -105,11 +121,14 @@ def seed_initial_data():
                     .first()
                 )
                 if existing_exercise:
+                    if ex_name in strength_exercise_names and not existing_exercise.is_strength_exercise:
+                        existing_exercise.is_strength_exercise = True
                     continue
                 exercise = Exercise(
                     name=ex_name,
                     muscle_group_id=muscle_group.id,
                     user_id=None,  # System data
+                    is_strength_exercise=ex_name in strength_exercise_names,
                 )
                 db.add(exercise)
         
@@ -262,7 +281,31 @@ def bootstrap_database() -> None:
 
         _sqlite_add_column_if_missing("muscle_groups", "user_id INTEGER", "user_id")
         _sqlite_add_column_if_missing("exercises", "user_id INTEGER", "user_id")
+        _sqlite_add_column_if_missing("exercises", "is_strength_exercise BOOLEAN DEFAULT 0", "is_strength_exercise")
         _sqlite_add_column_if_missing("workout_plans", "user_id INTEGER", "user_id")
         _sqlite_add_column_if_missing("plan_exercises", "superset_group_id INTEGER", "superset_group_id")
+        _sqlite_add_column_if_missing("workout_sets", "created_at DATETIME", "created_at")
+        _sqlite_add_column_if_missing("workout_sets", "logged_at DATETIME", "logged_at")
+        _sqlite_add_column_if_missing("workout_sets", "tempo VARCHAR", "tempo")
+
+        _sqlite_create_index_if_missing("workout_sets", "ix_workout_sets_exercise_id", "exercise_id")
+        _sqlite_create_index_if_missing("workout_sets", "ix_workout_sets_logged_at", "logged_at")
+        _sqlite_create_index_if_missing(
+            "workout_sets",
+            "ix_workout_sets_exercise_id_logged_at",
+            "exercise_id, logged_at",
+        )
+        _sqlite_create_index_if_missing(
+            "workout_sets",
+            "ix_workout_sets_session_id_set_index_id",
+            "session_id, set_index, id",
+        )
+        _sqlite_create_index_if_missing("workout_sessions", "ix_workout_sessions_user_id", "user_id")
+        _sqlite_create_index_if_missing("workout_sessions", "ix_workout_sessions_session_date", "session_date")
+        _sqlite_create_index_if_missing(
+            "workout_sessions",
+            "ix_workout_sessions_user_id_session_date_id",
+            "user_id, session_date DESC, id DESC",
+        )
 
     seed_initial_data()

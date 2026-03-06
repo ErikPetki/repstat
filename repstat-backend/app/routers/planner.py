@@ -14,8 +14,10 @@ from app.schemas.planner import (
     WorkoutPlanUpdate,
     WorkoutPlanRead,
     PlanDayCreate,
+    PlanDayUpdate,
     PlanDayRead,
     PlanExerciseCreate,
+    PlanExerciseUpdate,
     PlanExerciseRead,
     WorkoutPlanDetail,
     PlanDayWithExercises,
@@ -145,6 +147,34 @@ def list_days_for_plan(
     return planner_crud.get_plan_days(
         db,
         plan=plan,
+    )
+
+
+@router.put(
+    "/days/{day_id}",
+    response_model=PlanDayRead,
+)
+def update_day(
+    day_id: int,
+    day_in: PlanDayUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    day = planner_crud.get_day_by_id(
+        db,
+        user_id=current_user.id,
+        day_id=day_id,
+    )
+    if not day:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Day not found",
+        )
+
+    return planner_crud.update_plan_day(
+        db,
+        day=day,
+        day_in=day_in,
     )
 
 
@@ -386,6 +416,38 @@ def delete_plan_exercise_endpoint(
     planner_crud.delete_plan_exercise(db, db_plan_exercise)
     db.commit()
     return
+
+
+@router.put("/exercises/{plan_exercise_id}", response_model=PlanExerciseRead)
+def update_plan_exercise_endpoint(
+    plan_exercise_id: int,
+    ex_in: PlanExerciseUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    db_plan_exercise = planner_crud.get_plan_exercise_by_id(
+        db, user_id=current_user.id, plan_exercise_id=plan_exercise_id
+    )
+    if not db_plan_exercise:
+        raise HTTPException(status_code=404, detail="Plan exercise not found")
+
+    if ex_in.exercise_id is not None:
+        db_exercise = (
+            db.query(Exercise)
+            .filter(
+                Exercise.id == ex_in.exercise_id,
+                or_(Exercise.user_id == current_user.id, Exercise.user_id.is_(None)),
+            )
+            .first()
+        )
+        if not db_exercise:
+            raise HTTPException(status_code=404, detail="Exercise not found")
+
+    return planner_crud.update_plan_exercise(
+        db,
+        plan_exercise=db_plan_exercise,
+        ex_in=ex_in,
+    )
 
 
 @router.post("/days/{day_id}/exercises/reorder", status_code=status.HTTP_204_NO_CONTENT)

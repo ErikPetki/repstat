@@ -7,10 +7,15 @@ import { usePlannerContext } from "@/contexts/PlannerContext";
 
 interface AppShellProps {
   title?: string;
+  mobileTitle?: string;
   headerActions?: React.ReactNode;
+  mobileHeaderContent?: React.ReactNode;
+  mobileHeaderActions?: React.ReactNode;
+  mobileHeaderPushBehavior?: "always" | "top-only";
   children: React.ReactNode;
   fullBleed?: boolean;
   hideMobileHeader?: boolean;
+  mobileBrandOnly?: boolean;
 }
 
 const AppShellMobileMenuContext = createContext<(() => void) | null>(null);
@@ -28,10 +33,15 @@ export function useAppShellMobileMenu() {
 
 export function AppShell({
   title,
+  mobileTitle,
   headerActions,
+  mobileHeaderContent,
+  mobileHeaderActions,
+  mobileHeaderPushBehavior = "always",
   children,
   fullBleed = false,
   hideMobileHeader = false,
+  mobileBrandOnly = false,
 }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
@@ -45,12 +55,17 @@ export function AppShell({
   const [mobileNavVisible, setMobileNavVisible] = useState(true);
   const [mobileNavRepaintTick, setMobileNavRepaintTick] = useState(0);
   const [mobileNavRenderVersion, setMobileNavRenderVersion] = useState(0);
+  const [measuredMobileHeaderHeight, setMeasuredMobileHeaderHeight] = useState<number | null>(null);
+  const [mobileMainScrollTop, setMobileMainScrollTop] = useState(0);
   const mobileNavShowTimerRef = useRef<number | null>(null);
+  const mobileHeaderRef = useRef<HTMLElement | null>(null);
+  const mainScrollRef = useRef<HTMLElement | null>(null);
   const searchParams = useMemo(() => new URLSearchParams(searchString), [searchString]);
   const plannerQueryId = searchParams.get("id");
   const hasPlannerQueryId = plannerQueryId !== null && plannerQueryId.trim() !== "";
   const isActiveWorkoutRoute = /^\/workout\/\d+$/.test(pathname);
   const showMobileBottomNav = !isActiveWorkoutRoute;
+  const resolvedMobileTitle = mobileTitle ?? title;
 
   useEffect(() => {
     const match = pathname.match(/^\/workout\/(\d+)$/);
@@ -231,7 +246,10 @@ export function AppShell({
 
   const mobileStartWorkoutHref =
     activeWorkoutSessionId !== null ? `/workout/${activeWorkoutSessionId}` : "/workout";
-  const mobileHeaderHeight = "calc(56px + env(safe-area-inset-top))";
+  const mobileBaseHeaderHeight = "calc(56px + env(safe-area-inset-top))";
+  const mobileHeaderHeight = measuredMobileHeaderHeight
+    ? `${Math.round(measuredMobileHeaderHeight)}px`
+    : mobileBaseHeaderHeight;
   const mobileBottomNavMinHeight = "calc(56px + env(safe-area-inset-bottom))";
   const mobileGlassOverlayStyle = {
     backgroundColor: "transparent",
@@ -269,6 +287,47 @@ export function AppShell({
       }
     };
   }, [hideMobileBottomNav]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const headerEl = mobileHeaderRef.current;
+    if (!headerEl) return;
+
+    const update = () => {
+      const next = Math.round(headerEl.getBoundingClientRect().height);
+      setMeasuredMobileHeaderHeight((prev) => (prev === next ? prev : next));
+    };
+
+    update();
+    const observer = new ResizeObserver(() => update());
+    observer.observe(headerEl);
+    window.addEventListener("resize", update);
+
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", update);
+    };
+  }, [hideMobileHeader, mobileBrandOnly, mobileHeaderContent, resolvedMobileTitle]);
+
+  useEffect(() => {
+    const mainEl = mainScrollRef.current;
+    if (!mainEl) return;
+
+    let rafId = 0;
+    const update = () => {
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        setMobileMainScrollTop(mainEl.scrollTop);
+      });
+    };
+
+    update();
+    mainEl.addEventListener("scroll", update, { passive: true });
+    return () => {
+      cancelAnimationFrame(rafId);
+      mainEl.removeEventListener("scroll", update);
+    };
+  }, [pathname, searchString]);
 
   const mobileItemClasses = (active: boolean) =>
     `h-12 rounded-xl flex items-center justify-center transition-all duration-300 ease-out active:scale-95 ${
@@ -361,6 +420,13 @@ export function AppShell({
       </nav>
     ) : null;
 
+  const shouldPushByTopRule = mobileHeaderPushBehavior === "always" || mobileMainScrollTop <= 32;
+  const mobileMainPaddingTop = !hideMobileHeader
+    ? shouldPushByTopRule
+      ? mobileHeaderHeight
+      : mobileBaseHeaderHeight
+    : undefined;
+
   return (
     <AppShellMobileMenuContext.Provider value={openMobileMenu}>
       <div className="h-lvh md:min-h-screen bg-[var(--background)] text-slate-900 dark:text-slate-50 flex overflow-hidden">
@@ -387,26 +453,45 @@ export function AppShell({
       <div className="flex-1 flex flex-col h-full min-h-0 overflow-hidden relative">
         {!hideMobileHeader && (
           <header
+            ref={mobileHeaderRef}
             className="md:hidden fixed top-0 left-0 right-0 flex-shrink-0 z-30 isolate"
             style={{
               paddingTop: "env(safe-area-inset-top)",
-              minHeight: mobileHeaderHeight,
+              minHeight: "calc(56px + env(safe-area-inset-top))",
             }}
           >
             <div
               className="absolute inset-0"
               style={mobileGlassOverlayStyle}
             />
-            <div className="relative flex min-h-[56px] items-center justify-between px-4">
-              <div className="flex items-center gap-3">
-                <span className="text-lg font-black uppercase tracking-[0.14em] text-[var(--accent)]">RepStat</span>
-                {title && <h1 className="text-base font-semibold text-[var(--foreground)]">{title}</h1>}
+            {mobileBrandOnly ? (
+              <div className="relative flex min-h-[56px] items-center justify-center px-4">
+                <span className="text-[clamp(1.55rem,6.3vw,2rem)] leading-none font-black uppercase tracking-[0.18em] text-[var(--accent)]">
+                  REPSTAT
+                </span>
               </div>
+            ) : (
+              <div className="relative">
+                <div className="flex min-h-[56px] items-center justify-between px-4">
+                  <div className="flex items-center gap-3">
+                    <span className="text-lg font-black uppercase tracking-[0.14em] text-[var(--accent)]">RepStat</span>
+                    {resolvedMobileTitle && <h1 className="text-base font-semibold text-[var(--foreground)]">{resolvedMobileTitle}</h1>}
+                  </div>
 
-              <button onClick={handleLogout} className="app-btn-secondary text-xs px-2.5 py-1.5 hidden sm:inline-flex items-center">
-                Kijelentkezés
-              </button>
-            </div>
+                  <div className="flex items-center gap-2">
+                    {mobileHeaderActions}
+                    <button onClick={handleLogout} className="app-btn-secondary text-xs px-2.5 py-1.5 hidden sm:inline-flex items-center">
+                      Kijelentkezés
+                    </button>
+                  </div>
+                </div>
+                {mobileHeaderContent && (
+                  <div className="px-4 py-2">
+                    {mobileHeaderContent}
+                  </div>
+                )}
+              </div>
+            )}
           </header>
         )}
         {mobileInputFocused && (
@@ -424,12 +509,12 @@ export function AppShell({
         )}
 
         <main
+          ref={mainScrollRef}
           key={pathname + searchString}
           className={`flex-1 min-h-0 w-full overflow-y-auto overscroll-contain ${
             showMobileBottomNav ? "pb-[calc(56px+env(safe-area-inset-bottom))] md:pb-0" : ""
-          } ${
-            !hideMobileHeader ? "pt-[calc(56px+env(safe-area-inset-top))] md:pt-0" : ""
-          }`}
+          } md:pt-0`}
+          style={mobileMainPaddingTop ? { paddingTop: mobileMainPaddingTop } : undefined}
         >
           {fullBleed ? (
             <div className="h-full w-full animate-in fade-in slide-in-from-bottom-4 duration-300">
