@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { SectionState } from "@/components/statistics/SectionState";
 
 interface AnalyticsListPanelProps {
-  title: string;
+  title?: string;
   emptyMessage: string;
   hasItems: boolean;
   showTopBorder?: boolean;
@@ -30,7 +30,7 @@ export function AnalyticsListPanel({
 }: AnalyticsListPanelProps) {
   return (
     <section className={`space-y-3 ${showTopBorder ? "border-t border-[var(--border)] pt-3" : ""}`}>
-      <h2 className="text-sm font-semibold text-[var(--foreground)]">{title}</h2>
+      {title ? <h2 className="text-sm font-semibold text-[var(--foreground)]">{title}</h2> : null}
       <SectionState
         loading={loading}
         error={error}

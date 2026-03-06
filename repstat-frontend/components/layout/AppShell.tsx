@@ -1,7 +1,8 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { API_URL, clearToken } from "@/lib/api";
 import { usePlannerContext } from "@/contexts/PlannerContext";
 
@@ -12,6 +13,7 @@ interface AppShellProps {
   mobileHeaderContent?: React.ReactNode;
   mobileHeaderActions?: React.ReactNode;
   mobileHeaderPushBehavior?: "always" | "top-only";
+  disableRouteTransition?: boolean;
   children: React.ReactNode;
   fullBleed?: boolean;
   hideMobileHeader?: boolean;
@@ -19,6 +21,26 @@ interface AppShellProps {
 }
 
 const AppShellMobileMenuContext = createContext<(() => void) | null>(null);
+const MOBILE_SWIPE_NAV_ORDER = ["/statistics", "/planner", "/workout", "/history", "/settings"] as const;
+
+function normalizeSwipePath(pathname: string): (typeof MOBILE_SWIPE_NAV_ORDER)[number] | null {
+  if (pathname.startsWith("/statistics")) return "/statistics";
+  if (pathname.startsWith("/planner")) return "/planner";
+  if (pathname.startsWith("/workout")) return "/workout";
+  if (pathname.startsWith("/history")) return "/history";
+  if (pathname.startsWith("/settings")) return "/settings";
+  return null;
+}
+
+function getSwipeTargetHref(pathname: string, step: 1 | -1): string | null {
+  const normalized = normalizeSwipePath(pathname);
+  if (!normalized) return null;
+  const index = MOBILE_SWIPE_NAV_ORDER.indexOf(normalized);
+  if (index < 0) return null;
+  const nextIndex = index + step;
+  if (nextIndex < 0 || nextIndex >= MOBILE_SWIPE_NAV_ORDER.length) return null;
+  return MOBILE_SWIPE_NAV_ORDER[nextIndex];
+}
 
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -38,6 +60,7 @@ export function AppShell({
   mobileHeaderContent,
   mobileHeaderActions,
   mobileHeaderPushBehavior = "always",
+  disableRouteTransition = false,
   children,
   fullBleed = false,
   hideMobileHeader = false,
@@ -45,19 +68,24 @@ export function AppShell({
 }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const reduceMotion = useReducedMotion();
   const [searchString, setSearchString] = useState(() =>
     typeof window !== "undefined" ? window.location.search : ""
   );
   const { plans } = usePlannerContext();
   const openMobileMenu = useMemo(() => null, []);
+  const swipeStateRef = useRef({
+    active: false,
+    triggered: false,
+    startX: 0,
+    startY: 0,
+    lastX: 0,
+    lastY: 0,
+  });
   const [mobileInputFocused, setMobileInputFocused] = useState(false);
   const [mobileViewportBottomInset, setMobileViewportBottomInset] = useState(0);
-  const [mobileNavVisible, setMobileNavVisible] = useState(true);
-  const [mobileNavRepaintTick, setMobileNavRepaintTick] = useState(0);
-  const [mobileNavRenderVersion, setMobileNavRenderVersion] = useState(0);
   const [measuredMobileHeaderHeight, setMeasuredMobileHeaderHeight] = useState<number | null>(null);
   const [mobileMainScrollTop, setMobileMainScrollTop] = useState(0);
-  const mobileNavShowTimerRef = useRef<number | null>(null);
   const mobileHeaderRef = useRef<HTMLElement | null>(null);
   const mainScrollRef = useRef<HTMLElement | null>(null);
   const searchParams = useMemo(() => new URLSearchParams(searchString), [searchString]);
@@ -161,13 +189,13 @@ export function AppShell({
     return Number.isNaN(parsed) ? null : parsed;
   }, [pathname]);
 
-  function handleNavClick(href: string) {
+  const handleNavClick = useCallback((href: string) => {
     if (typeof window !== "undefined") {
       const queryStart = href.indexOf("?");
       setSearchString(queryStart >= 0 ? href.slice(queryStart) : "");
     }
     router.push(href);
-  }
+  }, [router]);
 
   async function handleLogout() {
     try {
@@ -258,35 +286,99 @@ export function AppShell({
   } as const;
   const isKeyboardLikelyOpen = mobileViewportBottomInset > 80;
   const hideMobileBottomNav = mobileInputFocused || isKeyboardLikelyOpen;
+  const mobileNavVisible = !hideMobileBottomNav;
+
+  useEffect(() => {
+    const current = normalizeSwipePath(pathname);
+    if (!current) return;
+    const index = MOBILE_SWIPE_NAV_ORDER.indexOf(current);
+    if (index < 0) return;
+    const prev = MOBILE_SWIPE_NAV_ORDER[index - 1];
+    const next = MOBILE_SWIPE_NAV_ORDER[index + 1];
+    if (prev) router.prefetch(prev);
+    if (next) router.prefetch(next);
+  }, [pathname, router]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
+    if (!showMobileBottomNav || hideMobileBottomNav) return;
 
-    if (mobileNavShowTimerRef.current !== null) {
-      window.clearTimeout(mobileNavShowTimerRef.current);
-      mobileNavShowTimerRef.current = null;
-    }
+    const canNavigateBySwipeStep = (step: 1 | -1) => {
+      if (!pathname.startsWith("/settings")) return true;
+      if (step !== -1) return true;
+      return document.body.dataset.settingsInnerTab === "account";
+    };
 
-    if (hideMobileBottomNav) {
-      mobileNavShowTimerRef.current = window.setTimeout(() => {
-        setMobileNavVisible(false);
-      }, 0);
-      return;
-    }
+    const onTouchStart = (event: TouchEvent) => {
+      if (!window.matchMedia("(max-width: 767px)").matches) return;
+      if (event.touches.length !== 1) return;
+      if (isEditableTarget(event.target)) return;
 
-    mobileNavShowTimerRef.current = window.setTimeout(() => {
-      setMobileNavVisible(true);
-      setMobileNavRenderVersion((prev) => prev + 1);
-      setMobileNavRepaintTick((prev) => prev + 1);
-    }, 90);
+      const touch = event.touches[0];
+      swipeStateRef.current = {
+        active: true,
+        triggered: false,
+        startX: touch.clientX,
+        startY: touch.clientY,
+        lastX: touch.clientX,
+        lastY: touch.clientY,
+      };
+    };
+
+    const onTouchMove = (event: TouchEvent) => {
+      if (!swipeStateRef.current.active) return;
+      if (event.touches.length !== 1) return;
+      const touch = event.touches[0];
+      swipeStateRef.current.lastX = touch.clientX;
+      swipeStateRef.current.lastY = touch.clientY;
+
+      const deltaX = swipeStateRef.current.lastX - swipeStateRef.current.startX;
+      const deltaY = swipeStateRef.current.lastY - swipeStateRef.current.startY;
+      const absX = Math.abs(deltaX);
+      const absY = Math.abs(deltaY);
+      const isHorizontal = absX > absY * 1.2;
+      if (!isHorizontal || absX < 48 || swipeStateRef.current.triggered) return;
+
+      const step: 1 | -1 = deltaX < 0 ? 1 : -1;
+      if (!canNavigateBySwipeStep(step)) return;
+
+      swipeStateRef.current.triggered = true;
+      swipeStateRef.current.active = false;
+      const targetHref = getSwipeTargetHref(pathname, step);
+      if (!targetHref || targetHref === pathname) return;
+      handleNavClick(targetHref);
+    };
+
+    const commitSwipe = () => {
+      if (!swipeStateRef.current.active) return;
+      swipeStateRef.current.active = false;
+
+      const deltaX = swipeStateRef.current.lastX - swipeStateRef.current.startX;
+      const deltaY = swipeStateRef.current.lastY - swipeStateRef.current.startY;
+      const absX = Math.abs(deltaX);
+      const absY = Math.abs(deltaY);
+      const isHorizontal = absX > absY * 1.2;
+      if (!isHorizontal || absX < 56 || swipeStateRef.current.triggered) return;
+
+      const step: 1 | -1 = deltaX < 0 ? 1 : -1;
+      if (!canNavigateBySwipeStep(step)) return;
+      const targetHref = getSwipeTargetHref(pathname, step);
+      if (!targetHref || targetHref === pathname) return;
+      handleNavClick(targetHref);
+    };
+
+    window.addEventListener("touchstart", onTouchStart, { passive: true });
+    window.addEventListener("touchmove", onTouchMove, { passive: true });
+    window.addEventListener("touchend", commitSwipe, { passive: true });
+    window.addEventListener("touchcancel", commitSwipe, { passive: true });
 
     return () => {
-      if (mobileNavShowTimerRef.current !== null) {
-        window.clearTimeout(mobileNavShowTimerRef.current);
-        mobileNavShowTimerRef.current = null;
-      }
+      window.removeEventListener("touchstart", onTouchStart);
+      window.removeEventListener("touchmove", onTouchMove);
+      window.removeEventListener("touchend", commitSwipe);
+      window.removeEventListener("touchcancel", commitSwipe);
     };
-  }, [hideMobileBottomNav]);
+  }, [pathname, showMobileBottomNav, hideMobileBottomNav, handleNavClick]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -339,13 +431,11 @@ export function AppShell({
   const mobileBottomNav =
     showMobileBottomNav ? (
       <nav
-        key={mobileNavRenderVersion}
-        className={`md:hidden absolute inset-x-0 bottom-0 z-30 isolate ${
-          mobileNavVisible ? "block pointer-events-auto" : "hidden pointer-events-none"
+        className={`md:hidden absolute inset-x-0 bottom-0 z-30 isolate transition-all duration-200 ease-out ${
+          mobileNavVisible ? "opacity-100 translate-y-0 pointer-events-auto" : "opacity-0 translate-y-2 pointer-events-none"
         }`}
         style={{
           minHeight: mobileBottomNavMinHeight,
-          transform: mobileNavRepaintTick % 2 === 0 ? "translateZ(0)" : "translate3d(0,0,0)",
         }}
       >
         <div
@@ -426,6 +516,10 @@ export function AppShell({
       ? mobileHeaderHeight
       : mobileBaseHeaderHeight
     : undefined;
+  const routeKey = pathname + searchString;
+  const pageTransition = reduceMotion
+    ? { duration: 0.01 }
+    : { duration: 0.14, ease: [0.2, 0.8, 0.2, 1] };
 
   return (
     <AppShellMobileMenuContext.Provider value={openMobileMenu}>
@@ -510,26 +604,57 @@ export function AppShell({
 
         <main
           ref={mainScrollRef}
-          key={pathname + searchString}
           className={`flex-1 min-h-0 w-full overflow-y-auto overscroll-contain ${
             showMobileBottomNav ? "pb-[calc(56px+env(safe-area-inset-bottom))] md:pb-0" : ""
           } md:pt-0`}
           style={mobileMainPaddingTop ? { paddingTop: mobileMainPaddingTop } : undefined}
         >
-          {fullBleed ? (
-            <div className="h-full w-full animate-in fade-in slide-in-from-bottom-4 duration-300">
-              {children}
-            </div>
+          {disableRouteTransition ? (
+            fullBleed ? (
+              <div className="h-full w-full">{children}</div>
+            ) : (
+              <div className="max-w-6xl mx-auto px-4 md:px-7 py-5 md:py-7">
+                {title && (
+                  <div className="hidden md:flex items-center justify-between gap-4 mb-7">
+                    <h1 className="text-3xl font-bold tracking-tight text-[var(--foreground)]">{title}</h1>
+                    {headerActions}
+                  </div>
+                )}
+                {children}
+              </div>
+            )
           ) : (
-            <div className="max-w-6xl mx-auto px-4 md:px-7 py-5 md:py-7 animate-in fade-in slide-in-from-bottom-4 duration-300">
-              {title && (
-                <div className="hidden md:flex items-center justify-between gap-4 mb-7">
-                  <h1 className="text-3xl font-bold tracking-tight text-[var(--foreground)]">{title}</h1>
-                  {headerActions}
-                </div>
+            <AnimatePresence mode="sync">
+              {fullBleed ? (
+                <motion.div
+                  key={routeKey}
+                  className="h-full w-full"
+                  initial={reduceMotion ? undefined : { opacity: 0, y: 10 }}
+                  animate={reduceMotion ? undefined : { opacity: 1, y: 0 }}
+                  exit={reduceMotion ? undefined : { opacity: 0, y: -8 }}
+                  transition={pageTransition}
+                >
+                  {children}
+                </motion.div>
+              ) : (
+                <motion.div
+                  key={routeKey}
+                  className="max-w-6xl mx-auto px-4 md:px-7 py-5 md:py-7"
+                  initial={reduceMotion ? undefined : { opacity: 0, y: 10 }}
+                  animate={reduceMotion ? undefined : { opacity: 1, y: 0 }}
+                  exit={reduceMotion ? undefined : { opacity: 0, y: -8 }}
+                  transition={pageTransition}
+                >
+                  {title && (
+                    <div className="hidden md:flex items-center justify-between gap-4 mb-7">
+                      <h1 className="text-3xl font-bold tracking-tight text-[var(--foreground)]">{title}</h1>
+                      {headerActions}
+                    </div>
+                  )}
+                  {children}
+                </motion.div>
               )}
-              {children}
-            </div>
+            </AnimatePresence>
           )}
         </main>
         {mobileBottomNav}

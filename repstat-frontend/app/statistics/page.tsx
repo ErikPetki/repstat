@@ -6,7 +6,6 @@ import { fetchOneRM, fetchPR, fetchTrend, fetchWeeklyVolume } from "@/lib/analyt
 import type { OneRMResponse, PRResponse, TrendResponse, WeeklyVolumeResponse } from "@/lib/analytics/types";
 import { StatsFilterBar } from "@/components/statistics/StatsFilterBar";
 import { useStatsFilters } from "@/lib/analytics/useStatsFilters";
-import { PRCards } from "@/components/statistics/PRCards";
 import { AnalyticsListPanel } from "@/components/statistics/AnalyticsListPanel";
 import { TrendChart } from "@/components/statistics/TrendChart";
 import { WeeklyVolumeSection } from "@/components/statistics/WeeklyVolumeSection";
@@ -35,7 +34,7 @@ export default function StatisticsPage() {
   const [trendLoadError, setTrendLoadError] = useState<string | null>(null);
   const [oneRMLoadError, setOneRMLoadError] = useState<string | null>(null);
   const [exerciseOptions, setExerciseOptions] = useState<
-    Array<{ id: number; name: string; is_strength_exercise: boolean }>
+    Array<{ id: number; name: string; is_strength_exercise: boolean; muscle_group_id: number }>
   >([]);
   const [showAllPR, setShowAllPR] = useState(false);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
@@ -89,10 +88,13 @@ export default function StatisticsPage() {
             pointsLimit: 24,
             limit: 4,
           }),
-          apiFetch<Array<{ id: number; name: string; is_strength_exercise: boolean }>>("/exercises", {
+          apiFetch<Array<{ id: number; name: string; is_strength_exercise: boolean; muscle_group_id: number }>>(
+            "/exercises",
+            {
             auth: true,
             cache: "no-store",
-          }),
+            }
+          ),
         ]);
 
         if (!isMounted) return;
@@ -187,6 +189,14 @@ export default function StatisticsPage() {
     () => trendRows.filter((row) => row.isStrengthExercise),
     [trendRows]
   );
+  const focusRows = useMemo(() => sortedPRRows.slice(0, 3), [sortedPRRows]);
+  const averageStrengthDelta = useMemo(() => {
+    const deltas = strengthTrendRows
+      .map((row) => row.delta)
+      .filter((delta): delta is number => delta !== null);
+    if (deltas.length === 0) return null;
+    return deltas.reduce((sum, value) => sum + value, 0) / deltas.length;
+  }, [strengthTrendRows]);
 
   function handleGlobalRetry() {
     setReloadToken((prev) => prev + 1);
@@ -257,6 +267,14 @@ export default function StatisticsPage() {
     onExerciseChange: setExerciseId,
     onReset: resetFilters,
   } as const;
+  const exerciseMuscleGroupById = useMemo(
+    () =>
+      exerciseOptions.reduce<Record<number, number>>((acc, item) => {
+        acc[item.id] = item.muscle_group_id;
+        return acc;
+      }, {}),
+    [exerciseOptions]
+  );
 
   return (
     <AppShell
@@ -332,19 +350,109 @@ export default function StatisticsPage() {
 
         {activeTab === "overview" && (
           <>
-            <PRCards
-              trackedExercises={summary.trackedExercises}
-              strongest1RM={summary.strongest1RM}
-              peakMaxReps={summary.peakMaxReps}
-              peakVolume={summary.peakVolume}
-              totalWeeklyExerciseVolume={summary.totalWeeklyExerciseVolume}
-              activeMuscleGroups={summary.activeMuscleGroups}
-              nonStrengthMode={selectedExerciseIsNonStrength}
-              loading={loading}
-            />
+            <section className="grid grid-cols-2 gap-3">
+              <div className="rounded-xl border border-[var(--border)] p-3">
+                <p className="text-xs app-muted">Heti össz-volume</p>
+                <p className="text-lg font-semibold text-[var(--foreground)]">
+                  {Math.round(summary.totalWeeklyExerciseVolume).toLocaleString("hu-HU")} kg
+                </p>
+              </div>
+              <div className="rounded-xl border border-[var(--border)] p-3">
+                <p className="text-xs app-muted">Erő trend átlag</p>
+                <p
+                  className={`text-lg font-semibold ${
+                    (averageStrengthDelta ?? 0) > 0
+                      ? "text-emerald-400"
+                      : (averageStrengthDelta ?? 0) < 0
+                      ? "text-red-400"
+                      : "text-[var(--foreground)]"
+                  }`}
+                >
+                  {averageStrengthDelta === null
+                    ? "n/a"
+                    : `${averageStrengthDelta >= 0 ? "+" : ""}${averageStrengthDelta.toFixed(1)} kg`}
+                </p>
+              </div>
+            </section>
+
+            <p className="text-xs app-muted">
+              Követett gyakorlatok: {summary.trackedExercises} • Aktív izomcsoportok: {summary.activeMuscleGroups} •
+              Legjobb becsült 1RM: {Math.round(summary.strongest1RM).toLocaleString("hu-HU")} kg
+            </p>
 
             <AnalyticsListPanel
+              title="Fókusz gyakorlatok"
+              emptyMessage="Nincs adat a kiválasztott időszakban."
+              hasItems={focusRows.length > 0}
+              loading={loading}
+              error={error}
+              onRetry={handleGlobalRetry}
+              emptyActionLabel="Szűrők alaphelyzetbe"
+              onEmptyAction={resetFilters}
+            >
+              <div className="space-y-3">
+                <div className="divide-y divide-[var(--border)]">
+                  {focusRows.map((row) => (
+                    <div
+                      key={row.exercise_id}
+                      className={`py-3 flex items-center gap-3 ${
+                        row.is_strength_exercise ? "justify-between" : "justify-start"
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-[var(--foreground)] truncate">
+                          {row.exercise_name ?? `Gyakorlat #${row.exercise_id}`}
+                        </p>
+                        <p className="text-xs app-muted">
+                          {row.is_strength_exercise ? `Max súly: ${row.heaviest_weight} kg • ` : ""}
+                          Max ismétlés: {row.max_reps} • Max volume:{" "}
+                          {Math.round(row.best_volume).toLocaleString("hu-HU")} kg
+                        </p>
+                      </div>
+                      {row.is_strength_exercise && row.best_estimated_1rm !== null && (
+                        <p className="text-sm font-semibold text-[var(--foreground)] whitespace-nowrap">
+                          {Math.round(row.best_estimated_1rm).toLocaleString("hu-HU")} kg
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </AnalyticsListPanel>
+
+            <AnalyticsListPanel
+              title="Fő trend"
+              emptyMessage="Nincs trend adat a kiválasztott időszakban."
+              hasItems={trendRows.length > 0}
+              loading={loading}
+              error={error}
+              onRetry={handleGlobalRetry}
+              emptyActionLabel="Szűrők alaphelyzetbe"
+              onEmptyAction={resetFilters}
+            >
+              <div className="space-y-3">
+                <TrendChart rows={trendRows} />
+                {trendLoadError && <p className="text-xs text-red-400">{trendLoadError}</p>}
+                {trendData.next_cursor_token && (
+                  <button
+                    type="button"
+                    onClick={handleTrendLoadMore}
+                    disabled={trendLoadingMore}
+                    className="w-full rounded-lg border border-[var(--border)] px-3 py-2 text-sm font-semibold text-[var(--foreground)] disabled:opacity-50"
+                  >
+                    {trendLoadingMore ? "Betöltés..." : "További trendek betöltése"}
+                  </button>
+                )}
+              </div>
+            </AnalyticsListPanel>
+          </>
+        )}
+
+        {activeTab === "strength" && (
+          <>
+            <AnalyticsListPanel
               title="PR összefoglaló"
+              showTopBorder={false}
               emptyMessage="Nincs adat a kiválasztott időszakban."
               hasItems={topPRRows.length > 0}
               loading={loading}
@@ -392,36 +500,6 @@ export default function StatisticsPage() {
               </div>
             </AnalyticsListPanel>
 
-            <AnalyticsListPanel
-              title="Fő trend"
-              emptyMessage="Nincs trend adat a kiválasztott időszakban."
-              hasItems={trendRows.length > 0}
-              loading={loading}
-              error={error}
-              onRetry={handleGlobalRetry}
-              emptyActionLabel="Szűrők alaphelyzetbe"
-              onEmptyAction={resetFilters}
-            >
-              <div className="space-y-3">
-                <TrendChart rows={trendRows} />
-                {trendLoadError && <p className="text-xs text-red-400">{trendLoadError}</p>}
-                {trendData.next_cursor_token && (
-                  <button
-                    type="button"
-                    onClick={handleTrendLoadMore}
-                    disabled={trendLoadingMore}
-                    className="w-full rounded-lg border border-[var(--border)] px-3 py-2 text-sm font-semibold text-[var(--foreground)] disabled:opacity-50"
-                  >
-                    {trendLoadingMore ? "Betöltés..." : "További trendek betöltése"}
-                  </button>
-                )}
-              </div>
-            </AnalyticsListPanel>
-          </>
-        )}
-
-        {activeTab === "strength" && (
-          <>
             <AnalyticsListPanel
               title="1RM idősor"
               showTopBorder={false}
@@ -496,7 +574,7 @@ export default function StatisticsPage() {
 
         {activeTab === "volume" && (
           <AnalyticsListPanel
-            title="Heti volumen"
+            title=""
             showTopBorder={false}
             emptyMessage="Nincs heti volumen adat."
             hasItems={
@@ -509,7 +587,7 @@ export default function StatisticsPage() {
             emptyActionLabel="Szűrők alaphelyzetbe"
             onEmptyAction={resetFilters}
           >
-            <WeeklyVolumeSection data={weeklyVolumeData} />
+            <WeeklyVolumeSection data={weeklyVolumeData} exerciseMuscleGroupById={exerciseMuscleGroupById} />
           </AnalyticsListPanel>
         )}
       </div>

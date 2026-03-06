@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api";
 import { AppShell } from "@/components/layout/AppShell";
@@ -11,6 +11,7 @@ interface WorkoutSession {
 
 export default function WorkoutStartPage() {
   const router = useRouter();
+  const [isMounted, setIsMounted] = useState(false);
   const [activeWorkoutSessionId] = useState<number | null>(() => {
     if (typeof window === "undefined") return null;
     const inProgress = localStorage.getItem("repstat_active_workout_in_progress") === "1";
@@ -19,6 +20,11 @@ export default function WorkoutStartPage() {
     const parsed = Number(stored);
     return Number.isNaN(parsed) ? null : parsed;
   });
+
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setIsMounted(true));
+    return () => cancelAnimationFrame(id);
+  }, []);
 
   const startEmptyWorkout = async () => {
     try {
@@ -37,8 +43,12 @@ export default function WorkoutStartPage() {
   };
 
   return (
-    <AppShell title="Edzés Indítása" mobileBrandOnly>
-      <div className="space-y-4 max-w-xl mx-auto pb-20 md:pb-0">
+    <AppShell title="Edzés Indítása" mobileBrandOnly disableRouteTransition>
+      <div
+        className={`space-y-4 max-w-xl mx-auto pb-20 md:pb-0 transition-all duration-300 ease-out ${
+          isMounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-2"
+        }`}
+      >
         {activeWorkoutSessionId !== null && (
           <button
             onClick={() => router.push(`/workout/${activeWorkoutSessionId}`)}
@@ -55,13 +65,23 @@ export default function WorkoutStartPage() {
         </button>
       </div>
 
-      <div className="md:hidden fixed left-4 right-4 z-30" style={{ bottom: "calc(56px + env(safe-area-inset-bottom) + 10px)" }}>
-        <button
-          onClick={startEmptyWorkout}
-          className="w-full py-3 app-btn-primary text-base"
+      <div
+        className="md:hidden fixed left-4 right-4 z-30"
+        style={{ bottom: "calc(56px + env(safe-area-inset-bottom) + 10px)" }}
+        aria-hidden={!isMounted}
+      >
+        <div
+          className={`transition-all duration-300 ease-out ${
+            isMounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-3"
+          }`}
         >
-          Gyors indítás
-        </button>
+          <button
+            onClick={startEmptyWorkout}
+            className="w-full py-3 app-btn-primary text-base"
+          >
+            Gyors indítás
+          </button>
+        </div>
       </div>
     </AppShell>
   );
