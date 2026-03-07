@@ -1,8 +1,9 @@
 "use client";
 
 import { AppShell } from "@/components/layout/AppShell";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { API_URL, clearToken } from "@/lib/api";
 import { useTheme } from "next-themes";
+import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -101,10 +102,10 @@ const SETTINGS_TABS: Array<{ id: SettingsTabId; label: string; icon: ReactNode }
 const TAB_ORDER: SettingsTabId[] = SETTINGS_TABS.map((tab) => tab.id);
 
 export default function SettingsPage() {
+  const router = useRouter();
   const { theme, resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   const [activeTab, setActiveTab] = useState<SettingsTabId>("account");
-  const reduceMotion = useReducedMotion();
   const swipeStateRef = useRef({
     active: false,
     startX: 0,
@@ -118,6 +119,20 @@ export default function SettingsPage() {
     const id = window.requestAnimationFrame(() => setMounted(true));
     return () => window.cancelAnimationFrame(id);
   }, []);
+
+  async function handleLogout() {
+    try {
+      await fetch(`${API_URL}/auth/logout`, {
+        method: "POST",
+        credentials: "include",
+      });
+    } catch (error) {
+      console.error(error);
+    }
+
+    clearToken();
+    router.push("/login");
+  }
 
   function changeTab(nextTab: SettingsTabId) {
     if (nextTab === activeTab) return;
@@ -341,8 +356,22 @@ export default function SettingsPage() {
     }
   }
 
-    return (
-    <AppShell title="Beállítások">
+  return (
+    <AppShell
+      title="Beállítások"
+      mobileHeaderActions={
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="p-2 -mr-2 app-muted hover:text-[var(--foreground)] transition-colors"
+          aria-label="Kijelentkezés"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-6 h-6">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15M12 9l-3 3m0 0 3 3m-3-3h12.75" />
+          </svg>
+        </button>
+      }
+    >
       <div
         className="space-y-5 max-w-2xl"
       >
@@ -370,17 +399,7 @@ export default function SettingsPage() {
           </div>
         </nav>
 
-        <AnimatePresence initial={false} mode="wait">
-          <motion.div
-            key={activeTab}
-            initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
-            animate={reduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
-            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
-            transition={{ duration: reduceMotion ? 0.04 : 0.14, ease: [0.2, 0.8, 0.2, 1] }}
-          >
-            {renderTabContent()}
-          </motion.div>
-        </AnimatePresence>
+        {renderTabContent()}
       </div>
     </AppShell>
   );

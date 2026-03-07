@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+import random
 
 from sqlalchemy.orm import Session, selectinload
 
@@ -36,12 +37,26 @@ def seed_demo_history_for_user(db: Session, user_id: int) -> int:
     if not day_templates:
         return 0
 
-    count = max(1, min(int(settings.DEMO_HISTORY_WORKOUT_COUNT), 30))
+    # Limit feloldása 30-ról 1000-re
+    count = max(1, min(int(settings.DEMO_HISTORY_WORKOUT_COUNT), 1000))
     now = datetime.utcnow()
+
+    # Véletlenszerű napok generálása (hogy ne mindig minden 2. nap legyen)
+    # Átlagosan 2.5 naponta edzés, kis szórással
+    max_days_back = int(count * 2.5) + 10
+    days_ago_list = sorted(random.sample(range(1, max_days_back), count), reverse=True)
 
     for i in range(count):
         day, exercises = day_templates[i % len(day_templates)]
-        session_date = now - timedelta(days=(count - i) * 2)
+        
+        # Véletlenszerű dátum és időpont (06:00 - 21:59 között)
+        days_ago = days_ago_list[i]
+        session_date = (now - timedelta(days=days_ago)).replace(
+            hour=random.randint(6, 21), 
+            minute=random.randint(0, 59),
+            second=0, 
+            microsecond=0
+        )
 
         session = WorkoutSession(
             user_id=user_id,

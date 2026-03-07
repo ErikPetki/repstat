@@ -1,36 +1,21 @@
 "use client";
 
-import { useEffect, useState, FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import { useState, FormEvent } from "react";
 import { apiFetch } from "@/lib/api";
 import { AppShell } from "@/components/layout/AppShell";
 import { PlannerExercisesTabs } from "@/components/layout/PlannerExercisesTabs";
 import { SwipeRevealRow } from "@/components/ui/SwipeRevealRow";
-
-interface MuscleGroup {
-  id: number;
-  name: string;
-}
-
-interface Exercise {
-  id: number;
-  name: string;
-  muscle_group_id: number;
-  is_strength_exercise: boolean;
-}
+import { usePlannerContext, MuscleGroup, Exercise } from "@/contexts/PlannerContext";
 
 export default function ExercisesPage() {
-  const router = useRouter();
-
-  const [muscleGroups, setMuscleGroups] = useState<MuscleGroup[]>([]);
-  const [exercises, setExercises] = useState<Exercise[]>([]);
+  const { exercises, muscleGroups, refreshExercises, loading } = usePlannerContext();
 
   const [newGroupName, setNewGroupName] = useState("");
   const [newExerciseName, setNewExerciseName] = useState("");
   const [selectedMuscleGroupId, setSelectedMuscleGroupId] = useState<number | null>(null);
   const [isStrengthExercise, setIsStrengthExercise] = useState(false);
 
-  const [loading, setLoading] = useState(true);
+  // A loading most már a contextből jön, de a mentéshez kell helyi state
   const [savingGroup, setSavingGroup] = useState(false);
   const [savingExercise, setSavingExercise] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,32 +32,6 @@ export default function ExercisesPage() {
   const [openGroupSwipeId, setOpenGroupSwipeId] = useState<number | null>(null);
   const [openExerciseSwipeId, setOpenExerciseSwipeId] = useState<number | null>(null);
 
-  // Adatok lekérése belépés után
-  useEffect(() => {
-    async function loadAll() {
-      try {
-        setError(null);
-        setLoading(true);
-
-        const [groupsData, exercisesData] = await Promise.all([
-          apiFetch<MuscleGroup[]>("/exercises/muscle-groups", { auth: true }),
-          apiFetch<Exercise[]>("/exercises", { auth: true }),
-        ]);
-
-        setMuscleGroups(groupsData);
-        setExercises(exercisesData);
-      } catch (err) {
-        console.error(err);
-        setError("Nem sikerült betölteni az adatokat.");
-        router.push("/login");
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    loadAll();
-  }, [router]);
-
   // Izomcsoport mentése (új vagy szerkesztett)
   async function handleSaveMuscleGroup(e: FormEvent) {
     e.preventDefault();
@@ -86,27 +45,21 @@ export default function ExercisesPage() {
 
       if (editingGroupId === null) {
         // Új izomcsoport
-        const created = await apiFetch<MuscleGroup>("/exercises/muscle-groups", {
+        await apiFetch<MuscleGroup>("/exercises/muscle-groups", {
           method: "POST",
           auth: true,
           body,
         });
-        setMuscleGroups((prev) => [...prev, created]);
       } else {
         // Szerkesztés
-        const updated = await apiFetch<MuscleGroup>(
-          `/exercises/muscle-groups/${editingGroupId}`,
-          {
-            method: "PUT",
-            auth: true,
-            body,
-          }
-        );
-        setMuscleGroups((prev) =>
-          prev.map((g) => (g.id === updated.id ? updated : g))
-        );
+        await apiFetch<MuscleGroup>(`/exercises/muscle-groups/${editingGroupId}`, {
+          method: "PUT",
+          auth: true,
+          body,
+        });
       }
 
+      await refreshExercises();
       setNewGroupName("");
       setEditingGroupId(null);
     } catch (err) {
@@ -130,9 +83,7 @@ export default function ExercisesPage() {
         auth: true,
       });
 
-      setMuscleGroups((prev) => prev.filter((g) => g.id !== id));
-      // opcionálisan a hozzá tartozó gyakorlatokat is kiszedheted:
-      setExercises((prev) => prev.filter((ex) => ex.muscle_group_id !== id));
+      await refreshExercises();
       setOpenGroupSwipeId((prev) => (prev === id ? null : prev));
       if (selectedMuscleGroupId === id) {
         setSelectedMuscleGroupId(null);
@@ -168,27 +119,21 @@ export default function ExercisesPage() {
 
       if (editingExerciseId === null) {
         // Új gyakorlat
-        const created = await apiFetch<Exercise>("/exercises", {
+        await apiFetch<Exercise>("/exercises", {
           method: "POST",
           auth: true,
           body,
         });
-        setExercises((prev) => [...prev, created]);
       } else {
         // Szerkesztés
-        const updated = await apiFetch<Exercise>(
-          `/exercises/${editingExerciseId}`,
-          {
-            method: "PUT",
-            auth: true,
-            body,
-          }
-        );
-        setExercises((prev) =>
-          prev.map((ex) => (ex.id === updated.id ? updated : ex))
-        );
+        await apiFetch<Exercise>(`/exercises/${editingExerciseId}`, {
+          method: "PUT",
+          auth: true,
+          body,
+        });
       }
 
+      await refreshExercises();
       setNewExerciseName("");
       setIsStrengthExercise(false);
       setEditingExerciseId(null);
@@ -213,7 +158,7 @@ export default function ExercisesPage() {
         auth: true,
       });
 
-      setExercises((prev) => prev.filter((ex) => ex.id !== id));
+      await refreshExercises();
       setOpenExerciseSwipeId((prev) => (prev === id ? null : prev));
 
       if (editingExerciseId === id) {

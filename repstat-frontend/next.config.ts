@@ -8,7 +8,9 @@ const nextConfig: NextConfig = {
 const withPWA = withPWAInit({
   dest: "public",
   cacheOnFrontEndNav: true,
-  aggressiveFrontEndNavCaching: true,
+  // Keep frontend navigation cache, but disable aggressive shell reuse
+  // to avoid loading stale dashboard markup on cold app opens.
+  aggressiveFrontEndNavCaching: false,
   reloadOnOnline: true,
   disable: process.env.NODE_ENV === "development",
   workboxOptions: {

@@ -5,6 +5,7 @@ import { useRouter, useParams } from "next/navigation";
 import { apiFetch } from "@/lib/api";
 import { ActiveWorkoutLogger } from "@/components/workout/ActiveWorkoutLogger";
 import { AppShell, useAppShellMobileMenu } from "@/components/layout/AppShell";
+import { useDataContext } from "@/contexts/DataProvider";
 
 // --- Típusok ---
 
@@ -86,6 +87,7 @@ export default function ActiveWorkoutPage() {
   const params = useParams<{ id: string }>();
   const sessionId = Number(params.id);
   const router = useRouter();
+  const { refreshSessions } = useDataContext();
 
   const [detail, setDetail] = useState<WorkoutSessionDetail | null>(null);
   const [allExercises, setAllExercises] = useState<Exercise[]>([]);
@@ -338,6 +340,7 @@ export default function ActiveWorkoutPage() {
       localStorage.removeItem("repstat_active_workout_session_id");
       localStorage.removeItem("repstat_active_workout_in_progress");
       localStorage.removeItem(`repstat_active_workout_step_${sessionId}`);
+      await refreshSessions(); // Frissítjük a központi adatokat, hogy a History/Stats naprakész legyen
       router.push("/history");
     } finally {
       setIsFinishingWorkout(false);

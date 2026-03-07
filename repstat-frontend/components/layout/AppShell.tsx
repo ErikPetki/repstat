@@ -21,12 +21,13 @@ interface AppShellProps {
 }
 
 const AppShellMobileMenuContext = createContext<(() => void) | null>(null);
-const MOBILE_SWIPE_NAV_ORDER = ["/statistics", "/planner", "/workout", "/history", "/settings"] as const;
+const MOBILE_SWIPE_NAV_ORDER = ["/settings", "/statistics", "/dashboard", "/planner", "/history"] as const;
 
 function normalizeSwipePath(pathname: string): (typeof MOBILE_SWIPE_NAV_ORDER)[number] | null {
   if (pathname.startsWith("/statistics")) return "/statistics";
   if (pathname.startsWith("/planner")) return "/planner";
-  if (pathname.startsWith("/workout")) return "/workout";
+  if (pathname.startsWith("/workout")) return "/dashboard";
+  if (pathname.startsWith("/dashboard")) return "/dashboard";
   if (pathname.startsWith("/history")) return "/history";
   if (pathname.startsWith("/settings")) return "/settings";
   return null;
@@ -49,6 +50,11 @@ function isEditableTarget(target: EventTarget | null): boolean {
   return tag === "INPUT" || tag === "TEXTAREA";
 }
 
+function isSwipeExcluded(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return !!target.closest("[data-prevent-swipe-nav]");
+}
+
 export function useAppShellMobileMenu() {
   return useContext(AppShellMobileMenuContext);
 }
@@ -60,7 +66,7 @@ export function AppShell({
   mobileHeaderContent,
   mobileHeaderActions,
   mobileHeaderPushBehavior = "always",
-  disableRouteTransition = false,
+  disableRouteTransition = true,
   children,
   fullBleed = false,
   hideMobileHeader = false,
@@ -273,7 +279,7 @@ export function AppShell({
   );
 
   const mobileStartWorkoutHref =
-    activeWorkoutSessionId !== null ? `/workout/${activeWorkoutSessionId}` : "/workout";
+    activeWorkoutSessionId !== null ? `/workout/${activeWorkoutSessionId}` : "/dashboard";
   const mobileBaseHeaderHeight = "calc(56px + env(safe-area-inset-top))";
   const mobileHeaderHeight = measuredMobileHeaderHeight
     ? `${Math.round(measuredMobileHeaderHeight)}px`
@@ -305,7 +311,7 @@ export function AppShell({
 
     const canNavigateBySwipeStep = (step: 1 | -1) => {
       if (!pathname.startsWith("/settings")) return true;
-      if (step !== -1) return true;
+      if (step === 1) return document.body.dataset.settingsInnerTab === "about";
       return document.body.dataset.settingsInnerTab === "account";
     };
 
@@ -313,6 +319,7 @@ export function AppShell({
       if (!window.matchMedia("(max-width: 767px)").matches) return;
       if (event.touches.length !== 1) return;
       if (isEditableTarget(event.target)) return;
+      if (isSwipeExcluded(event.target)) return;
 
       const touch = event.touches[0];
       swipeStateRef.current = {
@@ -422,16 +429,16 @@ export function AppShell({
   }, [pathname, searchString]);
 
   const mobileItemClasses = (active: boolean) =>
-    `h-12 rounded-xl flex items-center justify-center transition-all duration-300 ease-out active:scale-95 ${
+    `h-12 rounded-xl flex items-center justify-center active:scale-110 ${
       active
-        ? "text-[var(--accent)] bg-[color:color-mix(in_oklab,var(--accent)_16%,transparent)] -translate-y-0.5 scale-[1.04]"
-        : "text-[var(--foreground)]/75 translate-y-0 scale-100"
+        ? "text-[var(--accent)] bg-[color:color-mix(in_oklab,var(--accent)_16%,transparent)]"
+        : "text-[var(--foreground)]/75"
     }`;
 
   const mobileBottomNav =
     showMobileBottomNav ? (
       <nav
-        className={`md:hidden absolute inset-x-0 bottom-0 z-30 isolate transition-all duration-200 ease-out ${
+        className={`md:hidden absolute inset-x-0 bottom-0 z-30 isolate ${
           mobileNavVisible ? "opacity-100 translate-y-0 pointer-events-auto" : "opacity-0 translate-y-2 pointer-events-none"
         }`}
         style={{
@@ -451,12 +458,35 @@ export function AppShell({
         >
               <button
                 type="button"
+                onClick={() => handleNavClick("/settings")}
+                className={mobileItemClasses(pathname === "/settings")}
+                aria-label="Settings"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.8} stroke="currentColor" className="h-6 w-6">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => handleNavClick("/statistics")}
                 className={mobileItemClasses(pathname === "/statistics")}
                 aria-label="Statisztika"
               >
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.8} stroke="currentColor" className="h-6 w-6">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 3v18m0 0h18M7.5 16.5l3.75-3.75 3 3 5.25-6.75" />
+                </svg>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleNavClick(mobileStartWorkoutHref)}
+                className="h-12 rounded-xl flex items-center justify-center text-[var(--accent)]"
+                aria-label="Gyors indítás"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="h-7 w-7">
+                  <path fillRule="evenodd" d="M4.5 5.653c0-1.426 1.529-2.33 2.779-1.643l11.54 6.348c1.295.712 1.295 2.573 0 3.285L7.28 19.991c-1.25.687-2.779-.217-2.779-1.643V5.653z" clipRule="evenodd" />
                 </svg>
               </button>
 
@@ -473,37 +503,12 @@ export function AppShell({
 
               <button
                 type="button"
-                onClick={() => handleNavClick(mobileStartWorkoutHref)}
-                className={`h-12 rounded-xl flex items-center justify-center text-[var(--accent)] active:scale-95 transition-all duration-300 ease-out ${
-                  pathname.startsWith("/workout") ? "-translate-y-0.5 scale-[1.04]" : "translate-y-0 scale-100"
-                }`}
-                aria-label="Gyors indítás"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="h-7 w-7">
-                  <path fillRule="evenodd" d="M4.5 5.653c0-1.426 1.529-2.33 2.779-1.643l11.54 6.348c1.295.712 1.295 2.573 0 3.285L7.28 19.991c-1.25.687-2.779-.217-2.779-1.643V5.653z" clipRule="evenodd" />
-                </svg>
-              </button>
-
-              <button
-                type="button"
                 onClick={() => handleNavClick("/history")}
                 className={mobileItemClasses(pathname.startsWith("/history"))}
                 aria-label="History"
               >
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.8} stroke="currentColor" className="h-6 w-6">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6l4 2m5-2a9 9 0 1 1-3.078-6.767M12 3v3m0 12v3m9-9h-3M6 12H3" />
-                </svg>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleNavClick("/settings")}
-                className={mobileItemClasses(pathname === "/settings")}
-                aria-label="Settings"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.8} stroke="currentColor" className="h-6 w-6">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 0 1 0 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 0 1 0-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281Z" />
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
                 </svg>
               </button>
         </div>

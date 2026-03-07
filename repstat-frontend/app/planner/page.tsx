@@ -124,20 +124,18 @@ function SortablePlannerItem({
 function PlannerPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { refreshPlans, plans } = usePlannerContext();
+  const { refreshPlans, plans, exercises: allExercises, muscleGroups } = usePlannerContext();
 
   const selectedPlanId = searchParams.get("id") ? Number(searchParams.get("id")) : null;
   const [selectedPlanDetail, setSelectedPlanDetail] =
     useState<WorkoutPlanDetail | null>(null);
-  const [allExercises, setAllExercises] = useState<Exercise[]>([]);
-  const [muscleGroups, setMuscleGroups] = useState<MuscleGroup[]>([]);
 
   const [newPlanName, setNewPlanName] = useState("");
   const [newPlanDescription, setNewPlanDescription] = useState("");
   const [newDayName, setNewDayName] = useState("");
   const [newExerciseByDay, setNewExerciseByDay] = useState<Record<number, number | "">>({});
 
-  const [loading, setLoading] = useState(true);
+  const [loadingDetail, setLoadingDetail] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activeDayId, setActiveDayId] = useState<number | null>(null);
@@ -180,31 +178,6 @@ function PlannerPageContent() {
   }, [selectedPlanExerciseIds, menuAnchor]);
 
   useEffect(() => {
-    async function loadBaseData() {
-      try {
-        setLoading(true);
-        setError(null);
-
-        const [exercisesData, muscleGroupsData] = await Promise.all([
-          apiFetch<Exercise[]>("/exercises", { auth: true }),
-          apiFetch<MuscleGroup[]>("/exercises/muscle-groups", { auth: true }),
-        ]);
-
-        setAllExercises(exercisesData);
-        setMuscleGroups(muscleGroupsData);
-      } catch (loadError) {
-        console.error(loadError);
-        setError("Nem sikerült betölteni a planner adatokat.");
-        router.push("/login");
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    loadBaseData();
-  }, [router]);
-
-  useEffect(() => {
     if (!selectedPlanId) {
       setSelectedPlanDetail(null);
       setOpenPlanSwipeId(null);
@@ -213,6 +186,7 @@ function PlannerPageContent() {
 
     async function loadPlanDetail() {
       try {
+        setLoadingDetail(true);
         setError(null);
         const detail = await apiFetch<WorkoutPlanDetail>(
           `/planner/plans/${selectedPlanId}/detail`,
@@ -228,6 +202,8 @@ function PlannerPageContent() {
       } catch (loadError) {
         console.error(loadError);
         setError("Nem sikerült betölteni a kiválasztott terv részleteit.");
+      } finally {
+        setLoadingDetail(false);
       }
     }
 
@@ -879,7 +855,7 @@ function PlannerPageContent() {
         </p>
       )}
 
-      {loading ? (
+      {loadingDetail ? (
         <div className="h-5 w-24 rounded bg-[color:color-mix(in_oklab,var(--surface)_88%,transparent)] animate-pulse" aria-hidden="true" />
       ) : (
         <div>

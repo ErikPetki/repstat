@@ -42,7 +42,7 @@ export default function HistoryDetailPage() {
       try {
         const data = await apiFetch<WorkoutSessionDetail>(
           `/workouts/sessions/${sessionId}/detail`,
-          { auth: true, cache: "no-store" }
+          { auth: true }
         );
         setDetail(data);
       } catch (err) {
@@ -89,15 +89,15 @@ export default function HistoryDetailPage() {
     <AppShell title="Edzés részletei">
       <div className="space-y-6">
         <div className="pb-4">
-          <div className="flex items-center gap-2 mb-2">
-            <button
-              onClick={() => router.push("/history")}
-              className="app-muted hover:text-[var(--foreground)]"
-            >
+          <button
+            onClick={() => router.push("/history")}
+            className="w-full flex items-center gap-2 mb-2 text-left group"
+          >
+            <div className="app-muted group-hover:text-[var(--foreground)] transition-colors">
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" />
               </svg>
-            </button>
+            </div>
             <div className="flex-1 flex justify-between items-center">
               <h2 className="text-lg font-semibold text-[var(--foreground)]">
                 {detail.session.plan_name
@@ -112,7 +112,7 @@ export default function HistoryDetailPage() {
                 })}
               </p>
             </div>
-          </div>
+          </button>
         </div>
 
         <div className="space-y-4">
