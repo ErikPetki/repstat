@@ -1,17 +1,54 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { AppShell } from "@/components/layout/AppShell";
 import { fetchOneRM, fetchPR, fetchTrend, fetchWeeklyVolume } from "@/lib/analytics/client";
 import type { OneRMResponse, PRResponse, TrendResponse, WeeklyVolumeResponse } from "@/lib/analytics/types";
-import { StatsFilterBar } from "@/components/statistics/StatsFilterBar";
-import { useStatsFilters } from "@/lib/analytics/useStatsFilters";
 import { AnalyticsListPanel } from "@/components/statistics/AnalyticsListPanel";
 import { TrendChart } from "@/components/statistics/TrendChart";
 import { WeeklyVolumeSection } from "@/components/statistics/WeeklyVolumeSection";
 import { OneRMChart } from "@/components/statistics/OneRMChart";
 import { RadarChart } from "@/components/statistics/RadarChart";
 import { apiFetch } from "@/lib/api";
+
+// --- Új típusok és fetcher függvények ---
+
+interface TopSetHistoryItem {
+  date: string;
+  weight: number;
+  reps: number;
+  rir?: number | null;
+}
+type TopSetHistoryResponse = TopSetHistoryItem[];
+
+interface SetsPerMuscleGroupItem {
+  muscle_group: string;
+  set_count: number;
+  strength_set_count: number;
+  isolation_set_count: number;
+}
+type SetsPerMuscleGroupResponse = SetsPerMuscleGroupItem[];
+
+interface HighestVolumeSession {
+  date: string;
+  volume: number;
+  set_count: number;
+}
+
+async function fetchTopSetHistory(params: { days: number; exerciseId: number }): Promise<TopSetHistoryResponse> {
+  const query = new URLSearchParams({ days: params.days.toString(), exercise_id: params.exerciseId.toString() });
+  return apiFetch<TopSetHistoryResponse>(`/analytics/top-set-history?${query.toString()}`, { auth: true });
+}
+
+async function fetchSetsPerMuscleGroup(params: { days: number }): Promise<SetsPerMuscleGroupResponse> {
+  const query = new URLSearchParams({ days: params.days.toString() });
+  return apiFetch<SetsPerMuscleGroupResponse>(`/analytics/sets-per-muscle-group?${query.toString()}`, { auth: true });
+}
+
+async function fetchHighestVolumeSession(): Promise<HighestVolumeSession | null> {
+  return apiFetch<HighestVolumeSession | null>("/analytics/highest-volume-session", { auth: true });
+}
 
 interface TrendRow {
   exerciseId: number;
@@ -37,46 +74,101 @@ interface MuscleGroup {
 
 type StatsTabKey = "overview" | "strength" | "volume";
 
+function TopSetHistoryChart({ data }: { data: TopSetHistoryResponse }) {
+  const formattedData = useMemo(() => {
+    return data.map(item => ({
+      ...item,
+      date: new Date(item.date).toLocaleDateString('hu-HU', { month: 'short', day: 'numeric' }),
+    }));
+  }, [data]);
+
+  if (data.length === 0) {
+    return <div className="h-full flex items-center justify-center app-muted text-sm">Nincs top szett előzmény.</div>;
+  }
+
+  // Egyedi pont renderelő a RIR alapú színezéshez
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const CustomDot = (props: any) => {
+    const { cx, cy, payload } = props;
+    const rir = payload.rir;
+    
+    let fill = "var(--accent)"; // Alapértelmezett (ha nincs RIR vagy 3+)
+    if (rir === 0) fill = "#ef4444"; // Piros (RIR 0 - Bukás)
+    else if (rir === 1 || rir === 2) fill = "#eab308"; // Sárga (RIR 1-2 - Nehéz)
+    else if (rir !== null && rir !== undefined && rir >= 3) fill = "#22c55e"; // Zöld (RIR 3+ - Könnyű)
+
+    return (
+      <circle cx={cx} cy={cy} r={4} fill={fill} stroke="var(--bg-elev)" strokeWidth={2} />
+    );
+  };
+
+  return (
+    <ResponsiveContainer width="100%" height="100%">
+      <AreaChart data={formattedData} margin={{ top: 5, right: 20, left: -10, bottom: 5 }}>
+        <defs>
+          <linearGradient id="colorWeight" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="5%" stopColor="var(--accent)" stopOpacity={0.3}/>
+            <stop offset="95%" stopColor="var(--accent)" stopOpacity={0}/>
+          </linearGradient>
+        </defs>
+        <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+        <XAxis dataKey="date" stroke="var(--muted)" fontSize={12} tickLine={false} axisLine={false} />
+        <YAxis stroke="var(--muted)" fontSize={12} tickLine={false} axisLine={false} unit="kg" domain={['dataMin - 5', 'auto']} />
+        <Tooltip
+          contentStyle={{
+            backgroundColor: 'var(--bg-elev)',
+            borderColor: 'var(--border)',
+            color: 'var(--foreground)',
+            borderRadius: '8px',
+          }}
+          formatter={(value, name, props) => {
+            const { reps, rir } = props.payload;
+            const rirText = rir !== null && rir !== undefined ? ` @${rir} RIR` : "";
+            return [`${value}kg ×${reps}${rirText}`, null];
+          }}
+          labelFormatter={(label) => new Date(data.find(d => new Date(d.date).toLocaleDateString('hu-HU', { month: 'short', day: 'numeric' }) === label)!.date).toLocaleDateString('hu-HU', { year: 'numeric', month: 'long', day: 'numeric' })}
+        />
+        <Area type="monotone" dataKey="weight" stroke="var(--accent)" strokeWidth={2} fillOpacity={1} fill="url(#colorWeight)" dot={<CustomDot />} activeDot={{ r: 6, strokeWidth: 0 }} />
+      </AreaChart>
+    </ResponsiveContainer>
+  );
+}
+
 export default function StatisticsPage() {
-  const { filters, setRange, setExerciseId, resetFilters } = useStatsFilters("30d");
   const [baseDataLoaded, setBaseDataLoaded] = useState(false);
   const [metricsLoading, setMetricsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
-  const [trendLoadingMore, setTrendLoadingMore] = useState(false);
-  const [trendLoadError, setTrendLoadError] = useState<string | null>(null);
   const [exerciseOptions, setExerciseOptions] = useState<
     Array<{ id: number; name: string; is_strength_exercise: boolean; muscle_group_id: number }>
   >([]);
-  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<StatsTabKey>("overview");
-  const [selectedDate, setSelectedDate] = useState<string | null>(null);
-  const [localHeroExerciseId, setLocalHeroExerciseId] = useState<number | null>(null);
   const [heroOneRMLoading, setHeroOneRMLoading] = useState(false);
-  const [kpiInfo, setKpiInfo] = useState<{ title: string; description: string } | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const [selectedHeroId, setSelectedHeroId] = useState<number | null>(null);
+  const [isHeroDropdownOpen, setIsHeroDropdownOpen] = useState(false);
+  const heroDropdownRef = useRef<HTMLDivElement>(null);
 
   const [prData, setPrData] = useState<PRResponse>({ items: [] });
+  const [weeklyVolumeData, setWeeklyVolumeData] = useState<WeeklyVolumeResponse>({
+    weekly_volume_per_exercise: [],
+    weekly_volume_per_muscle_group: [],
+  });
   const [trendData, setTrendData] = useState<TrendResponse>({
     days: 30,
     next_cursor: null,
     next_cursor_token: null,
     items: [],
   });
-  const [weeklyVolumeData, setWeeklyVolumeData] = useState<WeeklyVolumeResponse>({
-    weekly_volume_per_exercise: [],
-    weekly_volume_per_muscle_group: [],
-  });
-  const [heroOneRMData, setHeroOneRMData] = useState<OneRMResponse>({
-    days: 30,
-    next_cursor: null,
-    next_cursor_token: null,
-    items: [],
-  });
+  const [heroOneRMData, setHeroOneRMData] = useState<OneRMResponse>({ days: 30, next_cursor: null, next_cursor_token: null, items: [] });
+  const [topSetHistoryData, setTopSetHistoryData] = useState<TopSetHistoryResponse>([]);
+  const [setsPerMuscleGroupData, setSetsPerMuscleGroupData] = useState<SetsPerMuscleGroupResponse>([]);
+  const [highestVolumeSession, setHighestVolumeSession] = useState<HighestVolumeSession | null>(null);
+  const [topSetHistoryLoading, setTopSetHistoryLoading] = useState(false);
   const [sessions, setSessions] = useState<WorkoutSessionRead[]>([]);
   const [muscleGroups, setMuscleGroups] = useState<MuscleGroup[]>([]);
 
-  const days = activeTab === "overview" ? 30 : filters.days;
+  const days = 30;
 
   // 1. Alapadatok betöltése (Csak egyszer, vagy reloadToken változáskor)
   useEffect(() => {
@@ -114,33 +206,37 @@ export default function StatisticsPage() {
       try {
         setMetricsLoading(true);
         setError(null);
-        setTrendLoadError(null);
-
-        // Áttekintés és Volumen fülön mindig globális adatokat kérünk (exerciseId = null),
-        // függetlenül attól, mi van kiválasztva a szűrőben.
-        const effectiveExerciseId = activeTab === "overview" || activeTab === "volume" ? null : filters.exerciseId;
 
         // Csak azt kérjük le, ami az aktív fülhöz kell
         const needsPR = activeTab === "overview" || activeTab === "strength";
         const needsVolume = activeTab === "overview" || activeTab === "volume";
-        const needsTrend = activeTab === "strength";
+        const needsTrend = activeTab === "overview";
+        const needsSetsPerMuscleGroup = activeTab === "volume";
+        const needsHighestVolume = activeTab === "overview";
 
         const promises = [];
 
         if (needsPR) {
-          promises.push(fetchPR({ days, exerciseId: effectiveExerciseId }).then(data => isMounted && setPrData(data)));
+          // PR-okat mindig globálisan kérjük le, a legerősebb gyakorlatok listájához
+          promises.push(fetchPR({ days }).then(data => isMounted && setPrData(data)));
         }
         if (needsVolume) {
-          promises.push(fetchWeeklyVolume({ days, exerciseId: effectiveExerciseId }).then(data => isMounted && setWeeklyVolumeData(data)));
+          promises.push(fetchWeeklyVolume({ days }).then(data => isMounted && setWeeklyVolumeData(data)));
         }
         if (needsTrend) {
           promises.push(fetchTrend({
-            days,
-            exerciseId: effectiveExerciseId,
-            downsample: filters.downsample,
+            days: 90, // Strength Trend: 90 napos időtáv a jobb áttekinthetőségért
+            exerciseId: null, // Global trend
+            downsample: "auto",
             pointsLimit: 24,
-            limit: 4,
+            limit: 5, // Top 5 trending
           }).then(data => isMounted && setTrendData(data)));
+        }
+        if (needsSetsPerMuscleGroup) {
+          promises.push(fetchSetsPerMuscleGroup({ days }).then(data => isMounted && setSetsPerMuscleGroupData(data)));
+        }
+        if (needsHighestVolume) {
+          promises.push(fetchHighestVolumeSession().then(data => isMounted && setHighestVolumeSession(data)));
         }
 
         await Promise.all(promises);
@@ -158,31 +254,21 @@ export default function StatisticsPage() {
     return () => {
       isMounted = false;
     };
-  }, [baseDataLoaded, days, filters.downsample, filters.exerciseId, reloadToken, activeTab]);
+  }, [baseDataLoaded, days, reloadToken, activeTab]);
+
+  // Click outside handler for hero dropdown
+  useEffect(() => {
+    if (!isHeroDropdownOpen) return;
+    function handleClickOutside(event: MouseEvent) {
+      if (heroDropdownRef.current && !heroDropdownRef.current.contains(event.target as Node)) {
+        setIsHeroDropdownOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [isHeroDropdownOpen]);
 
   const loading = !baseDataLoaded || metricsLoading;
-
-  const summary = useMemo(() => {
-    const strongest1RM = Math.max(0, ...prData.items.map((item) => item.best_estimated_1rm ?? 0));
-    const peakMaxReps = Math.max(0, ...prData.items.map((item) => item.max_reps ?? 0));
-    const peakVolume = Math.max(0, ...prData.items.map((item) => item.best_volume ?? 0));
-    const totalWeeklyExerciseVolume = weeklyVolumeData.weekly_volume_per_exercise.reduce(
-      (sum, row) => sum + row.volume,
-      0
-    );
-    const activeMuscleGroups = new Set(
-      weeklyVolumeData.weekly_volume_per_muscle_group.map((row) => row.muscle_group_id)
-    ).size;
-
-    return {
-      trackedExercises: prData.items.length,
-      strongest1RM,
-      peakMaxReps,
-      peakVolume,
-      totalWeeklyExerciseVolume,
-      activeMuscleGroups,
-    };
-  }, [prData.items, weeklyVolumeData]);
 
   // Szűrt edzések a kiválasztott időszakra (a KPI számításokhoz)
   const sessionsInFilterRange = useMemo(() => {
@@ -264,14 +350,23 @@ export default function StatisticsPage() {
 
   const muscleGroupStats = useMemo(() => {
     if (!weeklyVolumeData.weekly_volume_per_muscle_group.length) return [];
-    const total = weeklyVolumeData.weekly_volume_per_muscle_group.reduce((acc, curr) => acc + curr.volume, 0);
-    return weeklyVolumeData.weekly_volume_per_muscle_group
-      .map((item) => {
-        const mg = muscleGroups.find((m) => m.id === item.muscle_group_id);
+
+    // 1. Aggregálás izomcsoport ID szerint (heti adatok összeadása)
+    const volumeByMuscleGroupId = new Map<number, number>();
+    weeklyVolumeData.weekly_volume_per_muscle_group.forEach((item) => {
+      const current = volumeByMuscleGroupId.get(item.muscle_group_id) || 0;
+      volumeByMuscleGroupId.set(item.muscle_group_id, current + item.volume);
+    });
+
+    const total = Array.from(volumeByMuscleGroupId.values()).reduce((acc, val) => acc + val, 0);
+
+    return Array.from(volumeByMuscleGroupId.entries())
+      .map(([id, volume]) => {
+        const mg = muscleGroups.find((m) => m.id === id);
         return {
           name: mg?.name || "Egyéb",
-          volume: item.volume,
-          percentage: total > 0 ? (item.volume / total) * 100 : 0,
+          volume: volume,
+          percentage: total > 0 ? (volume / total) * 100 : 0,
         };
       })
       .sort((a, b) => b.volume - a.volume)
@@ -344,6 +439,16 @@ export default function StatisticsPage() {
     }
   }, [heatmapWeeks]);
 
+  const sortedStrengthRows = useMemo(() => {
+    return prData.items
+      .filter(item => item.is_strength_exercise)
+      .sort((a, b) => (b.best_estimated_1rm ?? 0) - (a.best_estimated_1rm ?? 0));
+  }, [prData.items]);
+
+  const sortedVolumeRows = useMemo(() => {
+    return [...prData.items].sort((a, b) => (b.best_volume ?? 0) - (a.best_volume ?? 0));
+  }, [prData.items]);
+
   const trendRows = useMemo<TrendRow[]>(() => {
     return trendData.items
       .map((series) => {
@@ -368,42 +473,17 @@ export default function StatisticsPage() {
           delta: previousMetric !== null ? latestMetric - previousMetric : null,
         };
       })
-      .filter((row): row is TrendRow => row !== null)
+      .filter((row): row is TrendRow => row !== null && row.isStrengthExercise)
       .sort((a, b) => b.latest - a.latest)
-      .slice(0, 8);
+      .slice(0, 5);
   }, [trendData.items]);
-
-  const sortedPRRows = useMemo(
-    () => [...prData.items].sort((a, b) => (b.best_estimated_1rm ?? 0) - (a.best_estimated_1rm ?? 0)),
-    [prData.items]
-  );
-
-  const selectedExercise = useMemo(
-    () => exerciseOptions.find((exercise) => exercise.id === filters.exerciseId) ?? null,
-    [exerciseOptions, filters.exerciseId]
-  );
-  const selectedExerciseIsNonStrength = Boolean(
-    filters.exerciseId !== null && selectedExercise && !selectedExercise.is_strength_exercise
-  );
-  const strengthTrendRows = useMemo(
-    () => trendRows.filter((row) => row.isStrengthExercise),
-    [trendRows]
-  );
-  const averageStrengthDelta = useMemo(() => {
-    const deltas = strengthTrendRows
-      .map((row) => row.delta)
-      .filter((delta): delta is number => delta !== null);
-    if (deltas.length === 0) return null;
-    return deltas.reduce((sum, value) => sum + value, 0) / deltas.length;
-  }, [strengthTrendRows]);
 
   // --- Hero Chart Logic ---
   const activeHeroId = useMemo(() => {
-    if (filters.exerciseId) return filters.exerciseId;
-    if (localHeroExerciseId) return localHeroExerciseId;
-    if (sortedPRRows.length > 0) return sortedPRRows[0].exerciseId;
+    if (selectedHeroId) return selectedHeroId;
+    if (sortedStrengthRows.length > 0) return sortedStrengthRows[0].exercise_id;
     return null;
-  }, [filters.exerciseId, localHeroExerciseId, sortedPRRows]);
+  }, [selectedHeroId, sortedStrengthRows]);
 
   useEffect(() => {
     if (activeTab !== "strength" || !activeHeroId) return;
@@ -414,8 +494,8 @@ export default function StatisticsPage() {
         setHeroOneRMLoading(true);
         const data = await fetchOneRM({
           days,
-          exerciseId: activeHeroId,
-          downsample: filters.downsample,
+          exerciseId: activeHeroId!,
+          downsample: "auto",
           pointsLimit: 24,
           limit: 1,
         });
@@ -428,62 +508,38 @@ export default function StatisticsPage() {
     }
     loadHeroOneRM();
     return () => { isMounted = false; };
-  }, [activeHeroId, activeTab, days, filters.downsample]);
+  }, [activeHeroId, activeTab, days]);
+
+  useEffect(() => {
+    if (activeTab !== "strength" || !activeHeroId) return;
+
+    let isMounted = true;
+    async function loadTopSetHistory() {
+      try {
+        setTopSetHistoryLoading(true);
+        const data = await fetchTopSetHistory({
+          days,
+          exerciseId: activeHeroId!,
+        });
+        if (isMounted) setTopSetHistoryData(data);
+      } catch (err) {
+        console.error(err);
+      } finally {
+        if (isMounted) setTopSetHistoryLoading(false);
+      }
+    }
+    loadTopSetHistory();
+    return () => { isMounted = false; };
+  }, [activeHeroId, activeTab, days]);
 
   const heroExerciseStats = useMemo(() => {
-    return sortedPRRows.find(row => row.exerciseId === activeHeroId);
-  }, [sortedPRRows, activeHeroId]);
+    return sortedStrengthRows.find(row => row.exercise_id === activeHeroId);
+  }, [sortedStrengthRows, activeHeroId]);
 
   function handleGlobalRetry() {
     setReloadToken((prev) => prev + 1);
   }
 
-  function mergeSeries<T extends { exercise_id: number }>(prev: T[], next: T[]): T[] {
-    const byId = new Map<number, T>();
-    prev.forEach((item) => byId.set(item.exercise_id, item));
-    next.forEach((item) => byId.set(item.exercise_id, item));
-    return Array.from(byId.values());
-  }
-
-  async function handleTrendLoadMore() {
-    if (!trendData.next_cursor_token || trendLoadingMore) return;
-    try {
-      setTrendLoadingMore(true);
-      setTrendLoadError(null);
-      const next = await fetchTrend({
-        days,
-        exerciseId: filters.exerciseId,
-        downsample: filters.downsample,
-        pointsLimit: 24,
-        limit: 4,
-        cursorToken: trendData.next_cursor_token,
-      });
-      setTrendData((prev) => ({
-        ...next,
-        items: mergeSeries(prev.items, next.items),
-      }));
-    } catch (loadError) {
-      console.error(loadError);
-      setTrendLoadError("Nem sikerült további trend adatot betölteni.");
-    } finally {
-      setTrendLoadingMore(false);
-    }
-  }
-
-  const sharedFilterBarProps = {
-    range: filters.range,
-    exerciseId: filters.exerciseId,
-    exercises: exerciseOptions,
-    muscleGroups,
-    onRangeChange: (range) => {
-      setRange(range);
-      if (activeTab === "overview" || activeTab === "volume") {
-        setMobileFiltersOpen(false);
-      }
-    },
-    onExerciseChange: setExerciseId,
-    onReset: resetFilters,
-  } as const;
   const exerciseMuscleGroupById = useMemo(
     () =>
       exerciseOptions.reduce<Record<number, number>>((acc, item) => {
@@ -497,48 +553,9 @@ export default function StatisticsPage() {
     <AppShell
       title="Statisztika"
       mobileHeaderPushBehavior="top-only"
-      headerActions={
-        activeTab === "overview" ? null : (
-          <div className="hidden md:block w-full max-w-[560px]">
-            <StatsFilterBar 
-              {...sharedFilterBarProps} 
-              variant="header" 
-              hideExerciseSelector={activeTab === "volume"}
-            />
-          </div>
-        )
-      }
-      mobileHeaderActions={
-        activeTab === "overview" ? null : (
-          <button
-          type="button"
-          aria-label="Szűrők"
-          aria-expanded={mobileFiltersOpen}
-          onClick={() => setMobileFiltersOpen((prev) => !prev)}
-          className={`inline-flex h-9 w-9 items-center justify-center rounded-lg transition-colors ${
-            mobileFiltersOpen
-              ? "text-[var(--accent)] bg-[color:color-mix(in_oklab,var(--accent)_12%,transparent)]"
-              : "text-[var(--foreground)]"
-          }`}
-        >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            fill="none"
-            viewBox="0 0 24 24"
-            strokeWidth={1.8}
-            stroke="currentColor"
-            className="h-5 w-5"
-          >
-            <path strokeLinecap="round" strokeLinejoin="round" d="M3 5.25h18m-14.25 6h10.5m-7.5 6h4.5" />
-          </svg>
-        </button>
-        )
-      }
-      mobileHeaderContent={mobileFiltersOpen && activeTab !== "overview" ? <StatsFilterBar 
-        {...sharedFilterBarProps} 
-        variant="header" 
-        hideExerciseSelector={activeTab === "volume"}
-      /> : null}
+      headerActions={null}
+      mobileHeaderActions={null}
+      mobileHeaderContent={null}
     >
       <div className="space-y-6">
         <nav className="w-full">
@@ -569,26 +586,66 @@ export default function StatisticsPage() {
 
         {activeTab === "overview" && (
           <>
+            {/* --- Highest Volume Session Card --- */}
+            {highestVolumeSession && (
+              <section className="mb-6">
+                <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)]/50 p-4 flex items-center justify-between">
+                  <div>
+                    <h3 className="text-sm font-semibold text-[var(--foreground)]">Legnagyobb edzés volumen</h3>
+                    <p className="text-xs app-muted mt-1">{new Date(highestVolumeSession.date).toLocaleDateString("hu-HU", { year: 'numeric', month: 'short', day: 'numeric' })}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-2xl font-bold text-[var(--accent)]">
+                      {Math.round(highestVolumeSession.volume).toLocaleString("hu-HU")} <span className="text-sm font-medium text-[var(--foreground)]">kg</span>
+                    </p>
+                    <p className="text-[10px] app-muted uppercase tracking-wide">{highestVolumeSession.set_count} szett</p>
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {/* --- PR Summary (Top 3) --- */}
+            <AnalyticsListPanel
+              title="Legutóbbi rekordok"
+              showTopBorder={false}
+              emptyMessage="Nincs PR adat."
+              hasItems={sortedStrengthRows.length > 0}
+              loading={loading}
+              error={error}
+              onRetry={handleGlobalRetry}
+            >
+              <div className="divide-y divide-[var(--border)]">
+                {sortedStrengthRows.slice(0, 3).map((row) => (
+                  <div key={row.exercise_id} className="py-3 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-[var(--foreground)] truncate">
+                        {row.exercise_name ?? `Gyakorlat #${row.exercise_id}`}
+                      </p>
+                      <p className="text-xs app-muted truncate">
+                        Max: {row.heaviest_weight} kg
+                      </p>
+                    </div>
+                    {row.best_estimated_1rm !== null && (
+                      <div className="text-right">
+                        <p className="text-sm font-bold text-[var(--accent)] whitespace-nowrap">
+                          {Math.round(row.best_estimated_1rm)} kg
+                        </p>
+                        <p className="text-[10px] app-muted uppercase tracking-wide">1RM</p>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </AnalyticsListPanel>
+
             {/* --- Consistency Heatmap --- */}
             <section className="mb-8">
-              <div className="flex items-center justify-between mb-3 gap-3">
-                <h3 className="text-sm font-semibold text-[var(--foreground)] shrink-0">Konzisztencia</h3>
-                <div className="text-xs text-right min-w-0">
-                  {selectedDate ? (() => {
-                    const dateSessions = sessionsByDate.get(selectedDate) || [];
-                    const dateObj = new Date(selectedDate);
-                    const dateLabel = dateObj.toLocaleDateString("hu-HU", { month: 'short', day: 'numeric', weekday: 'short' });
-                    
-                    if (dateSessions.length === 0) {
-                      return <div className="app-muted truncate"><span className="font-semibold text-[var(--foreground)] capitalize">{dateLabel}:</span> Pihenőnap</div>;
-                    }
-                    const names = dateSessions.map(s => s.plan_name ? `${s.plan_name}${s.day_name ? ` - ${s.day_name}` : ""}` : "Szabad edzés").join(", ");
-                    return (
-                      <div className="truncate text-[var(--foreground)]">
-                        <span className="font-semibold capitalize">{dateLabel}:</span> {names}
-                      </div>
-                    );
-                  })() : <div className="app-muted truncate">Válassz egy napot a részletekért</div>}
+              <div className="flex items-center justify-between mb-2 gap-3">
+                <h3 className="text-sm font-semibold text-[var(--foreground)]">Konzisztencia</h3>
+                <div className="text-xs font-medium text-[var(--accent)]">
+                  {consistencyStats.currentStreak > 0 
+                    ? `${consistencyStats.currentStreak} hetes sorozat 🔥` 
+                    : "Nincs aktív sorozat"}
                 </div>
               </div>
               
@@ -608,16 +665,10 @@ export default function StatisticsPage() {
                   <div className="flex gap-[3px] min-w-max w-full justify-end">
                     {heatmapWeeks.map((week, wIdx) => (
                       <div key={wIdx} className="flex flex-col gap-[3px]">
-                        {week.map((day) => {
-                          const isSelected = selectedDate === day.date;
-                          return (
-                            <button
+                        {week.map((day) => (
+                            <div
                               key={day.date}
-                              type="button"
-                              onClick={() => setSelectedDate(day.date === selectedDate ? null : day.date)}
-                              className={`w-3.5 h-3.5 rounded-sm transition-all ${
-                                isSelected ? "ring-2 ring-[var(--foreground)] ring-offset-1 ring-offset-[var(--background)] z-10" : ""
-                              } ${
+                              className={`w-3.5 h-3.5 rounded-sm ${
                                 day.count === 0
                                   ? "bg-[color:color-mix(in_oklab,var(--surface)_88%,transparent)]"
                                   : day.count === 1
@@ -626,8 +677,7 @@ export default function StatisticsPage() {
                               }`}
                               title={`${day.date}: ${day.count} edzés`}
                             />
-                          );
-                        })}
+                        ))}
                       </div>
                     ))}
                   </div>
@@ -635,64 +685,13 @@ export default function StatisticsPage() {
               </div>
             </section>
 
-            <div className="mb-2 px-1">
-              <span className="text-[10px] font-bold app-muted uppercase tracking-widest">Elmúlt 30 nap adatai</span>
-            </div>
-
-            {/* --- KPI Floating Row --- */}
-            <section className="grid grid-cols-4 py-2">
-              {/* 1. Heti átlag (Gyakoriság) */}
-              <button
-                type="button"
-                onClick={() => setKpiInfo({ title: "Heti átlag", description: "Az elmúlt időszakban átlagosan heti hány alkalommal edzettél." })}
-                className="flex flex-col items-center active:opacity-60 transition-opacity"
-              >
-                <p className="text-2xl sm:text-3xl font-black text-[var(--foreground)] leading-none mb-1">
-                  {(sessionsInFilterRange.length / (days / 7)).toFixed(1)}
-                </p>
-                <p className="text-[9px] font-bold app-muted uppercase tracking-widest">Heti átlag</p>
-              </button>
-              {/* 2. Összvolumen (Total Work) - Széria helyett */}
-              <button
-                type="button"
-                onClick={() => setKpiInfo({ title: "Összvolumen", description: "Az elmúlt időszakban megmozgatott teljes súlymennyiség (minden edzés összeadva)." })}
-                className="flex flex-col items-center active:opacity-60 transition-opacity"
-              >
-                <p className="text-2xl sm:text-3xl font-black text-[var(--accent)] leading-none mb-1">
-                  {(summary.totalWeeklyExerciseVolume / 1000).toFixed(0)}k
-                </p>
-                <p className="text-[9px] font-bold app-muted uppercase tracking-widest">Összvolumen</p>
-              </button>
-              {/* 3. Edzés átlag (Capacity) */}
-              <button
-                type="button"
-                onClick={() => setKpiInfo({ title: "Edzés átlag", description: "Egyetlen edzésen átlagosan megmozgatott súlymennyiség." })}
-                className="flex flex-col items-center active:opacity-60 transition-opacity"
-              >
-                <p className="text-2xl sm:text-3xl font-black text-[var(--foreground)] leading-none mb-1">
-                  {sessionsInFilterRange.length > 0 
-                    ? (summary.totalWeeklyExerciseVolume / sessionsInFilterRange.length / 1000).toFixed(1) 
-                    : "0"}k
-                </p>
-                <p className="text-[9px] font-bold app-muted uppercase tracking-widest">Edzés átlag</p>
-              </button>
-              {/* 4. Gyakorlatok (Variety) - Izmok helyett */}
-              <button
-                type="button"
-                onClick={() => setKpiInfo({ title: "Gyakorlatok", description: "Hány különböző fajta gyakorlatot végeztél az időszakban." })}
-                className="flex flex-col items-center active:opacity-60 transition-opacity"
-              >
-                <p className="text-2xl sm:text-3xl font-black text-[var(--foreground)] leading-none mb-1">
-                  {summary.trackedExercises}
-                </p>
-                <p className="text-[9px] font-bold app-muted uppercase tracking-widest">Gyakorlat</p>
-              </button>
-            </section>
-
             {/* --- Weekly Activity Chart (Moved to bottom) --- */}
-            <section className="mt-8">
-              <h3 className="text-sm font-semibold text-[var(--foreground)] mb-4">Heti aktivitás (Utolsó 10 hét)</h3>
-              <div className="h-32 flex items-end gap-2 mb-6">
+            <section className="mb-8">
+              <h3 className="text-sm font-semibold text-[var(--foreground)] mb-4 flex items-center justify-between">
+                <span>Heti aktivitás</span>
+                <span className="text-[var(--accent)]">{weeklyActivity[weeklyActivity.length - 1]?.count ?? 0} edzés</span>
+              </h3>
+              <div className="h-24 flex items-end gap-2">
                 {weeklyActivity.map((week, idx) => {
                   const maxVal = Math.max(...weeklyActivity.map(w => w.count), 4);
                   const heightPct = (week.count / maxVal) * 100;
@@ -719,13 +718,20 @@ export default function StatisticsPage() {
               </div>
             </section>
 
-            {/* --- Muscle Group Focus (Radar) --- */}
-            {muscleGroupStats.length > 0 && (
-              <section className="mt-6">
-                <h3 className="text-sm font-semibold text-[var(--foreground)] mb-2">Izomcsoport egyensúly</h3>
-                <RadarChart data={muscleGroupStats.map(s => ({ name: s.name, value: s.volume }))} />
-              </section>
-            )}
+            {/* --- Strength Trend --- */}
+            <AnalyticsListPanel
+              title="Erő trend (Becsült 1RM)"
+              showTopBorder={true}
+              emptyMessage="Nincs trend adat."
+              hasItems={trendRows.length > 0}
+              loading={loading}
+              error={error}
+              onRetry={handleGlobalRetry}
+            >
+              <div className="space-y-3">
+                <TrendChart rows={trendRows} />
+              </div>
+            </AnalyticsListPanel>
           </>
         )}
 
@@ -735,10 +741,41 @@ export default function StatisticsPage() {
             <section className="mb-8">
               {heroExerciseStats ? (
                 <div className="space-y-4">
-                  <div className="flex items-baseline justify-between">
-                    <h2 className="text-2xl font-bold text-[var(--foreground)] truncate pr-4">
-                      {heroExerciseStats.exercise_name}
-                    </h2>
+                  <div className="flex items-baseline justify-between relative" ref={heroDropdownRef}>
+                    <div className="min-w-0 pr-4">
+                      <button
+                        type="button"
+                        onClick={() => setIsHeroDropdownOpen(!isHeroDropdownOpen)}
+                        className="group flex items-center gap-2 max-w-full"
+                      >
+                        <h2 className="text-2xl font-bold text-[var(--foreground)] truncate group-hover:opacity-80 transition-opacity">
+                          {heroExerciseStats.exercise_name}
+                        </h2>
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className={`w-5 h-5 text-[var(--muted)] group-hover:text-[var(--foreground)] transition-colors ${isHeroDropdownOpen ? "rotate-180" : ""}`}>
+                          <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clipRule="evenodd" />
+                        </svg>
+                      </button>
+                      {isHeroDropdownOpen && (
+                        <div className="absolute left-0 top-full mt-2 w-72 max-w-[90vw] max-h-80 overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--bg-elev)] shadow-xl z-50 p-1 animate-in fade-in zoom-in-95 duration-100">
+                          {sortedStrengthRows.map((row) => (
+                            <button
+                              key={row.exercise_id}
+                              type="button"
+                              onClick={() => {
+                                setSelectedHeroId(row.exercise_id);
+                                setIsHeroDropdownOpen(false);
+                              }}
+                              className={`w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${row.exercise_id === activeHeroId ? "bg-[var(--accent)] text-[var(--bg-elev)]" : "text-[var(--foreground)] hover:bg-[color:color-mix(in_oklab,var(--surface)_88%,transparent)]"}`}
+                            >
+                              <div className="flex justify-between items-center gap-2">
+                                <span className="truncate">{row.exercise_name}</span>
+                                {row.best_estimated_1rm && <span className={`text-xs whitespace-nowrap ${row.exercise_id === activeHeroId ? "opacity-90" : "app-muted"}`}>{Math.round(row.best_estimated_1rm)} kg</span>}
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                     <span className="text-sm font-semibold text-[var(--accent)] whitespace-nowrap">
                       {Math.round(heroExerciseStats.best_estimated_1rm ?? 0)} kg
                     </span>
@@ -780,41 +817,54 @@ export default function StatisticsPage() {
               )}
             </section>
 
+            {heroExerciseStats?.is_strength_exercise && (
+              <AnalyticsListPanel
+                title="Top Szett Előzmény"
+                showTopBorder={true}
+                emptyMessage="Nincs adat."
+                hasItems={topSetHistoryData.length > 0}
+                loading={topSetHistoryLoading}
+              >
+                <div className="h-48 w-full">
+                  <TopSetHistoryChart data={topSetHistoryData} />
+                </div>
+              </AnalyticsListPanel>
+            )}
+
             {/* --- Toplist (Leaderboard) --- */}
             <AnalyticsListPanel
-              title="Legerősebb gyakorlatok"
+              title="Legerősebb gyakorlatok (1RM)"
               showTopBorder={true}
               emptyMessage="Nincs adat."
-              hasItems={sortedPRRows.length > 0}
+              hasItems={sortedStrengthRows.length > 0}
               loading={loading}
               error={error}
               onRetry={handleGlobalRetry}
-              emptyActionLabel="Szűrők alaphelyzetbe"
-              onEmptyAction={resetFilters}
             >
               <div className="divide-y divide-[var(--border)]">
-                {sortedPRRows.slice(0, 5).map((row) => {
-                  const isSelected = row.exerciseId === activeHeroId;
+                {sortedStrengthRows.slice(0, 5).map((row) => {
+                  const isActive = row.exercise_id === activeHeroId;
                   return (
                     <button
                       key={row.exercise_id}
                       type="button"
-                      onClick={() => setLocalHeroExerciseId(row.exerciseId)}
-                      className={`w-full py-3 flex items-center justify-between gap-3 text-left transition-colors ${
-                        isSelected ? "bg-[color:color-mix(in_oklab,var(--accent)_10%,transparent)] -mx-2 px-2 rounded-lg" : "hover:bg-[color:color-mix(in_oklab,var(--surface)_84%,transparent)]"
-                      }`}
+                      onClick={() => {
+                        setSelectedHeroId(row.exercise_id);
+                        window.scrollTo({ top: 0, behavior: "smooth" });
+                      }}
+                      className={`w-full py-3 flex items-center justify-between gap-3 text-left transition-colors rounded-lg px-2 -mx-2 ${isActive ? "bg-[color:color-mix(in_oklab,var(--accent)_10%,transparent)]" : "hover:bg-[color:color-mix(in_oklab,var(--surface)_84%,transparent)]"}`}
                     >
                       <div className="min-w-0">
-                        <p className={`text-sm font-semibold truncate ${isSelected ? "text-[var(--accent)]" : "text-[var(--foreground)]"}`}>
+                        <p className={`text-sm font-semibold truncate ${isActive ? "text-[var(--accent)]" : "text-[var(--foreground)]"}`}>
                           {row.exercise_name ?? `Gyakorlat #${row.exercise_id}`}
                         </p>
-                        <p className="text-xs app-muted">
+                        <p className="text-xs app-muted truncate">
                           Max: {row.heaviest_weight} kg
                         </p>
                       </div>
                       {row.best_estimated_1rm !== null && (
                         <div className="text-right">
-                          <p className={`text-sm font-bold whitespace-nowrap ${isSelected ? "text-[var(--accent)]" : "text-[var(--foreground)]"}`}>
+                          <p className={`text-sm font-bold whitespace-nowrap ${isActive ? "text-[var(--accent)]" : "text-[var(--foreground)]"}`}>
                             {Math.round(row.best_estimated_1rm)} kg
                           </p>
                           <p className="text-[10px] app-muted uppercase tracking-wide">1RM</p>
@@ -827,68 +877,122 @@ export default function StatisticsPage() {
             </AnalyticsListPanel>
 
             <AnalyticsListPanel
-              title="Erőgyakorlat trend"
-              showTopBorder={false}
-              emptyMessage="Nincs erő trend adat a kiválasztott időszakban."
-              hasItems={strengthTrendRows.length > 0}
+              title="Top Volumen Gyakorlatok"
+              showTopBorder={true}
+              emptyMessage="Nincs adat."
+              hasItems={sortedVolumeRows.length > 0}
               loading={loading}
               error={error}
               onRetry={handleGlobalRetry}
-              emptyActionLabel="Szűrők alaphelyzetbe"
-              onEmptyAction={resetFilters}
             >
-              <div className="space-y-3">
-                <TrendChart rows={strengthTrendRows} />
-                {trendLoadError && <p className="text-xs text-red-400">{trendLoadError}</p>}
-                {trendData.next_cursor_token && (
-                  <button
-                    type="button"
-                    onClick={handleTrendLoadMore}
-                    disabled={trendLoadingMore}
-                    className="w-full rounded-lg border border-[var(--border)] px-3 py-2 text-sm font-semibold text-[var(--foreground)] disabled:opacity-50"
-                  >
-                    {trendLoadingMore ? "Betöltés..." : "További trendek betöltése"}
-                  </button>
-                )}
+              <div className="divide-y divide-[var(--border)]">
+                {sortedVolumeRows.slice(0, 5).map((row) => {
+                  return (
+                    <div
+                      key={row.exercise_id}
+                      className="w-full py-3 flex items-center justify-between gap-3 text-left"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <p className="text-sm font-semibold text-[var(--foreground)] truncate">
+                            {row.exercise_name ?? `Gyakorlat #${row.exercise_id}`}
+                          </p>
+                          {row.is_strength_exercise ? (
+                            <span className="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded bg-[var(--accent)] text-[var(--bg-elev)]">Erő</span>
+                          ) : (
+                            <span className="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded bg-slate-600 text-white">Izoláció</span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-sm font-bold text-[var(--foreground)] whitespace-nowrap">
+                          {Math.round((row.best_volume ?? 0) / 1000)}k
+                        </p>
+                        <p className="text-[10px] app-muted uppercase tracking-wide">Volumen</p>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </AnalyticsListPanel>
           </>
         )}
 
         {activeTab === "volume" && (
-          <AnalyticsListPanel
-            title=""
-            showTopBorder={false}
-            emptyMessage="Nincs heti volumen adat."
-            hasItems={
-              weeklyVolumeData.weekly_volume_per_exercise.length > 0 ||
-              weeklyVolumeData.weekly_volume_per_muscle_group.length > 0
-            }
-            loading={loading}
-            error={error}
-            onRetry={handleGlobalRetry}
-            emptyActionLabel="Szűrők alaphelyzetbe"
-            onEmptyAction={resetFilters}
-          >
-            <WeeklyVolumeSection data={weeklyVolumeData} exerciseMuscleGroupById={exerciseMuscleGroupById} />
-          </AnalyticsListPanel>
+          <>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-6 items-start">
+              <AnalyticsListPanel
+                title="Heti volumen"
+                showTopBorder={false}
+                emptyMessage="Nincs heti volumen adat."
+                hasItems={
+                  weeklyVolumeData.weekly_volume_per_exercise.length > 0 ||
+                  weeklyVolumeData.weekly_volume_per_muscle_group.length > 0
+                }
+                loading={loading}
+                error={error}
+                onRetry={handleGlobalRetry}
+              >
+                <div className="md:max-h-[320px] md:overflow-y-auto md:pr-2">
+                  <WeeklyVolumeSection data={weeklyVolumeData} exerciseMuscleGroupById={exerciseMuscleGroupById} />
+                </div>
+              </AnalyticsListPanel>
+
+              {muscleGroupStats.length > 0 && (
+                <section>
+                  <h3 className="text-sm font-semibold text-[var(--foreground)] mb-2">Izomcsoport egyensúly</h3>
+                  <div className="flex justify-center items-center">
+                    <RadarChart data={muscleGroupStats.map(s => ({ name: s.name, value: s.volume }))} />
+                  </div>
+                </section>
+              )}
+            </div>
+
+            <AnalyticsListPanel
+              title="Szettek izomcsoportonként"
+              showTopBorder={true}
+              emptyMessage="Nincs adat a szettek számáról."
+              hasItems={setsPerMuscleGroupData.length > 0}
+              loading={loading}
+              error={error}
+              onRetry={handleGlobalRetry}
+            >
+              <div className="divide-y divide-[var(--border)]">
+                {setsPerMuscleGroupData.map((item) => (
+                  <div key={item.muscle_group} className="py-3 space-y-1">
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="text-sm font-semibold text-[var(--foreground)]">{item.muscle_group}</p>
+                      <p className="text-sm font-bold text-[var(--foreground)]">{item.set_count} szett</p>
+                    </div>
+                    {/* Visual breakdown bar */}
+                    <div className="h-1.5 w-full rounded-full bg-[color:color-mix(in_oklab,var(--surface)_88%,transparent)] overflow-hidden flex">
+                      {item.strength_set_count > 0 && (
+                        <div 
+                          className="h-full bg-[var(--accent)]" 
+                          style={{ width: `${(item.strength_set_count / item.set_count) * 100}%` }} 
+                          title={`Erő: ${item.strength_set_count}`}
+                        />
+                      )}
+                      {/* Isolation sets are implicitly the remaining space (or explicit if we want different color) */}
+                      {item.isolation_set_count > 0 && (
+                        <div 
+                          className="h-full bg-slate-500" 
+                          style={{ width: `${(item.isolation_set_count / item.set_count) * 100}%` }} 
+                          title={`Izoláció: ${item.isolation_set_count}`}
+                        />
+                      )}
+                    </div>
+                    <div className="flex justify-between text-[9px] app-muted uppercase font-medium">
+                      <span>{item.strength_set_count > 0 ? `${item.strength_set_count} Erő` : ""}</span>
+                      <span>{item.isolation_set_count > 0 ? `${item.isolation_set_count} Izoláció` : ""}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </AnalyticsListPanel>
+          </>
         )}
       </div>
-
-      {/* KPI Info Modal */}
-      {kpiInfo && (
-        <div 
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-6 animate-in fade-in duration-200"
-          onClick={() => setKpiInfo(null)}
-        >
-          <div 
-            className="backdrop-blur-xl p-6 rounded-3xl max-w-xs w-full animate-in zoom-in-95 duration-200 text-center"
-          >
-            <h3 className="text-lg font-bold text-white mb-2">{kpiInfo.title}</h3>
-            <p className="text-sm text-white/80 leading-relaxed">{kpiInfo.description}</p>
-          </div>
-        </div>
-      )}
     </AppShell>
   );
 }

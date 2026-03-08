@@ -1,71 +1,57 @@
-import { apiFetch } from "@/lib/api";
-import type { OneRMResponse, PRResponse, TrendResponse, WeeklyVolumeResponse } from "@/lib/analytics/types";
-import type { DownsampleKey } from "@/lib/analytics/filters";
-import { adaptOneRMResponse, adaptPRResponse, adaptTrendResponse } from "@/lib/analytics/adapters";
+// repstat-frontend/lib/analytics/client.ts
 
-interface AnalyticsQuery {
+import { apiFetch } from "@/lib/api";
+import { OneRMResponse, PRResponse, TrendResponse, WeeklyVolumeResponse } from "./types";
+
+export async function fetchPR(params: { days: number; exerciseId?: number | null }): Promise<PRResponse> {
+  const searchParams = new URLSearchParams({ days: params.days.toString() });
+  if (params.exerciseId) {
+    searchParams.append("exercise_id", params.exerciseId.toString());
+  }
+  return apiFetch<PRResponse>(`/analytics/pr?${searchParams.toString()}`, { auth: true });
+}
+
+export async function fetchWeeklyVolume(params: { days: number; exerciseId?: number | null }): Promise<WeeklyVolumeResponse> {
+  const searchParams = new URLSearchParams({ days: params.days.toString() });
+  if (params.exerciseId) {
+    searchParams.append("exercise_id", params.exerciseId.toString());
+  }
+  return apiFetch<WeeklyVolumeResponse>(`/analytics/weekly-volume?${searchParams.toString()}`, { auth: true });
+}
+
+export async function fetchTrend(params: {
   days: number;
   exerciseId?: number | null;
-}
-
-function toQueryString(params: Record<string, string | number | null | undefined>): string {
-  const search = new URLSearchParams();
-  Object.entries(params).forEach(([key, value]) => {
-    if (value === null || value === undefined) return;
-    search.set(key, String(value));
-  });
-  return search.toString();
-}
-
-export async function fetchPR(query: AnalyticsQuery): Promise<PRResponse> {
-  const qs = toQueryString({
-    days: query.days,
-    exercise_id: query.exerciseId ?? null,
-  });
-  const payload = await apiFetch<PRResponse>(`/analytics/pr?${qs}`, { auth: true, cache: "no-store" });
-  return adaptPRResponse(payload);
-}
-
-interface TrendQuery extends AnalyticsQuery {
-  downsample?: DownsampleKey;
+  downsample?: "auto" | boolean;
   pointsLimit?: number;
-  cursorToken?: string | null;
   limit?: number;
+  cursorToken?: string | null;
+}): Promise<TrendResponse> {
+  const searchParams = new URLSearchParams({ days: params.days.toString() });
+  if (params.exerciseId) searchParams.append("exercise_id", params.exerciseId.toString());
+  if (params.downsample) searchParams.append("downsample", String(params.downsample));
+  if (params.pointsLimit) searchParams.append("points_limit", params.pointsLimit.toString());
+  if (params.limit) searchParams.append("limit", params.limit.toString());
+  if (params.cursorToken) searchParams.append("cursor", params.cursorToken);
+
+  return apiFetch<TrendResponse>(`/analytics/trend?${searchParams.toString()}`, { auth: true });
 }
 
-export async function fetchTrend(query: TrendQuery): Promise<TrendResponse> {
-  const qs = toQueryString({
-    days: query.days,
-    exercise_id: query.exerciseId ?? null,
-    downsample: query.downsample ?? "week",
-    points_limit: query.pointsLimit ?? 24,
-    cursor_token: query.cursorToken ?? null,
-    limit: query.limit ?? null,
+export async function fetchOneRM(params: {
+  days: number;
+  exerciseId: number;
+  downsample?: "auto" | boolean;
+  pointsLimit?: number;
+  limit?: number;
+}): Promise<OneRMResponse> {
+  const searchParams = new URLSearchParams({
+    days: params.days.toString(),
+    exercise_id: params.exerciseId.toString(),
   });
-  const payload = await apiFetch<TrendResponse>(`/analytics/trend?${qs}`, { auth: true, cache: "no-store" });
-  return adaptTrendResponse(payload);
+  if (params.downsample) searchParams.append("downsample", String(params.downsample));
+  if (params.pointsLimit) searchParams.append("points_limit", params.pointsLimit.toString());
+  if (params.limit) searchParams.append("limit", params.limit.toString());
+
+  return apiFetch<OneRMResponse>(`/analytics/1rm?${searchParams.toString()}`, { auth: true });
 }
 
-export async function fetchOneRM(query: TrendQuery): Promise<OneRMResponse> {
-  const qs = toQueryString({
-    days: query.days,
-    exercise_id: query.exerciseId ?? null,
-    downsample: query.downsample ?? "week",
-    points_limit: query.pointsLimit ?? 24,
-    cursor_token: query.cursorToken ?? null,
-    limit: query.limit ?? null,
-  });
-  const payload = await apiFetch<OneRMResponse>(`/analytics/1rm?${qs}`, { auth: true, cache: "no-store" });
-  return adaptOneRMResponse(payload);
-}
-
-export async function fetchWeeklyVolume(query: AnalyticsQuery): Promise<WeeklyVolumeResponse> {
-  const qs = toQueryString({
-    days: query.days,
-    exercise_id: query.exerciseId ?? null,
-  });
-  return apiFetch<WeeklyVolumeResponse>(`/analytics/weekly-volume?${qs}`, {
-    auth: true,
-    cache: "no-store",
-  });
-}

@@ -15,7 +15,7 @@ REFRESH_TOKEN_EXPIRE_DAYS = settings.REFRESH_TOKEN_EXPIRE_DAYS
 pwd_context = CryptContext(schemes=["pbkdf2_sha256"], deprecated="auto")
 
 
-def hash_password(password: str) -> str:
+def get_password_hash(password: str) -> str:
     """Plain jelszóból hash készítése."""
     return pwd_context.hash(password)
 

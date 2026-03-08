@@ -1,88 +1,79 @@
-from datetime import date, datetime, timezone
-from typing import Annotated, Optional
-
-from pydantic import BaseModel, PlainSerializer
-
-
-def _serialize_datetime_z(value: datetime) -> str:
-    if value.tzinfo is None:
-        value = value.replace(tzinfo=timezone.utc)
-    else:
-        value = value.astimezone(timezone.utc)
-    return value.isoformat().replace("+00:00", "Z")
+from datetime import date
+from pydantic import BaseModel
+from typing import List, Optional
 
 
-UTCDateTime = Annotated[
-    datetime,
-    PlainSerializer(_serialize_datetime_z, return_type=str, when_used="json"),
-]
-
-
-class AnalyticsBaseModel(BaseModel):
-    pass
-
-
-class PRItem(AnalyticsBaseModel):
-    exercise_id: int
-    exercise_name: Optional[str] = None
-    is_strength_exercise: bool = False
-    heaviest_weight: float
-    heaviest_reps: int
-    heaviest_at: UTCDateTime
-    max_reps: int
-    max_reps_weight: float
-    max_reps_at: UTCDateTime
-    best_volume: float
-    best_volume_weight: float
-    best_volume_reps: int
-    best_volume_at: UTCDateTime
-    best_estimated_1rm: Optional[float] = None
-    best_1rm_at: Optional[UTCDateTime] = None
-
-
-class PRResponse(AnalyticsBaseModel):
-    items: list[PRItem]
-
-
-class OneRMPoint(AnalyticsBaseModel):
-    set_id: int
-    timestamp: UTCDateTime
-    timestamp_source: Optional[str] = None
+class TopSetHistoryItem(BaseModel):
+    date: date
     weight: float
     reps: int
-    estimated_1rm: float
+    rir: Optional[int] = None
 
 
-class OneRMExerciseSeries(AnalyticsBaseModel):
+class SetsPerMuscleGroupItem(BaseModel):
+    muscle_group: str
+    set_count: int
+    strength_set_count: int = 0
+    isolation_set_count: int = 0
+
+
+class PRItem(BaseModel):
     exercise_id: int
-    exercise_name: Optional[str] = None
+    exercise_name: str
     is_strength_exercise: bool = False
-    points: list[OneRMPoint]
+    heaviest_weight: Optional[float] = None
+    max_reps: Optional[int] = None
+    best_volume: Optional[float] = None
+    best_estimated_1rm: Optional[float] = None
 
 
-class OneRMResponse(AnalyticsBaseModel):
-    days: int
-    next_cursor: Optional[int] = None
-    next_cursor_token: Optional[str] = None
-    items: list[OneRMExerciseSeries]
+class PRResponse(BaseModel):
+    items: List[PRItem]
 
 
-class TrendResponse(AnalyticsBaseModel):
-    days: int
-    next_cursor: Optional[int] = None
-    next_cursor_token: Optional[str] = None
-    items: list[OneRMExerciseSeries]
+class Point(BaseModel):
+    timestamp: date
+    weight: float
+    reps: int
+    estimated_1rm: Optional[float] = None
 
 
-class WeeklyVolumePerExerciseItem(AnalyticsBaseModel):
+class OneRMItem(BaseModel):
     exercise_id: int
-    exercise_name: Optional[str] = None
+    exercise_name: str
+    points: List[Point]
+
+
+class OneRMResponse(BaseModel):
+    days: int
+    next_cursor: Optional[str] = None
+    next_cursor_token: Optional[str] = None
+    items: List[OneRMItem]
+
+
+class TrendItem(BaseModel):
+    exercise_id: int
+    exercise_name: str
+    is_strength_exercise: bool
+    points: List[Point]
+
+
+class TrendResponse(BaseModel):
+    days: int
+    next_cursor: Optional[str] = None
+    next_cursor_token: Optional[str] = None
+    items: List[TrendItem]
+
+
+class VolumeItem(BaseModel):
+    exercise_id: int
+    exercise_name: str
     week_start: date
     week_end: date
     volume: float
 
 
-class WeeklyVolumePerMuscleGroupItem(AnalyticsBaseModel):
+class MuscleGroupVolumeItem(BaseModel):
     muscle_group_id: int
     muscle_group_name: Optional[str] = None
     week_start: date
@@ -90,26 +81,17 @@ class WeeklyVolumePerMuscleGroupItem(AnalyticsBaseModel):
     volume: float
 
 
-class WeeklyVolumeResponse(AnalyticsBaseModel):
-    weekly_volume_per_exercise: list[WeeklyVolumePerExerciseItem]
-    weekly_volume_per_muscle_group: list[WeeklyVolumePerMuscleGroupItem]
+class WeeklyVolumeResponse(BaseModel):
+    weekly_volume_per_exercise: List[VolumeItem]
+    weekly_volume_per_muscle_group: List[MuscleGroupVolumeItem]
 
 
-class VolumeMG(AnalyticsBaseModel):
-    muscle_group: Optional[str] = None
-    sets: int
+class VolumeResponse(BaseModel):
+    date: date
     volume: float
 
 
-class VolumeItem(AnalyticsBaseModel):
-    days: int
-    total_sets: int
-    total_volume: float
-    by_muscle_group: list[VolumeMG]
-
-
-class VolumeResponse(AnalyticsBaseModel):
-    days: int
-    total_sets: int
-    total_volume: float
-    by_muscle_group: list[VolumeMG]
+class HighestVolumeSession(BaseModel):
+    date: date
+    volume: float
+    set_count: int

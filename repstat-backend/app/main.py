@@ -3,6 +3,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.db.bootstrap import bootstrap_database
 from app.routers import auth, users, exercises, planner, workouts, analytics
+from app.schemas.user import UserRead
+from app.core.auth import get_current_user
 
 app = FastAPI(
     title="RepStat API",
@@ -20,6 +22,7 @@ origins = [
     "http://localhost:3001",
     "http://127.0.0.1:3000",
     "http://127.0.0.1:3001",
+    "http://192.168.1.100:3000",
 ]
 if settings.APP_BASE_URL and settings.APP_BASE_URL not in origins:
     origins.append(settings.APP_BASE_URL)
@@ -37,6 +40,14 @@ app.add_middleware(
 def health_check():
     return {"status": "ok"}
 
+
+# --- DEV BYPASS: Fejlesztéshez kikapcsoljuk a hitelesítést ---
+# Ez a kód felülírja a get_current_user függőséget, így minden védett végpont
+# azt hiszi, hogy az 1-es ID-jú felhasználó (admin) van bejelentkezve.
+def get_current_user_override():
+    return UserRead(id=1, email="petkierik@gmail.com")
+
+app.dependency_overrides[get_current_user] = get_current_user_override
 
 # --- Routerek bekötése ---
 app.include_router(auth.router, prefix="/auth", tags=["auth"])

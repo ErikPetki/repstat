@@ -7,6 +7,63 @@ import { API_URL } from "@/lib/api";
 
 export default function LoginPage() {
   const router = useRouter();
+
+  async function handleDevLogin() {
+    console.log("Dev login indítása...");
+    try {
+      const formData = new URLSearchParams();
+      formData.append("username", "petkierik@gmail.com"); 
+      formData.append("password", "Password123!"); 
+
+      // 1. Próbálunk belépni
+      let res = await fetch(`${API_URL}/auth/login`, {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: formData,
+      });
+
+      // 2. Ha nem sikerült (pl. nincs user), próbálunk regisztrálni
+      if (!res.ok) {
+        console.log("Login sikertelen, regisztráció megkísérlése...");
+        try {
+          const regRes = await fetch(`${API_URL}/auth/register`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email: "petkierik@gmail.com", password: "Password123!" }),
+          });
+          
+          if (regRes.ok) {
+            // 3. Ha a regisztráció sikerült, újra megpróbálunk belépni
+            res = await fetch(`${API_URL}/auth/login`, {
+              method: "POST",
+              credentials: "include",
+              headers: { "Content-Type": "application/x-www-form-urlencoded" },
+              body: formData,
+            });
+          }
+        } catch (e) {
+          console.error("Auto-registration failed", e);
+        }
+      }
+
+      if (res.ok) {
+        console.log("Sikeres belépés, átirányítás...");
+        router.push("/dashboard");
+        router.refresh();
+      } else {
+        const text = await res.text();
+        console.error("Dev login végső hiba:", res.status, text);
+        alert(`Dev login sikertelen (${res.status}). Részletek a konzolban.`);
+      }
+    } catch (error) {
+      console.error("Dev login error:", error);
+      alert("Hálózati hiba történt a Dev login során.");
+    }
+  }
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -106,6 +163,14 @@ export default function LoginPage() {
           className="app-btn-primary w-full h-12 text-base disabled:opacity-60 disabled:cursor-not-allowed"
         >
           {loading ? "Signing in..." : "Sign in"}
+        </button>
+
+        <button
+          type="button"
+          onClick={handleDevLogin}
+          className="w-full h-12 text-base font-bold text-white bg-green-600 hover:bg-green-700 rounded transition-colors mt-4"
+        >
+          ⚡ Dev Login (Bypass)
         </button>
 
         <p className="text-sm app-muted">

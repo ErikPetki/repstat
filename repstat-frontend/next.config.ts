@@ -3,6 +3,16 @@ import withPWAInit from "@ducanh2912/next-pwa";
 
 const nextConfig: NextConfig = {
   devIndicators: false,
+  async rewrites() {
+    return [
+      {
+        source: '/analytics/:path*',
+        destination: process.env.NEXT_PUBLIC_API_URL 
+          ? `${process.env.NEXT_PUBLIC_API_URL}/analytics/:path*` 
+          : 'http://127.0.0.1:8000/analytics/:path*',
+      },
+    ];
+  },
 };
 
 const withPWA = withPWAInit({

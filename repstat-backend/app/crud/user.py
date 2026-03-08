@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from app.models.user import User
 from app.models.refresh_token import RefreshToken
 from app.schemas.user import UserCreate
-from app.core.security import hash_password
+from app.core.security import get_password_hash
 
 
 def normalize_email(email: str) -> str:
@@ -24,7 +24,7 @@ def create_user(db: Session, user_in: UserCreate) -> User:
     """Új felhasználó létrehozása, jelszó hash-eléssel."""
     db_user = User(
         email=normalize_email(user_in.email),
-        hashed_password=hash_password(user_in.password),
+        hashed_password=get_password_hash(user_in.password),
     )
     db.add(db_user)
     db.commit()

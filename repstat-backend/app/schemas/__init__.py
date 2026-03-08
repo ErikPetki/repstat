@@ -1,3 +1,11 @@
-from .analytics import PRResponse, OneRMResponse, TrendResponse, WeeklyVolumeResponse, VolumeResponse
+from .analytics import (
+    PRResponse,
+    OneRMResponse,
+    TrendResponse,
+    WeeklyVolumeResponse,
+    VolumeResponse,
+    TopSetHistoryItem,
+    SetsPerMuscleGroupItem,
+)
 
-__all__ = ["PRResponse", "OneRMResponse", "TrendResponse", "WeeklyVolumeResponse", "VolumeResponse"]
+# Itt exportálhatod a többi sémát is (pl. User, Workout), ha szükséges.

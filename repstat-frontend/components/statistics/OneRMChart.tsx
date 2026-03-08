@@ -29,7 +29,7 @@ export function OneRMChart({ data, showLabels = true, className = "h-24" }: OneR
           const height = Math.max(10, Math.round((point.estimated_1rm / maxValue) * 100));
           return (
             <div
-              key={point.set_id}
+              key={point.timestamp.toString()}
               className="rounded-md bg-[var(--accent)]/80"
               style={{ height: `${height}%` }}
               title={`${Math.round(point.estimated_1rm)} kg • ${new Date(point.timestamp).toLocaleDateString("hu-HU")} • source: ${point.timestamp_source ?? "unknown"}`}

@@ -3,6 +3,7 @@ from sqlalchemy import inspect, text
 from app.db.base import Base  # noqa: F401 - ensures model metadata is fully loaded
 from app.db.session import engine, SessionLocal
 from app.core.config import settings
+from app.core.security import get_password_hash
 from app.models.muscle_group import MuscleGroup
 from app.models.exercise import Exercise
 from app.models.user import User
@@ -39,7 +40,7 @@ def seed_initial_data():
             "Fekvenyomás",
             "Guggolás",
             "Felhúzás",
-            "Mellről nyomás",
+            "Mellből nyomás",
         }
 
         # 1. Izomcsoportok létrehozása
@@ -66,7 +67,7 @@ def seed_initial_data():
                 "Combhajlítás"
             ],
             "Váll": [
-                "Mellről nyomás",
+                "Mellből nyomás",
                 "Oldalemelés",
                 "Előre emelés",
                 "Döntött törzsű oldalemelés",
@@ -167,7 +168,7 @@ def seed_initial_data():
 
             push_exercises = [
                 ("Fekvenyomás", 4, 8),
-                ("Mellről nyomás", 4, 10),
+                ("Mellből nyomás", 4, 10),
                 ("Tricepsz letolás csigán", 3, 12),
                 ("Oldalemelés", 3, 15),
             ]
@@ -231,7 +232,7 @@ def seed_initial_data():
             db.flush()
 
             sa_exercises = [
-                ("Mellről nyomás", 4, 8),
+                ("Mellből nyomás", 4, 8),
                 ("Bicepsz állva rúddal", 3, 10),
                 ("Homlokra engedés", 3, 10),
                 ("Oldalemelés", 3, 15),
@@ -249,6 +250,20 @@ def seed_initial_data():
                 eid = get_ex_id(name)
                 if eid:
                     db.add(PlanExercise(day_id=al_day.id, exercise_id=eid, order_index=idx + 1, target_sets=sets, target_reps=reps))
+
+        # 3. Default Admin User létrehozása (Dev módhoz)
+        # Ez biztosítja, hogy a Backend Bypass (User ID 1) működjön és legyen mihez kötni az adatokat.
+        admin_email = "petkierik@gmail.com"
+        admin_user = db.query(User).filter(User.email == admin_email).first()
+        if not admin_user:
+            print(f"Admin user ({admin_email}) létrehozva...")
+            admin_user = User(
+                email=admin_email,
+                hashed_password=get_password_hash("Password123!"),
+                is_email_verified=True
+            )
+            db.add(admin_user)
+            db.flush()
 
         if settings.SEED_DEMO_HISTORY:
             users = db.query(User).all()
