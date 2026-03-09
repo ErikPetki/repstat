@@ -159,6 +159,7 @@ function PlannerPageContent() {
   const pendingDraggedOverIdRef = useRef<string | null>(null);
   const committedDraggedOverIdRef = useRef<string | null>(null);
   const planMenuRef = useRef<HTMLDivElement | null>(null);
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
 
   const muscleGroupsById = useMemo(
     () => new Map(muscleGroups.map((mg) => [mg.id, mg.name])),
@@ -309,6 +310,7 @@ function PlannerPageContent() {
       router.push(`/planner?id=${created.id}`);
       setNewPlanName("");
       setNewPlanDescription("");
+      setIsCreateModalOpen(false);
     } catch (saveError) {
       console.error(saveError);
       setError("Nem sikerült létrehozni a tervet.");
@@ -860,64 +862,115 @@ function PlannerPageContent() {
       ) : (
         <div>
           {!selectedPlanDetail ? (
-            <div className="space-y-8 max-w-xl mx-auto mt-6">
-              {plans.length > 0 && (
-                <section>
-                  <div className="divide-y divide-[var(--border)]">
-                    {plans.map((plan) => (
-                      <SwipeRevealRow
-                        key={plan.id}
-                        rowId={plan.id}
-                        openRowId={openPlanSwipeId}
-                        setOpenRowId={setOpenPlanSwipeId}
-                        onDelete={() => handleDeletePlan(plan.id)}
-                      >
+            <div className="space-y-6 mt-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* Create New Plan Card */}
+                <button
+                  onClick={() => setIsCreateModalOpen(true)}
+                  className="flex flex-col items-center justify-center p-6 rounded-xl border-2 border-dashed border-[var(--border)] hover:border-[var(--accent)] hover:bg-[var(--surface)]/30 transition-all group min-h-[160px]"
+                >
+                  <div className="w-12 h-12 rounded-full bg-[var(--surface)] group-hover:bg-[var(--accent)]/10 flex items-center justify-center mb-3 transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-6 h-6 text-[var(--muted)] group-hover:text-[var(--accent)]">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                    </svg>
+                  </div>
+                  <span className="font-semibold text-[var(--foreground)]">Új terv létrehozása</span>
+                </button>
+
+                {/* Existing Plans */}
+                {plans.map((plan) => (
+                  <div
+                    key={plan.id}
+                    onClick={() => router.push(`/planner?id=${plan.id}`)}
+                    className="relative flex flex-col p-5 rounded-xl border border-[var(--border)] bg-[var(--surface)]/30 hover:bg-[var(--surface)]/60 hover:border-[var(--accent)]/50 transition-all cursor-pointer group min-h-[160px]"
+                  >
+                    <div className="flex justify-between items-start mb-2">
+                      <h3 className="text-xl font-bold text-[var(--foreground)] line-clamp-2 pr-6">{plan.name}</h3>
+                      {plan.is_active && (
+                        <span className="absolute top-5 right-5 px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 text-[10px] font-bold uppercase tracking-wider border border-emerald-500/20">
+                          Aktív
+                        </span>
+                      )}
+                    </div>
+
+                    <p className="text-sm app-muted line-clamp-3 mb-4 flex-1">
+                      {plan.description || "Nincs leírás."}
+                    </p>
+
+                    <div className="flex items-center justify-between mt-auto pt-4 border-t border-[var(--border)]/50">
+                      <span className="text-xs font-medium app-muted group-hover:text-[var(--foreground)] transition-colors">
+                        Szerkesztés
+                      </span>
+                      <div className="flex items-center gap-3">
+                         <button
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                handleDeletePlan(plan.id);
+                            }}
+                            className="p-1.5 -m-1.5 text-[var(--muted)] hover:text-red-500 transition-colors"
+                            title="Törlés"
+                         >
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4">
+                                <path fillRule="evenodd" d="M8.75 1A2.75 2.75 0 006 3.75v.443c-.795.077-1.584.176-2.365.298a.75.75 0 10.23 1.482l.149-.022.841 10.518A2.75 2.75 0 007.596 19h4.807a2.75 2.75 0 002.742-2.53l.841-10.52.149.023a.75.75 0 00.23-1.482A41.03 41.03 0 0014 4.193V3.75A2.75 2.75 0 0011.25 1h-2.5zM10 4c.84 0 1.673.025 2.5.075V3.75c0-.69-.56-1.25-1.25-1.25h-2.5c-.69 0-1.25.56-1.25 1.25v.325C8.327 4.025 9.16 4 10 4zM8.58 7.72a.75.75 0 00-1.5.06l.3 7.5a.75.75 0 101.5-.06l-.3-7.5zm4.34.06a.75.75 0 10-1.5-.06l-.3 7.5a.75.75 0 001.5.06l.3-7.5z" clipRule="evenodd" />
+                            </svg>
+                         </button>
+                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4 text-[var(--muted)] group-hover:text-[var(--accent)] transition-colors">
+                            <path fillRule="evenodd" d="M3 10a.75.75 0 01.75-.75h10.638L10.23 5.29a.75.75 0 111.04-1.08l5.5 5.25a.75.75 0 010 1.08l-5.5 5.25a.75.75 0 11-1.04-1.08l4.158-3.96H3.75A.75.75 0 013 10z" clipRule="evenodd" />
+                         </svg>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Create Modal */}
+              {isCreateModalOpen && (
+                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+                  <div className="bg-[var(--bg-elev)] rounded-2xl w-full max-w-md shadow-2xl p-6 animate-in zoom-in-95 duration-200 border border-[var(--border)]">
+                    <h2 className="text-xl font-bold text-[var(--foreground)] mb-4">Új edzésterv</h2>
+                    <form onSubmit={handleCreatePlan}>
+                      <div className="space-y-4">
+                        <div>
+                          <label className="block text-xs font-medium app-muted uppercase tracking-wider mb-1.5">Elnevezés</label>
+                          <input
+                            type="text"
+                            value={newPlanName}
+                            onChange={(e) => setNewPlanName(e.target.value)}
+                            className="app-input"
+                            placeholder="pl. Téli Tömegelés"
+                            autoFocus
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-medium app-muted uppercase tracking-wider mb-1.5">Leírás (opcionális)</label>
+                          <textarea
+                            value={newPlanDescription}
+                            onChange={(e) => setNewPlanDescription(e.target.value)}
+                            className="app-input min-h-[80px]"
+                            placeholder="Rövid leírás a terv céljáról..."
+                          />
+                        </div>
+                      </div>
+                      <div className="flex gap-3 mt-6">
                         <button
                           type="button"
-                          onClick={() => router.push(`/planner?id=${plan.id}`)}
-                          className="w-full py-4 text-left transition-colors hover:text-[var(--accent)]"
+                          onClick={() => setIsCreateModalOpen(false)}
+                          className="flex-1 px-4 py-2.5 rounded-xl app-btn-secondary font-semibold"
                         >
-                          <div className="text-2xl sm:text-3xl font-semibold text-[var(--foreground)] tracking-tight">{plan.name}</div>
-                          {plan.description && (
-                            <div className="mt-1 text-sm app-muted">{plan.description}</div>
-                          )}
+                          Mégse
                         </button>
-                      </SwipeRevealRow>
-                    ))}
+                        <button
+                          type="submit"
+                          disabled={!newPlanName.trim() || saving}
+                          className="flex-1 px-4 py-2.5 rounded-xl app-btn-primary font-semibold disabled:opacity-50"
+                        >
+                          Létrehozás
+                        </button>
+                      </div>
+                    </form>
                   </div>
-                </section>
+                </div>
               )}
-
-              <section className="space-y-4">
-                <h2 className="text-lg font-semibold text-center text-[var(--foreground)]">Új terv létrehozása</h2>
-                <form onSubmit={handleCreatePlan} className="pt-2">
-                  <input
-                    type="text"
-                    value={newPlanName}
-                    onChange={(event) => setNewPlanName(event.target.value)}
-                    placeholder="+ Új terv hozzáadása..."
-                    className="app-input text-sm"
-                  />
-                  {newPlanName && (
-                    <div className="space-y-2 mt-2 animate-in fade-in duration-200">
-                      <textarea
-                        value={newPlanDescription}
-                        onChange={(event) => setNewPlanDescription(event.target.value)}
-                        placeholder="Leírás (opcionális)"
-                        rows={2}
-                        className="app-input text-sm"
-                      />
-                      <button
-                        type="submit"
-                        disabled={saving || !newPlanName.trim()}
-                        className="w-full px-3 py-2 app-btn-primary text-sm disabled:opacity-50"
-                      >
-                        Terv létrehozása
-                      </button>
-                    </div>
-                  )}
-                </form>
-              </section>
             </div>
           ) : (
             <div>

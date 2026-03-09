@@ -188,6 +188,11 @@ export default function StatisticsPage() {
   const [showRepMaxInfo, setShowRepMaxInfo] = useState(false);
   const [showPRHistoryInfo, setShowPRHistoryInfo] = useState(false);
   const [showOneRMPcentages, setShowOneRMPcentages] = useState(false);
+  const [showSBDInfo, setShowSBDInfo] = useState(false);
+  const [showConsistencyInfo, setShowConsistencyInfo] = useState(false);
+  const [showTrendInfo, setShowTrendInfo] = useState(false);
+  const [showHighestVolumeInfo, setShowHighestVolumeInfo] = useState(false);
+  const [showStrongestExercisesInfo, setShowStrongestExercisesInfo] = useState(false);
   const [volumeDays, setVolumeDays] = useState<7 | 30>(30);
   const [strengthDays, setStrengthDays] = useState<90 | 180 | 365>(90);
 
@@ -810,30 +815,43 @@ export default function StatisticsPage() {
             {/* --- SBD Total Card --- */}
             {sbdStats && (
               <section className="mb-6">
-                <div className="rounded-xl bg-gradient-to-br from-amber-500/10 to-transparent p-4 relative overflow-hidden">
-                  <div className="absolute top-0 right-0 p-3 opacity-10">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-16 h-16 text-amber-500">
+                <div className="rounded-xl bg-gradient-to-br from-amber-500/10 to-transparent p-4 relative overflow-hidden flex flex-col justify-between min-h-[140px] border border-[var(--border)]/50">
+                  <div className="absolute top-0 right-0 p-3 opacity-10 pointer-events-none">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-40 h-40 text-amber-500 -mr-16 -mt-10">
                       <path fillRule="evenodd" d="M5.166 2.621v.858c-1.035.148-2.059.33-3.071.543a.75.75 0 00-.584.859 6.753 6.753 0 006.138 5.6 6.73 6.73 0 002.743 1.346A6.707 6.707 0 019.279 15H8.54c-1.036 0-1.875.84-1.875 1.875V19.5h-.75a2.25 2.25 0 00-2.25 2.25c0 .414.336.75.75.75h15a.75.75 0 00.75-.75 2.25 2.25 0 00-2.25-2.25h-.75v-2.625c0-1.036-.84-1.875-1.875-1.875h-.739a6.706 6.706 0 01-1.112-3.173 6.73 6.73 0 002.743-1.347 6.753 6.753 0 006.139-5.6.75.75 0 00-.585-.858 47.077 47.077 0 00-3.07-.543V2.62a.75.75 0 00-.658-.744 49.22 49.22 0 00-6.093-.377c-2.063 0-4.096.128-6.093.377a.75.75 0 00-.657.744zm0 2.629c0 1.196.312 2.32.857 3.294A5.266 5.266 0 013.16 5.337a45.6 45.6 0 012.006-.343v.256zm13.5 0v-.256c.674.1 1.343.214 2.006.343a5.265 5.265 0 01-2.863 3.207 6.72 6.72 0 00.857-3.294z" clipRule="evenodd" />
                     </svg>
                   </div>
                   <div className="relative z-10">
-                    <h3 className="text-sm font-bold text-amber-500 uppercase tracking-wider mb-1">Powerlifting Total</h3>
-                    <div className="flex items-baseline gap-2 mb-3">
-                      <span className="text-3xl font-black text-[var(--foreground)]"><FormattedWeight value={sbdStats.total} /></span>
-                      <span className="text-sm font-bold app-muted">kg</span>
+                    <div className="text-left">
+                      <div className="flex items-center gap-2 mb-1">
+                        <h3 className="text-sm font-bold text-amber-500 uppercase tracking-wider">Powerlifting Total</h3>
+                        <button
+                          type="button"
+                          onClick={(e) => { e.stopPropagation(); setShowSBDInfo(true); }}
+                          className="text-amber-500/60 hover:text-amber-500 transition-colors"
+                        >
+                          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4">
+                            <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a.75.75 0 000 1.5h.253a.25.25 0 01.244.304l-.459 2.066A1.75 1.75 0 0010.747 15H11a.75.75 0 000-1.5h-.253a.25.25 0 01-.244-.304l.459-2.066A1.75 1.75 0 009.253 9H9z" clipRule="evenodd" />
+                          </svg>
+                        </button>
+                      </div>
+                      <div className="flex items-baseline gap-2">
+                        <span className="text-4xl font-black text-[var(--foreground)]"><FormattedWeight value={sbdStats.total} /></span>
+                        <span className="text-lg font-bold app-muted">kg</span>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-4 text-xs font-medium text-[var(--foreground)]/80">
-                      <div className="flex flex-col">
+                    <div className="flex justify-start mt-4 items-center gap-3 text-xs font-medium text-[var(--foreground)]/80">
+                      <div className="flex flex-col items-start">
                         <span className="text-[10px] app-muted uppercase">Squat</span>
                         <span><FormattedWeight value={sbdStats.squat} /></span>
                       </div>
-                      <div className="w-px h-6 bg-amber-500/20"></div>
-                      <div className="flex flex-col">
+                      <div className="w-px h-4 bg-amber-500/20"></div>
+                      <div className="flex flex-col items-start">
                         <span className="text-[10px] app-muted uppercase">Bench</span>
                         <span><FormattedWeight value={sbdStats.bench} /></span>
                       </div>
-                      <div className="w-px h-6 bg-amber-500/20"></div>
-                      <div className="flex flex-col">
+                      <div className="w-px h-4 bg-amber-500/20"></div>
+                      <div className="flex flex-col items-start">
                         <span className="text-[10px] app-muted uppercase">Deadlift</span>
                         <span><FormattedWeight value={sbdStats.deadlift} /></span>
                       </div>
@@ -846,78 +864,137 @@ export default function StatisticsPage() {
             {/* --- Highest Volume Session Card --- */}
             {highestVolumeSession && (
               <section className="mb-6">
-                <div className="rounded-xl bg-[var(--surface)]/50 p-4 flex items-center justify-between">
-                  <div>
-                    <h3 className="text-sm font-semibold text-[var(--foreground)]">Legnagyobb edzés volumen</h3>
-                    <p className="text-xs app-muted mt-1">{new Date(highestVolumeSession.date).toLocaleDateString("hu-HU", { year: 'numeric', month: 'short', day: 'numeric' })}</p>
+                <div className="rounded-xl bg-gradient-to-br from-indigo-500/10 to-transparent p-4 relative overflow-hidden flex flex-col justify-between min-h-[140px] border border-[var(--border)]/50">
+                  <div className="absolute top-0 left-0 p-3 opacity-10 pointer-events-none">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-40 h-40 text-indigo-500 -ml-16 -mt-10">
+                      <path d="M7.21 15 2.66 7.14a2 2 0 0 1 .13-2.2L4.4 2.8A2 2 0 0 1 6 2h12a2 2 0 0 1 1.6.8l1.6 2.14a2 2 0 0 1 .14 2.2L16.79 15" />
+                      <path d="M11 12 5.12 2.2" />
+                      <path d="m13 12 5.88-9.8" />
+                      <path d="M8 7h8" />
+                      <circle cx="12" cy="17" r="5" />
+                      <path d="M12 18v-2h-.5" />
+                    </svg>
                   </div>
-                  <div className="text-right">
-                    <p className="text-2xl font-bold text-[var(--accent)]">
-                      {Math.round(highestVolumeSession.volume).toLocaleString("hu-HU")} <span className="text-sm font-medium text-[var(--foreground)]">kg</span>
-                    </p>
-                    <p className="text-[10px] app-muted uppercase tracking-wide">{highestVolumeSession.set_count} szett</p>
+                  <div className="relative z-10 flex flex-col items-end">
+                    <div className="flex items-center gap-2 mb-1">
+                        <h3 className="text-sm font-bold text-indigo-500 uppercase tracking-wider">Legnagyobb Volumen</h3>
+                        <button type="button" onClick={() => setShowHighestVolumeInfo(true)} className="text-indigo-500/60 hover:text-indigo-500 transition-colors">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4">
+                            <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a.75.75 0 000 1.5h.253a.25.25 0 01.244.304l-.459 2.066A1.75 1.75 0 0010.747 15H11a.75.75 0 000-1.5h-.253a.25.25 0 01-.244-.304l.459-2.066A1.75 1.75 0 009.253 9H9z" clipRule="evenodd" />
+                            </svg>
+                        </button>
+                    </div>
+                    <div>
+                      <div className="flex items-baseline gap-2">
+                        <span className="text-4xl font-black text-[var(--foreground)]">{Math.round(highestVolumeSession.volume).toLocaleString("hu-HU")}</span>
+                        <span className="text-lg font-bold app-muted">kg</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="relative z-10 flex justify-between items-end mt-4">
+                    <div className="text-[10px] font-medium app-muted opacity-60">{new Date(highestVolumeSession.date).toLocaleDateString("hu-HU", { year: 'numeric', month: 'short', day: 'numeric' })}</div>
+                    <div className="text-xs font-medium app-muted">{highestVolumeSession.set_count} szett</div>
                   </div>
                 </div>
               </section>
             )}
 
-            {/* --- PR Summary (Top 3) --- */}
-            <AnalyticsListPanel
-              title="Legerősebb gyakorlatok"
-              showTopBorder={false}
-              emptyMessage="Nincs PR adat."
-              hasItems={sortedStrengthRows.length > 0}
-              loading={loading}
-              error={error}
-              onRetry={handleGlobalRetry}
-            >
-              <div className="divide-y divide-[var(--border)]">
-                {sortedStrengthRows.slice(0, 3).map((row) => (
-                  <div key={row.exercise_id} className="py-3 flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-[var(--foreground)] truncate">
-                        {row.exercise_name ?? `Gyakorlat #${row.exercise_id}`}
-                      </p>
-                      <p className="text-xs app-muted truncate">
-                        Max: {row.heaviest_weight} kg
-                      </p>
-                    </div>
-                    {row.best_estimated_1rm !== null && (
-                      <div className="text-right">
-                        <p className="text-sm font-bold text-[var(--accent)] whitespace-nowrap">
-                          {Math.round(row.best_estimated_1rm)} kg
-                        </p>
-                        <p className="text-[10px] app-muted uppercase tracking-wide">1RM</p>
-                      </div>
-                    )}
-                  </div>
-                ))}
+            {/* --- PR Summary (Top 3 Cards) --- */}
+            <section className="mb-6">
+              <div className="flex items-center gap-2 mb-3">
+                <h3 className="text-sm font-semibold text-[var(--foreground)]">Legerősebb gyakorlatok</h3>
+                <button
+                  type="button"
+                  onClick={() => setShowStrongestExercisesInfo(true)}
+                  className="text-[var(--muted)] hover:text-[var(--foreground)] transition-colors"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4">
+                    <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a.75.75 0 000 1.5h.253a.25.25 0 01.244.304l-.459 2.066A1.75 1.75 0 0010.747 15H11a.75.75 0 000-1.5h-.253a.25.25 0 01-.244-.304l.459-2.066A1.75 1.75 0 009.253 9H9z" clipRule="evenodd" />
+                  </svg>
+                </button>
               </div>
-            </AnalyticsListPanel>
+              {loading ? (
+                <div className="grid grid-cols-3 gap-2">
+                  {[1, 2, 3].map((i) => (
+                    <div key={i} className="h-20 rounded-xl bg-[color:color-mix(in_oklab,var(--surface)_50%,transparent)] animate-pulse border border-[var(--border)]" />
+                  ))}
+                </div>
+              ) : sortedStrengthRows.length > 0 ? (
+                <div className="grid grid-cols-3 gap-2">
+                  {sortedStrengthRows.slice(0, 3).map((row, index) => {
+                    let gradientClass = "from-emerald-500/10 to-transparent";
+                    let textClass = "text-emerald-500";
+                    let trophyColor = "text-emerald-500";
+                    
+                    if (index === 0) {
+                        gradientClass = "from-amber-500/10 to-transparent";
+                        textClass = "text-amber-500";
+                        trophyColor = "text-amber-500";
+                    } else if (index === 1) {
+                        gradientClass = "from-slate-400/10 to-transparent";
+                        textClass = "text-slate-400";
+                        trophyColor = "text-slate-400";
+                    } else if (index === 2) {
+                        gradientClass = "from-orange-700/10 to-transparent";
+                        textClass = "text-orange-700";
+                        trophyColor = "text-orange-700";
+                    }
+
+                    return (
+                      <div key={row.exercise_id} className={`rounded-xl bg-gradient-to-br ${gradientClass} p-3 border border-[var(--border)]/50 flex flex-col justify-between relative overflow-hidden`}>
+                        <div className="absolute top-0 right-0 p-2 opacity-10">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className={`w-8 h-8 ${trophyColor}`}>
+                                <path fillRule="evenodd" d="M5.166 2.621v.858c-1.035.148-2.059.33-3.071.543a.75.75 0 00-.584.859 6.753 6.753 0 006.138 5.6 6.73 6.73 0 002.743 1.346A6.707 6.707 0 019.279 15H8.54c-1.036 0-1.875.84-1.875 1.875V19.5h-.75a2.25 2.25 0 00-2.25 2.25c0 .414.336.75.75.75h15a.75.75 0 00.75-.75 2.25 2.25 0 00-2.25-2.25h-.75v-2.625c0-1.036-.84-1.875-1.875-1.875h-.739a6.706 6.706 0 01-1.112-3.173 6.73 6.73 0 002.743-1.347 6.753 6.753 0 006.139-5.6.75.75 0 00-.585-.858 47.077 47.077 0 00-3.07-.543V2.62a.75.75 0 00-.658-.744 49.22 49.22 0 00-6.093-.377c-2.063 0-4.096.128-6.093.377a.75.75 0 00-.657.744zm0 2.629c0 1.196.312 2.32.857 3.294A5.266 5.266 0 013.16 5.337a45.6 45.6 0 012.006-.343v.256zm13.5 0v-.256c.674.1 1.343.214 2.006.343a5.265 5.265 0 01-2.863 3.207 6.72 6.72 0 00.857-3.294z" clipRule="evenodd" />
+                            </svg>
+                        </div>
+                        <p className="text-[10px] font-bold uppercase tracking-wider app-muted truncate mb-1 relative z-10" title={row.exercise_name}>
+                          {row.exercise_name ?? `Gyakorlat #${row.exercise_id}`}
+                        </p>
+                        <div className="relative z-10">
+                          <p className={`text-lg font-bold ${textClass} leading-none`}>
+                            {Math.round(row.best_estimated_1rm ?? 0)} <span className="text-xs font-medium opacity-70 text-[var(--foreground)]">kg</span>
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="p-4 text-center app-muted text-sm bg-[var(--surface)]/30 rounded-xl border border-[var(--border)]/50">
+                  Nincs PR adat.
+                </div>
+              )}
+            </section>
 
             {/* --- Consistency Heatmap --- */}
             <section className="mb-8">
-              <div className="flex items-center justify-between mb-2 gap-3">
-                <h3 className="text-sm font-semibold text-[var(--foreground)]">Konzisztencia</h3>
-                <div className="text-xs font-medium text-[var(--accent)]">
-                  {consistencyStats.currentStreak > 0 
-                    ? `${consistencyStats.currentStreak} hetes sorozat 🔥` 
-                    : "Nincs aktív sorozat"}
+              <div className="flex items-start justify-between mb-3">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-sm font-semibold text-[var(--foreground)]">Konzisztencia</h3>
+                    <button
+                      type="button"
+                      onClick={() => setShowConsistencyInfo(true)}
+                      className="text-[var(--muted)] hover:text-[var(--foreground)] transition-colors"
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4">
+                        <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a.75.75 0 000 1.5h.253a.25.25 0 01.244.304l-.459 2.066A1.75 1.75 0 0010.747 15H11a.75.75 0 000-1.5h-.253a.25.25 0 01-.244-.304l.459-2.066A1.75 1.75 0 009.253 9H9z" clipRule="evenodd" />
+                      </svg>
+                    </button>
+                  </div>
+                  <div className="text-xs font-medium text-[var(--accent)] mt-1">
+                    {consistencyStats.currentStreak > 0 
+                      ? `${consistencyStats.currentStreak} hetes sorozat 🔥` 
+                      : "Nincs aktív sorozat"}
+                  </div>
+                </div>
+                <div className="text-xs text-right">
+                  <span className="font-bold text-[var(--foreground)]">{consistencyStats.thisMonthCount} edzés</span>
+                  <div className="app-muted">vs. {consistencyStats.lastMonthCount} múlt hónapban</div>
                 </div>
               </div>
-              
-              <div className="flex">
-                <div className="flex flex-col gap-[3px] py-1 pr-2 shrink-0">
-                  {["H", "K", "Sz", "Cs", "P", "Sz", "V"].map((day, i) => (
-                    <div
-                      key={i}
-                      className="w-3.5 h-3.5 flex items-center justify-center text-[8px] font-medium app-muted rounded-sm bg-[color:color-mix(in_oklab,var(--surface)_88%,transparent)]"
-                    >
-                      {day}
-                    </div>
-                  ))}
-                </div>
 
+              <div className="flex">
                 <div className="overflow-x-auto py-1 scrollbar-hide flex-1" ref={scrollContainerRef} data-prevent-swipe-nav="true">
                   <div className="flex gap-[3px] min-w-max w-full justify-end">
                     {heatmapWeeks.map((week, wIdx) => (
@@ -926,11 +1003,9 @@ export default function StatisticsPage() {
                             <div
                               key={day.date}
                               className={`w-3.5 h-3.5 rounded-sm ${
-                                day.count === 0
-                                  ? "bg-[color:color-mix(in_oklab,var(--surface)_88%,transparent)]"
-                                  : day.count === 1
-                                  ? "bg-emerald-500/60"
-                                  : "bg-emerald-500"
+                                day.count > 0
+                                  ? "bg-emerald-500"
+                                  : "bg-[color:color-mix(in_oklab,var(--surface)_88%,transparent)]"
                               }`}
                               title={`${day.date}: ${day.count} edzés`}
                             />
@@ -952,8 +1027,22 @@ export default function StatisticsPage() {
             </section>
 
             {/* --- Strength Trend --- */}
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center gap-2">
+                <h3 className="text-sm font-semibold text-[var(--foreground)]">Erő trend (Becsült 1RM)</h3>
+                <button
+                  type="button"
+                  onClick={() => setShowTrendInfo(true)}
+                  className="text-[var(--muted)] hover:text-[var(--foreground)] transition-colors"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4">
+                    <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a.75.75 0 000 1.5h.253a.25.25 0 01.244.304l-.459 2.066A1.75 1.75 0 0010.747 15H11a.75.75 0 000-1.5h-.253a.25.25 0 01-.244-.304l.459-2.066A1.75 1.75 0 009.253 9H9z" clipRule="evenodd" />
+                  </svg>
+                </button>
+              </div>
+            </div>
             <AnalyticsListPanel
-              title="Erő trend (Becsült 1RM)"
+              title=""
               showTopBorder={true}
               emptyMessage="Nincs trend adat."
               hasItems={trendRows.length > 0}
@@ -1751,6 +1840,196 @@ export default function StatisticsPage() {
                <div>
                  <p className="font-semibold mb-1">Mit látsz a listában?</p>
                  <p className="app-muted text-xs leading-relaxed">Bal oldalon a <strong>ténylegesen elvégzett</strong> szettet (súly × ismétlés), jobb oldalon pedig a számított e1RM értéket, ami alapján a rekord született.</p>
+               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Highest Volume Info Modal */}
+      {showHighestVolumeInfo && (
+        <div 
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
+          onClick={() => setShowHighestVolumeInfo(false)}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div 
+            className="bg-[color:color-mix(in_srgb,var(--bg-elev)_80%,transparent)] backdrop-blur-xl rounded-2xl w-full max-w-sm shadow-2xl animate-in zoom-in-95 duration-200 overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-5 flex items-center justify-between">
+               <h3 className="text-xl font-bold text-[var(--foreground)]">Legnagyobb Volumen</h3>
+               <button 
+                 onClick={() => setShowHighestVolumeInfo(false)}
+                 className="p-2 -mr-2 text-[var(--muted)] hover:text-[var(--foreground)] transition-colors"
+               >
+                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5">
+                   <path d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z" />
+                 </svg>
+               </button>
+            </div>
+            
+            <div className="p-5 pt-0 space-y-4 text-sm text-[var(--foreground)]/90">
+               <div>
+                 <p className="font-semibold mb-1">Mit mutat?</p>
+                 <p className="app-muted text-xs leading-relaxed">A valaha volt legnagyobb volumenű edzésedet. A volumen az összes elvégzett munka mennyisége egy edzésen belül.</p>
+               </div>
+               <div>
+                 <p className="font-semibold mb-1">Hogyan számoljuk?</p>
+                 <p className="app-muted text-xs leading-relaxed">Összeadjuk az összes szett (súly × ismétlés) értékét. Ez a szám a progresszív terhelés egyik legfontosabb mutatója.</p>
+               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* SBD Info Modal */}
+      {showSBDInfo && (
+        <div 
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
+          onClick={() => setShowSBDInfo(false)}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div 
+            className="bg-[color:color-mix(in_srgb,var(--bg-elev)_80%,transparent)] backdrop-blur-xl rounded-2xl w-full max-w-sm shadow-2xl animate-in zoom-in-95 duration-200 overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-5 flex items-center justify-between">
+               <h3 className="text-xl font-bold text-[var(--foreground)]">Powerlifting Total</h3>
+               <button 
+                 onClick={() => setShowSBDInfo(false)}
+                 className="p-2 -mr-2 text-[var(--muted)] hover:text-[var(--foreground)] transition-colors"
+               >
+                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5">
+                   <path d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z" />
+                 </svg>
+               </button>
+            </div>
+            
+            <div className="p-5 pt-0 space-y-4 text-sm text-[var(--foreground)]/90">
+               <div>
+                 <p className="font-semibold mb-1">Mi ez?</p>
+                 <p className="app-muted text-xs leading-relaxed">A három nagy erőemelő gyakorlat (Guggolás, Fekvenyomás, Felhúzás) legjobb súlyainak összege. Ez a nyers erő nemzetközi mérőszáma.</p>
+               </div>
+               <div>
+                 <p className="font-semibold mb-1">Hogyan számoljuk?</p>
+                 <p className="app-muted text-xs leading-relaxed">A rendszer automatikusan megkeresi a valaha volt legnagyobb súlyt, amit ezekben a gyakorlatokban szabályosan rögzítettél.</p>
+               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Consistency Info Modal */}
+      {showConsistencyInfo && (
+        <div 
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
+          onClick={() => setShowConsistencyInfo(false)}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div 
+            className="bg-[color:color-mix(in_srgb,var(--bg-elev)_80%,transparent)] backdrop-blur-xl rounded-2xl w-full max-w-sm shadow-2xl animate-in zoom-in-95 duration-200 overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-5 flex items-center justify-between">
+               <h3 className="text-xl font-bold text-[var(--foreground)]">Konzisztencia</h3>
+               <button 
+                 onClick={() => setShowConsistencyInfo(false)}
+                 className="p-2 -mr-2 text-[var(--muted)] hover:text-[var(--foreground)] transition-colors"
+               >
+                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5">
+                   <path d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z" />
+                 </svg>
+               </button>
+            </div>
+            
+            <div className="p-5 pt-0 space-y-4 text-sm text-[var(--foreground)]/90">
+               <div>
+                 <p className="font-semibold mb-1">Heatmap</p>
+                 <p className="app-muted text-xs leading-relaxed">Minden kis négyzet egy napot jelöl az elmúlt évben. A zöld szín jelzi, ha volt edzésed aznap.</p>
+               </div>
+               <div>
+                 <p className="font-semibold mb-1">Cél</p>
+                 <p className="app-muted text-xs leading-relaxed">A cél, hogy ne legyenek nagy "lyukak" a naptárban. A rendszeres edzés (konzisztencia) fontosabb, mint az alkalmi nagy terhelés.</p>
+               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Trend Info Modal */}
+      {showTrendInfo && (
+        <div 
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
+          onClick={() => setShowTrendInfo(false)}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div 
+            className="bg-[color:color-mix(in_srgb,var(--bg-elev)_80%,transparent)] backdrop-blur-xl rounded-2xl w-full max-w-sm shadow-2xl animate-in zoom-in-95 duration-200 overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-5 flex items-center justify-between">
+               <h3 className="text-xl font-bold text-[var(--foreground)]">Erő Trend</h3>
+               <button 
+                 onClick={() => setShowTrendInfo(false)}
+                 className="p-2 -mr-2 text-[var(--muted)] hover:text-[var(--foreground)] transition-colors"
+               >
+                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5">
+                   <path d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z" />
+                 </svg>
+               </button>
+            </div>
+            
+            <div className="p-5 pt-0 space-y-4 text-sm text-[var(--foreground)]/90">
+               <div>
+                 <p className="font-semibold mb-1">Mit mutat?</p>
+                 <p className="app-muted text-xs leading-relaxed">Ez a grafikon nem a súlyt, hanem a becsült 1RM-et (egyismétléses maximumot) mutatja. Ez azért jó, mert így összehasonlítható egy 100kg x 5 és egy 110kg x 1 teljesítmény.</p>
+               </div>
+               <div>
+                 <p className="font-semibold mb-1">Emelkedő trend</p>
+                 <p className="app-muted text-xs leading-relaxed">Ha a vonal emelkedik, az azt jelenti, hogy relatíve erősödsz, még ha a súly nem is mindig nő (pl. több ismétlést csinálsz ugyanabba a súlyba).</p>
+               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Strongest Exercises Info Modal */}
+      {showStrongestExercisesInfo && (
+        <div 
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
+          onClick={() => setShowStrongestExercisesInfo(false)}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div 
+            className="bg-[color:color-mix(in_srgb,var(--bg-elev)_80%,transparent)] backdrop-blur-xl rounded-2xl w-full max-w-sm shadow-2xl animate-in zoom-in-95 duration-200 overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-5 flex items-center justify-between">
+               <h3 className="text-xl font-bold text-[var(--foreground)]">Legerősebb gyakorlatok</h3>
+               <button 
+                 onClick={() => setShowStrongestExercisesInfo(false)}
+                 className="p-2 -mr-2 text-[var(--muted)] hover:text-[var(--foreground)] transition-colors"
+               >
+                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5">
+                   <path d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z" />
+                 </svg>
+               </button>
+            </div>
+            
+            <div className="p-5 pt-0 space-y-4 text-sm text-[var(--foreground)]/90">
+               <div>
+                 <p className="font-semibold mb-1">Mit mutat?</p>
+                 <p className="app-muted text-xs leading-relaxed">A három legerősebb gyakorlatodat listázza a becsült 1RM (egyismétléses maximum) alapján.</p>
+               </div>
+               <div>
+                 <p className="font-semibold mb-1">Mi az az 1RM?</p>
+                 <p className="app-muted text-xs leading-relaxed">Az elméleti legnagyobb súly, amibe egy szabályos ismétlést tudnál végezni. A rendszer ezt a legjobb szettjeid alapján számolja ki.</p>
                </div>
             </div>
           </div>
