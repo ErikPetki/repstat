@@ -9,59 +9,11 @@ export default function LoginPage() {
   const router = useRouter();
 
   async function handleDevLogin() {
-    console.log("Dev login indítása...");
-    try {
-      const formData = new URLSearchParams();
-      formData.append("username", "petkierik@gmail.com"); 
-      formData.append("password", "Password123!"); 
-
-      // 1. Próbálunk belépni
-      let res = await fetch(`${API_URL}/auth/login`, {
-        method: "POST",
-        credentials: "include",
-        headers: {
-          "Content-Type": "application/x-www-form-urlencoded",
-        },
-        body: formData,
-      });
-
-      // 2. Ha nem sikerült (pl. nincs user), próbálunk regisztrálni
-      if (!res.ok) {
-        console.log("Login sikertelen, regisztráció megkísérlése...");
-        try {
-          const regRes = await fetch(`${API_URL}/auth/register`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email: "petkierik@gmail.com", password: "Password123!" }),
-          });
-          
-          if (regRes.ok) {
-            // 3. Ha a regisztráció sikerült, újra megpróbálunk belépni
-            res = await fetch(`${API_URL}/auth/login`, {
-              method: "POST",
-              credentials: "include",
-              headers: { "Content-Type": "application/x-www-form-urlencoded" },
-              body: formData,
-            });
-          }
-        } catch (e) {
-          console.error("Auto-registration failed", e);
-        }
-      }
-
-      if (res.ok) {
-        console.log("Sikeres belépés, átirányítás...");
-        router.push("/dashboard");
-        router.refresh();
-      } else {
-        const text = await res.text();
-        console.error("Dev login végső hiba:", res.status, text);
-        alert(`Dev login sikertelen (${res.status}). Részletek a konzolban.`);
-      }
-    } catch (error) {
-      console.error("Dev login error:", error);
-      alert("Hálózati hiba történt a Dev login során.");
-    }
+    // Mivel a backend bypass aktív (main.py), nem kell ténylegesen bejelentkezni.
+    // A backend minden kérést automatikusan az 1-es usernek tulajdonít.
+    console.log("Dev bypass aktiválva, irány a dashboard...");
+    router.push("/dashboard");
+    router.refresh();
   }
 
   const [email, setEmail] = useState("");

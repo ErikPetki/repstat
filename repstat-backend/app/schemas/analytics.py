@@ -10,11 +10,17 @@ class TopSetHistoryItem(BaseModel):
     rir: Optional[int] = None
 
 
+class RepMaxItem(BaseModel):
+    reps: int
+    weight: float
+
+
 class SetsPerMuscleGroupItem(BaseModel):
     muscle_group: str
     set_count: int
     strength_set_count: int = 0
     isolation_set_count: int = 0
+    session_count: int = 0
 
 
 class PRItem(BaseModel):
@@ -95,3 +101,23 @@ class HighestVolumeSession(BaseModel):
     date: date
     volume: float
     set_count: int
+
+
+class LastWorkoutSummary(BaseModel):
+    id: int
+    session_date: date
+    plan_name: Optional[str] = None
+    day_name: Optional[str] = None
+    volume: float
+    pr_count: int
+    exercise_count: int
+    next_plan_id: Optional[int] = None
+    next_day_id: Optional[int] = None
+    next_day_name: Optional[str] = None
+
+
+class DashboardStats(BaseModel):
+    current_streak_weeks: int
+    weekly_volume: float
+    weekly_pr_count: int
+    weekly_workout_count: int

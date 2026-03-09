@@ -182,6 +182,7 @@ def seed_initial_data():
             db.flush()
 
             pull_exercises = [
+                ("Felhúzás", 3, 5),
                 ("Húzódzkodás", 4, 8),
                 ("Evezés rúddal", 4, 10),
                 ("Bicepsz állva rúddal", 3, 12),

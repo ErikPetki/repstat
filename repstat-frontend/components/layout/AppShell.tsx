@@ -100,6 +100,7 @@ export function AppShell({
   const isActiveWorkoutRoute = /^\/workout\/\d+$/.test(pathname);
   const showMobileBottomNav = !isActiveWorkoutRoute;
   const resolvedMobileTitle = mobileTitle ?? title;
+  const isDashboard = pathname === "/dashboard";
 
   useEffect(() => {
     const match = pathname.match(/^\/workout\/(\d+)$/);
@@ -572,12 +573,18 @@ export function AppShell({
             ) : (
               <div className="relative">
                 <div className="flex min-h-[56px] items-center justify-between px-4">
-                  <div className="flex items-center gap-3">
-                    <span className="text-lg font-black uppercase tracking-[0.14em] text-[var(--accent)]">RepStat</span>
-                    {resolvedMobileTitle && <h1 className="text-base font-semibold text-[var(--foreground)]">{resolvedMobileTitle}</h1>}
-                  </div>
+                  {isDashboard ? (
+                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                      <span className="text-3xl font-black uppercase tracking-[0.14em] text-[var(--accent)]">RepStat</span>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-3">
+                      <span className="text-lg font-black uppercase tracking-[0.14em] text-[var(--accent)]">RepStat</span>
+                      {resolvedMobileTitle && <h1 className="text-base font-semibold text-[var(--foreground)]">{resolvedMobileTitle}</h1>}
+                    </div>
+                  )}
 
-                  <div className="flex items-center gap-2">
+                  <div className={`flex items-center gap-2 ${isDashboard ? "ml-auto z-10" : ""}`}>
                     {mobileHeaderActions}
                     <button onClick={handleLogout} className="app-btn-secondary text-xs px-2.5 py-1.5 hidden sm:inline-flex items-center">
                       Kijelentkezés

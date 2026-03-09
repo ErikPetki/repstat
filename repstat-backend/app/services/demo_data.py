@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta
 import random
+import math
 
 from sqlalchemy.orm import Session, selectinload
 
@@ -54,92 +55,109 @@ def seed_demo_history_for_user(db: Session, user_id: int) -> int:
             exercise_max[e.id] = random.uniform(25, 70)
 
     exercise_start = {
-        ex_id: random.uniform(max_w * 0.55, max_w * 0.65)
+        ex_id: random.uniform(max_w * 0.45, max_w * 0.55)
         for ex_id, max_w in exercise_max.items()
     }
 
-    count = max(1, min(int(settings.DEMO_HISTORY_WORKOUT_COUNT), 1000))
     now = datetime.utcnow()
 
-    days = []
-    d = 360
-    while len(days) < count:
-        d -= random.choice([2, 3])
-        if d <= 1:
-            break
-        days.append(d)
+    # --- HETI EDZÉSGYAKORISÁG PERIODIZÁCIÓ ---
+    weeks_count = 52
+    days_ago_list = []
+    for w in range(weeks_count):
+        # 4 hetes ciklusok a volumen variálására
+        cycle_week = w % 4
+        if cycle_week == 0: sessions_this_week = 3   # Base
+        elif cycle_week == 1: sessions_this_week = 4 # High volume
+        elif cycle_week == 2: sessions_this_week = 3 # Base
+        else: sessions_this_week = 2                 # Deload / Recovery
+        
+        # Kis véletlenszerűség, hogy ne legyen túl gépies
+        if random.random() < 0.2:
+            sessions_this_week += random.choice([-1, 1])
+            sessions_this_week = max(2, min(5, sessions_this_week))
 
-    days_ago_list = sorted(days[:count], reverse=True)
+        for s in range(sessions_this_week):
+            days_ago = (weeks_count - w) * 7 - random.randint(0, 6)
+            days_ago_list.append(days_ago)
+    days_ago_list = sorted(days_ago_list, reverse=True)
+    count = min(len(days_ago_list), 1000)
 
     def round_plate(w):
         return round(w / 2.5) * 2.5
 
     sessions_created = 0
 
-    for i in range(len(days_ago_list)):
+    for i in range(count):
         day, exercises = day_templates[i % len(day_templates)]
 
+        # Session dátum
         days_ago = days_ago_list[i]
-
         session_date = (now - timedelta(days=days_ago)).replace(
             hour=random.randint(6, 21),
             minute=random.randint(0, 59),
             second=0,
-            microsecond=0,
+            microsecond=0
         )
-
         session = WorkoutSession(
             user_id=user_id,
             session_date=session_date,
             plan_id=day.plan_id,
             day_id=day.id,
-            notes=None,
+            notes=f"Demo edzés #{i + 1}"
         )
-
         db.add(session)
         db.flush()
 
         running_set_index = 1
-
-        week = i // 3
-        deload = week % 8 == 7
-        fatigue = random.uniform(0.96, 1.04)
-
         for plan_exercise in exercises:
             ex_id = plan_exercise.exercise_id
-
             target_reps = plan_exercise.target_reps or 10
-            target_sets = max(2, min(plan_exercise.target_sets or 3, 4))
+            target_sets = plan_exercise.target_sets or 3
+            capped_sets = max(2, min(target_sets, 4))
 
             max_w = exercise_max.get(ex_id, 50)
             start_w = exercise_start.get(ex_id, max_w * 0.6)
 
-            progression = week * (max_w * 0.012)
+            # Progresszió számítása (múltból a jelenbe)
+            # days_ago: 365 -> 0, tehát (total - days_ago) nő
+            total_span_days = weeks_count * 7
+            progress_ratio = max(0.0, min(1.0, (total_span_days - days_ago) / total_span_days))
+            
+            # Lineáris fejlődés start_w-től max_w-ig
+            target_weight = start_w + (max_w - start_w) * progress_ratio
+            
+            # Periodizáció: Minden 6. hét deload (könnyített)
+            week_idx = int((total_span_days - days_ago) / 7)
+            is_deload = (week_idx % 6) == 5
+            
+            # Hullámzó terhelés (Wave loading) - Szinuszos ingadozás a súlyokban is
+            # Ez megtöri a lineáris unalmat
+            wave_factor = 1.0 + 0.05 * math.sin(week_idx * 0.5)
+            
+            if is_deload:
+                target_weight *= 0.70  # Deload héten jelentősen kisebb súly
+                capped_sets = max(2, capped_sets - 1) # És kevesebb szett a volumen csökkentéséhez
+            else:
+                target_weight *= wave_factor
 
-            base_weight = start_w + progression
-
-            if deload:
-                base_weight *= 0.85
-
-            base_weight *= fatigue
+            # Napi forma ingadozás (+- 5%)
+            daily_factor = random.uniform(0.95, 1.05)
+            base_weight = target_weight * daily_factor
+            base_weight = max(5, base_weight)
 
             if strength_map.get(ex_id):
-
-                top_weight = round_plate(min(base_weight, max_w))
+                top_weight = round_plate(base_weight)
                 top_reps = max(3, min(6, target_reps + random.randint(-1, 1)))
-
-                for set_no in range(target_sets):
-
+                for set_no in range(capped_sets):
                     if set_no == 0:
                         weight = top_weight
                         reps = top_reps
                         rir = random.randint(1, 2)
-
                     else:
                         weight = round_plate(top_weight * random.uniform(0.88, 0.92))
                         reps = top_reps + random.randint(2, 4)
                         rir = random.randint(2, 4)
-
                     db.add(
                         WorkoutSet(
                             session_id=session.id,
@@ -151,19 +169,13 @@ def seed_demo_history_for_user(db: Session, user_id: int) -> int:
                             notes=None,
                         )
                     )
-
                     running_set_index += 1
-
             else:
-
                 base_weight = round_plate(base_weight * 0.7)
-
-                for _ in range(target_sets):
-
+                for _ in range(capped_sets):
                     weight = round_plate(base_weight + random.uniform(-2.5, 2.5))
                     reps = max(8, min(15, target_reps + random.randint(-2, 2)))
                     rir = random.randint(1, 3)
-
                     db.add(
                         WorkoutSet(
                             session_id=session.id,
@@ -175,7 +187,6 @@ def seed_demo_history_for_user(db: Session, user_id: int) -> int:
                             notes=None,
                         )
                     )
-
                     running_set_index += 1
 
         sessions_created += 1
