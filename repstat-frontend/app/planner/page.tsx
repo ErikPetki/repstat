@@ -474,7 +474,7 @@ function PlannerPageContent() {
       );
       setSelectedPlanDetail(refreshed);
       setIsRenamingDay(false);
-      setIsDayMenuOpen(false);
+      setIsPlanMenuOpen(false);
     } catch (renameError) {
       console.error(renameError);
       setError("Nem sikerült átnevezni a napot.");

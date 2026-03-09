@@ -8,8 +8,8 @@ import { API_URL } from "@/lib/api";
 export default function LoginPage() {
   const router = useRouter();
   const showDevLogin = process.env.NODE_ENV !== "production";
-  const devLoginEmail = process.env.NEXT_PUBLIC_DEV_LOGIN_EMAIL ?? "petkierik@gmail.com";
-  const devLoginPassword = process.env.NEXT_PUBLIC_DEV_LOGIN_PASSWORD ?? "Password123!";
+  const devLoginEmail = process.env.NEXT_PUBLIC_DEV_LOGIN_EMAIL ?? "repstat-dev@example.com";
+  const devLoginPassword = process.env.NEXT_PUBLIC_DEV_LOGIN_PASSWORD ?? "dev-only-change-me";
   const [devLoading, setDevLoading] = useState(false);
 
   async function handleDevLogin() {

@@ -527,7 +527,7 @@ export function AppShell({
   const routeKey = pathname + searchString;
   const pageTransition = reduceMotion
     ? { duration: 0.01 }
-    : { duration: 0.14, ease: [0.2, 0.8, 0.2, 1] };
+    : { duration: 0.14, ease: [0.2, 0.8, 0.2, 1] as const };
 
   return (
     <AppShellMobileMenuContext.Provider value={openMobileMenu}>

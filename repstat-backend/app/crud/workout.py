@@ -1,6 +1,7 @@
 from datetime import datetime
 from typing import List, Optional
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.exercise import Exercise
@@ -76,12 +77,36 @@ def create_set(
     session: WorkoutSession,
     set_in: WorkoutSetCreate,
 ) -> WorkoutSet:
-    # set_index az adott gyakorlaton belüli sorozatsorszám.
-    # Ha a kliens küld értéket, megtartjuk; különben kiszámoljuk.
-    new_index = set_in.set_index
-    if new_index is None:
-        max_index = (
-            db.query(WorkoutSet)
+    def _build_set(*, set_index: int) -> WorkoutSet:
+        return WorkoutSet(
+            session_id=session.id,
+            exercise_id=set_in.exercise_id,
+            set_index=set_index,
+            weight=set_in.weight,
+            reps=set_in.reps,
+            rir=set_in.rir,
+            created_at=set_in.created_at or datetime.utcnow(),
+            logged_at=set_in.logged_at or datetime.utcnow(),
+            tempo=set_in.tempo,
+            notes=set_in.notes,
+        )
+
+    # Client-provided index: strict mode, do not auto-shift.
+    if set_in.set_index is not None:
+        db_set = _build_set(set_index=set_in.set_index)
+        db.add(db_set)
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            raise ValueError("A megadott set_index már létezik ennél a gyakorlatnál ebben az edzésben.")
+        db.refresh(db_set)
+        return db_set
+
+    # Auto-index mode with retry to avoid race conditions on concurrent inserts.
+    for _ in range(3):
+        max_index_row = (
+            db.query(WorkoutSet.set_index)
             .filter(
                 WorkoutSet.session_id == session.id,
                 WorkoutSet.exercise_id == set_in.exercise_id,
@@ -89,24 +114,18 @@ def create_set(
             .order_by(WorkoutSet.set_index.desc())
             .first()
         )
-        new_index = (max_index.set_index + 1) if max_index else 1
+        next_index = ((max_index_row[0] or 0) + 1) if max_index_row else 1
+        db_set = _build_set(set_index=next_index)
+        db.add(db_set)
+        try:
+            db.commit()
+            db.refresh(db_set)
+            return db_set
+        except IntegrityError:
+            db.rollback()
+            continue
 
-    db_set = WorkoutSet(
-        session_id=session.id,
-        exercise_id=set_in.exercise_id,
-        set_index=new_index,
-        weight=set_in.weight,
-        reps=set_in.reps,
-        rir=set_in.rir,
-        created_at=set_in.created_at or datetime.utcnow(),
-        logged_at=set_in.logged_at or datetime.utcnow(),
-        tempo=set_in.tempo,
-        notes=set_in.notes,
-    )
-    db.add(db_set)
-    db.commit()
-    db.refresh(db_set)
-    return db_set
+    raise ValueError("Nem sikerült a szettet menteni ütközésmentesen. Próbáld újra.")
 
 
 def get_session_sets(

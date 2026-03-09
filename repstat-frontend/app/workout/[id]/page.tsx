@@ -174,15 +174,15 @@ export default function ActiveWorkoutPage() {
       if (entry.planOrder === null && set.plan_order_index !== null && set.plan_order_index !== undefined) {
         entry.planOrder = set.plan_order_index;
       }
-      if (entry.supersetGroupId === null && set.superset_group_id !== null) {
+      if (entry.supersetGroupId === null && set.superset_group_id !== null && set.superset_group_id !== undefined) {
         entry.supersetGroupId = set.superset_group_id;
       }
-      if (entry.targetSets === null && set.target_sets !== null) entry.targetSets = set.target_sets;
-      if (entry.targetReps === null && set.target_reps !== null) entry.targetReps = set.target_reps;
-      if (entry.targetRepsMin === null && set.target_reps_min !== null) entry.targetRepsMin = set.target_reps_min;
-      if (entry.targetRepsMax === null && set.target_reps_max !== null) entry.targetRepsMax = set.target_reps_max;
-      if (entry.targetRir === null && set.target_rir !== null) entry.targetRir = set.target_rir;
-      if (entry.targetRestSeconds === null && set.target_rest_seconds !== null) entry.targetRestSeconds = set.target_rest_seconds;
+      if (entry.targetSets === null && set.target_sets !== null && set.target_sets !== undefined) entry.targetSets = set.target_sets;
+      if (entry.targetReps === null && set.target_reps !== null && set.target_reps !== undefined) entry.targetReps = set.target_reps;
+      if (entry.targetRepsMin === null && set.target_reps_min !== null && set.target_reps_min !== undefined) entry.targetRepsMin = set.target_reps_min;
+      if (entry.targetRepsMax === null && set.target_reps_max !== null && set.target_reps_max !== undefined) entry.targetRepsMax = set.target_reps_max;
+      if (entry.targetRir === null && set.target_rir !== null && set.target_rir !== undefined) entry.targetRir = set.target_rir;
+      if (entry.targetRestSeconds === null && set.target_rest_seconds !== null && set.target_rest_seconds !== undefined) entry.targetRestSeconds = set.target_rest_seconds;
     });
 
     return Array.from(groups.values())

@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.dependencies import get_db
-from app.core.rate_limit import SlidingWindowRateLimiter
+from app.core.rate_limit import create_rate_limiter
 from app.core.security import (
     ALGORITHM,
     SECRET_KEY,
@@ -35,10 +35,12 @@ from app.services.demo_data import seed_demo_history_for_user
 
 router = APIRouter()
 
-# Basic in-memory brute-force protection for auth endpoints.
-auth_rate_limiter = SlidingWindowRateLimiter(
+# Brute-force protection (distributed with Redis when configured, otherwise in-memory fallback).
+auth_rate_limiter = create_rate_limiter(
+    backend=settings.AUTH_RATE_LIMIT_BACKEND,
     max_attempts=settings.AUTH_RATE_LIMIT_MAX_ATTEMPTS,
     window_seconds=settings.AUTH_RATE_LIMIT_WINDOW_SECONDS,
+    redis_url=settings.AUTH_RATE_LIMIT_REDIS_URL,
 )
 
 

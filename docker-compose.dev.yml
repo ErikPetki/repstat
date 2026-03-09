@@ -1,17 +1,36 @@
 version: '3.8'
 
 services:
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
   backend:
     build:
       context: ./repstat-backend
     command: uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+    depends_on:
+      redis:
+        condition: service_healthy
     volumes:
       - ./repstat-backend:/app
     ports:
       - "8000:8000"
     environment:
       # Itt adhatsz meg további környezeti változókat, ha szükséges
-      - DATABASE_URL=sqlite:///./repstat.db
+      - APP_ENV=development
+      - DB_URL=sqlite:///./repstat.db
+      - STARTUP_DB_SYNC=true
+      - RUN_DB_SEED_ON_BOOTSTRAP=true
+      - DEV_SEED_ADMIN_USER=true
+      - AUTH_RATE_LIMIT_BACKEND=redis
+      - AUTH_RATE_LIMIT_REDIS_URL=redis://redis:6379/0
 
   frontend:
     build:

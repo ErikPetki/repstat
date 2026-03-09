@@ -8,6 +8,7 @@ from sqlalchemy import (
     ForeignKey,
     Float,
     Index,
+    UniqueConstraint,
 )
 from sqlalchemy.orm import relationship
 
@@ -68,6 +69,12 @@ class WorkoutSet(Base):
     __table_args__ = (
         Index("ix_workout_sets_exercise_id_logged_at", "exercise_id", "logged_at"),
         Index("ix_workout_sets_session_id_set_index_id", "session_id", "set_index", "id"),
+        UniqueConstraint(
+            "session_id",
+            "exercise_id",
+            "set_index",
+            name="uq_workout_sets_session_exercise_set_index",
+        ),
     )
 
     id = Column(Integer, primary_key=True, index=True)

@@ -137,11 +137,14 @@ def add_set_to_session(
     if not db_exercise:
         raise HTTPException(status_code=404, detail="Exercise not found")
 
-    return workout_crud.create_set(
-        db,
-        session=session,
-        set_in=set_in,
-    )
+    try:
+        return workout_crud.create_set(
+            db,
+            session=session,
+            set_in=set_in,
+        )
+    except ValueError as create_error:
+        raise HTTPException(status_code=409, detail=str(create_error))
 
 
 @router.get(

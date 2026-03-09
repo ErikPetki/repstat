@@ -96,7 +96,7 @@ export function RadarChart({ data }: RadarChartProps) {
             const isRight = p.x > center + 5;
             const isLeft = p.x < center - 5;
 
-            let textAnchor = "middle";
+            let textAnchor: "middle" | "start" | "end" = "middle";
             if (isRight) textAnchor = "start";
             if (isLeft) textAnchor = "end";
 

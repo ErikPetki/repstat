@@ -36,7 +36,7 @@ class WorkoutSessionRead(WorkoutSessionBase):
 
 class WorkoutSetBase(BaseModel):
     exercise_id: int
-    set_index: int = 1
+    set_index: Optional[int] = Field(default=None, ge=1)
     # ⚠️ KRITIKUS RÉSZ: Ezeknek Optional-nak KELL lenniük!
     weight: Optional[float] = Field(default=None, ge=0)
     reps: Optional[int] = Field(default=None, ge=0)
@@ -75,5 +75,6 @@ class WorkoutSetUpdate(WorkoutSetBase):
 class WorkoutSetRead(WorkoutSetBase):
     id: int
     session_id: int
+    set_index: int
 
     model_config = ConfigDict(from_attributes=True)

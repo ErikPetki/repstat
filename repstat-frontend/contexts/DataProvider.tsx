@@ -28,11 +28,30 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const refreshSessions = useCallback(async () => {
     try {
-      // Lekérünk 1000 edzést, ami bőven elég a statisztikákhoz és a historyhoz
-      const data = await apiFetch<WorkoutSessionRead[]>("/workouts/sessions?limit=1000", {
-        auth: true,
-      });
-      setSessions(data);
+      const pageSize = 200;
+      const maxRows = 5000;
+      let skip = 0;
+      let merged: WorkoutSessionRead[] = [];
+
+      while (skip < maxRows) {
+        const page = await apiFetch<WorkoutSessionRead[]>(
+          `/workouts/sessions?limit=${pageSize}&skip=${skip}`,
+          { auth: true }
+        );
+
+        if (page.length === 0) break;
+
+        merged = merged.concat(page);
+        if (skip === 0) {
+          // Első oldal után már kirendereljük az adatokat a gyorsabb első élményért.
+          setSessions(merged);
+        }
+
+        if (page.length < pageSize) break;
+        skip += pageSize;
+      }
+
+      setSessions(merged);
     } catch (error) {
       console.error("Nem sikerült betölteni az edzéseket", error);
     } finally {

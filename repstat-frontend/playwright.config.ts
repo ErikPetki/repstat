@@ -20,7 +20,7 @@ export default defineConfig({
   webServer: [
     {
       command:
-        "cd ../repstat-backend && rm -f repstat-e2e.db && DB_URL=sqlite:///./repstat-e2e.db ADMIN_EMAIL=stats-e2e@example.com SEED_DEMO_HISTORY=true APP_BASE_URL=http://127.0.0.1:3010 ./.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8010",
+        "cd ../repstat-backend && rm -f repstat-e2e.db && APP_ENV=test DB_URL=sqlite:///./repstat-e2e.db STARTUP_DB_SYNC=true RUN_DB_SEED_ON_BOOTSTRAP=true SEED_DEMO_HISTORY=true APP_BASE_URL=http://127.0.0.1:3010 ./.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8010",
       url: "http://127.0.0.1:8010/docs",
       reuseExistingServer: false,
       timeout: 120 * 1000,

@@ -1,5 +1,10 @@
-from fastapi import FastAPI, Depends
+import logging
+import time
+
+from fastapi import FastAPI, Depends, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.db.bootstrap import bootstrap_database
@@ -13,9 +18,13 @@ app = FastAPI(
     version="0.1.0",
     description="Backend API for the RepStat workout tracker."
 )
+logger = logging.getLogger("repstat.api")
 
-# Ensures tables are available even on a brand new local database file.
-bootstrap_database()
+@app.on_event("startup")
+def startup_tasks() -> None:
+    # Production-safe default: startup DB mutation is disabled unless explicitly enabled.
+    if settings.STARTUP_DB_SYNC:
+        bootstrap_database(run_seed=bool(settings.RUN_DB_SEED_ON_BOOTSTRAP))
 
 origins = [
     "https://repstat.fit",
@@ -42,6 +51,52 @@ app.add_middleware(
 @app.get("/health")
 def health_check():
     return {"status": "ok"}
+
+
+@app.get("/health/live")
+def health_live():
+    return {"status": "ok"}
+
+
+@app.get("/health/ready")
+def health_ready(db: Session = Depends(get_db)):
+    try:
+        db.execute(text("SELECT 1"))
+    except SQLAlchemyError as db_error:
+        raise HTTPException(status_code=503, detail=f"Database unavailable: {db_error}")
+
+    migration_revision = None
+    try:
+        row = db.execute(text("SELECT version_num FROM alembic_version LIMIT 1")).fetchone()
+        migration_revision = row[0] if row else None
+    except SQLAlchemyError:
+        # Legacy databases may not have alembic_version yet.
+        migration_revision = None
+
+    return {
+        "status": "ready",
+        "db": "ok",
+        "migration_revision": migration_revision,
+    }
+
+
+@app.middleware("http")
+async def slow_request_logger(request: Request, call_next):
+    start = time.perf_counter()
+    response = await call_next(request)
+    elapsed_ms = (time.perf_counter() - start) * 1000
+
+    if elapsed_ms >= settings.API_SLOW_REQUEST_WARN_MS:
+        logger.warning(
+            "Slow request method=%s path=%s status=%s duration_ms=%.1f",
+            request.method,
+            request.url.path,
+            response.status_code,
+            elapsed_ms,
+        )
+
+    response.headers["X-Response-Time-Ms"] = f"{elapsed_ms:.1f}"
+    return response
 
 
 # --- Opcionális DEV BYPASS ---

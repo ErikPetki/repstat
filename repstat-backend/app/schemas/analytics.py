@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from pydantic import BaseModel
 from typing import List, Optional
 
@@ -25,7 +25,7 @@ class SetsPerMuscleGroupItem(BaseModel):
 
 class PRItem(BaseModel):
     exercise_id: int
-    exercise_name: str
+    exercise_name: Optional[str] = None
     is_strength_exercise: bool = False
     heaviest_weight: Optional[float] = None
     max_reps: Optional[int] = None
@@ -38,7 +38,9 @@ class PRResponse(BaseModel):
 
 
 class Point(BaseModel):
-    timestamp: date
+    set_id: int
+    timestamp: datetime
+    timestamp_source: Optional[str] = None
     weight: float
     reps: int
     estimated_1rm: Optional[float] = None
@@ -46,27 +48,27 @@ class Point(BaseModel):
 
 class OneRMItem(BaseModel):
     exercise_id: int
-    exercise_name: str
+    exercise_name: Optional[str] = None
     points: List[Point]
 
 
 class OneRMResponse(BaseModel):
     days: int
-    next_cursor: Optional[str] = None
+    next_cursor: Optional[int] = None
     next_cursor_token: Optional[str] = None
     items: List[OneRMItem]
 
 
 class TrendItem(BaseModel):
     exercise_id: int
-    exercise_name: str
+    exercise_name: Optional[str] = None
     is_strength_exercise: bool
     points: List[Point]
 
 
 class TrendResponse(BaseModel):
     days: int
-    next_cursor: Optional[str] = None
+    next_cursor: Optional[int] = None
     next_cursor_token: Optional[str] = None
     items: List[TrendItem]
 

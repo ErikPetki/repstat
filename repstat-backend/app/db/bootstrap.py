@@ -9,6 +9,7 @@ from app.models.exercise import Exercise
 from app.models.user import User
 # Feltételezzük, hogy ezek a modellek léteznek az app/models/planner.py-ban
 from app.models.planner import WorkoutPlan, PlanDay, PlanExercise
+from app.models.workout import WorkoutSet
 from app.services.demo_data import seed_demo_history_for_user
 
 
@@ -30,6 +31,44 @@ def _sqlite_create_index_if_missing(table_name: str, index_name: str, columns_sq
 
     with engine.begin() as conn:
         conn.execute(text(f"CREATE INDEX {index_name} ON {table_name} ({columns_sql})"))
+
+
+def _sqlite_create_unique_index_if_missing(table_name: str, index_name: str, columns_sql: str) -> None:
+    inspector = inspect(engine)
+    indexes = {idx["name"] for idx in inspector.get_indexes(table_name)}
+    if index_name in indexes:
+        return
+
+    with engine.begin() as conn:
+        conn.execute(text(f"CREATE UNIQUE INDEX {index_name} ON {table_name} ({columns_sql})"))
+
+
+def _sqlite_normalize_set_indexes() -> None:
+    db = SessionLocal()
+    try:
+        keys = db.query(WorkoutSet.session_id, WorkoutSet.exercise_id).distinct().all()
+        changed = False
+        for session_id, exercise_id in keys:
+            sets = (
+                db.query(WorkoutSet)
+                .filter(
+                    WorkoutSet.session_id == session_id,
+                    WorkoutSet.exercise_id == exercise_id,
+                )
+                .order_by(WorkoutSet.set_index.asc(), WorkoutSet.id.asc())
+                .all()
+            )
+            for idx, db_set in enumerate(sets, start=1):
+                if db_set.set_index != idx:
+                    db_set.set_index = idx
+                    changed = True
+        if changed:
+            db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
 
 
 def seed_initial_data():
@@ -252,19 +291,19 @@ def seed_initial_data():
                 if eid:
                     db.add(PlanExercise(day_id=al_day.id, exercise_id=eid, order_index=idx + 1, target_sets=sets, target_reps=reps))
 
-        # 3. Default Admin User létrehozása (Dev módhoz)
-        # Ez biztosítja, hogy a Backend Bypass (User ID 1) működjön és legyen mihez kötni az adatokat.
-        admin_email = "petkierik@gmail.com"
-        admin_user = db.query(User).filter(User.email == admin_email).first()
-        if not admin_user:
-            print(f"Admin user ({admin_email}) létrehozva...")
-            admin_user = User(
-                email=admin_email,
-                hashed_password=get_password_hash("Password123!"),
-                is_email_verified=True
-            )
-            db.add(admin_user)
-            db.flush()
+        # 3. Optional dev admin user (only when explicitly enabled for non-production usage).
+        if settings.DEV_SEED_ADMIN_USER:
+            admin_email = settings.DEV_ADMIN_EMAIL.strip().lower()
+            admin_user = db.query(User).filter(User.email == admin_email).first()
+            if not admin_user:
+                print(f"Dev admin user ({admin_email}) létrehozva...")
+                admin_user = User(
+                    email=admin_email,
+                    hashed_password=get_password_hash(settings.DEV_ADMIN_PASSWORD),
+                    is_email_verified=True
+                )
+                db.add(admin_user)
+                db.flush()
 
         if settings.SEED_DEMO_HISTORY:
             users = db.query(User).all()
@@ -284,7 +323,7 @@ def seed_initial_data():
         db.close()
 
 
-def bootstrap_database() -> None:
+def bootstrap_database(*, run_seed: bool = True) -> None:
     """
     Ensures all tables exist and applies lightweight additive migrations for sqlite.
     This keeps local/dev startup resilient on a fresh or partially older database.
@@ -320,6 +359,12 @@ def bootstrap_database() -> None:
             "ix_workout_sets_session_id_set_index_id",
             "session_id, set_index, id",
         )
+        _sqlite_normalize_set_indexes()
+        _sqlite_create_unique_index_if_missing(
+            "workout_sets",
+            "uq_workout_sets_session_exercise_set_index",
+            "session_id, exercise_id, set_index",
+        )
         _sqlite_create_index_if_missing("workout_sessions", "ix_workout_sessions_user_id", "user_id")
         _sqlite_create_index_if_missing("workout_sessions", "ix_workout_sessions_session_date", "session_date")
         _sqlite_create_index_if_missing(
@@ -328,4 +373,5 @@ def bootstrap_database() -> None:
             "user_id, session_date DESC, id DESC",
         )
 
-    seed_initial_data()
+    if run_seed:
+        seed_initial_data()

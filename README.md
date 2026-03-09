@@ -70,6 +70,42 @@ Ha tiszta lappal akarsz indulni (pl. újra akarod futtatni az alap adatfeltölt�
 2. Töröld a fájlt: `rm repstat-backend/repstat.db`
 3. Indítsd újra a Backendet.
 
+### Biztonságos Startup Mód
+- A backend alapértelmezetten **nem** futtat automatikus DB sync/seed lépéseket induláskor.
+- Ha lokálisan kell automatikus inicializálás, add meg:
+  - `STARTUP_DB_SYNC=true`
+  - `RUN_DB_SEED_ON_BOOTSTRAP=true`
+  - `DEV_SEED_ADMIN_USER=true`
+
+### PostgreSQL Dev Profil (opcionális)
+SQLite helyett lokális PostgreSQL fejlesztéshez:
+
+```bash
+docker compose -f docker-compose.dev.yml -f docker-compose.postgres.dev.yml up -d --build
+```
+
+Ebben a profilban a backend `DB_URL` automatikusan PostgreSQL-re áll.
+
+### Alembic migrációk (ajánlott mód)
+Sémaváltoztatásokhoz a production-safe útvonal:
+
+```bash
+cd repstat-backend
+
+# Futtatás aktuális head-re
+DB_URL=postgresql+psycopg://repstat:repstat@localhost:5432/repstat alembic upgrade head
+
+# Új migráció létrehozása
+alembic revision -m "describe change"
+```
+
+Megjegyzés: éles/staging környezetben a startup sync helyett mindig Alembic migrációval frissíts.
+
+Részletes rollout és legacy stamp útmutató:
+- [Backend migration playbook](/Users/erikpetki/Documents/Projektek/web/repstat/repstat-backend/MIGRATIONS.md)
+- [Backend operations runbook](/Users/erikpetki/Documents/Projektek/web/repstat/repstat-backend/OPERATIONS.md)
+- [End-to-end deploy rollout checklist](/Users/erikpetki/Documents/Projektek/web/repstat/DEPLOY_ROLLOUT.md)
+
 ---
 
 ## 🌍 2. Éles Szerver (VPS - repstat.fit)
