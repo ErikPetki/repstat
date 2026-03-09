@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     APP_BASE_URL: str = "http://localhost:3000"
     SEED_DEMO_HISTORY: bool = False
     DEMO_HISTORY_WORKOUT_COUNT: int = 9
+    ENABLE_DEV_AUTH_BYPASS: bool = False
+    DEV_AUTH_BYPASS_USER_ID: int = 1
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

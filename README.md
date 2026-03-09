@@ -10,9 +10,6 @@ A RepStat egy Progressive Web App (PWA) edzésnapló, amely lehetővé teszi a f
 - **Előző Teljesítmény (History):** Edzés közben mutatja az adott gyakorlatnál legutóbb elért eredményeket.
 - **Biztonságos Fiókkezelés:** JWT token alapú authentikáció és autorizáció.
 
-### Mobil layout megjegyzés
-- A mobil shell magassága `h-lvh`, hogy iOS Safari alatt az alsó navbar stabilan a képernyő alján maradjon.
-
 ---
 
 ## 🚀 Technológiai Stukktúra
@@ -113,3 +110,22 @@ find . -name "repstat.db" -delete
 # 4. Újraindítás
 docker compose up -d
 ```
+
+
+
+
+
+
+
+# local
+git push origin restore-superset
+
+# server
+cd ~/apps/repstat
+git checkout restore-superset
+git pull origin restore-superset
+docker compose up -d --build
+docker compose ps
+docker compose logs -f frontend
+
+NEXT_PUBLIC_API_URL=http://<192.168.1.100>:8000

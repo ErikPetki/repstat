@@ -148,6 +148,68 @@ def update_plan_day(
     return day
 
 
+def duplicate_plan_day(
+    db: Session,
+    *,
+    source_day: PlanDay,
+) -> PlanDay:
+    existing_max_order = (
+        db.query(PlanDay)
+        .filter(PlanDay.plan_id == source_day.plan_id)
+        .order_by(PlanDay.order_index.desc(), PlanDay.id.desc())
+        .first()
+    )
+    next_order_index = (existing_max_order.order_index + 1) if existing_max_order else 1
+
+    duplicated_day = PlanDay(
+        plan_id=source_day.plan_id,
+        name=f"{source_day.name} (Másolat)",
+        order_index=next_order_index,
+    )
+    db.add(duplicated_day)
+    db.flush()
+
+    source_exercises = (
+        db.query(PlanExercise)
+        .filter(PlanExercise.day_id == source_day.id)
+        .order_by(PlanExercise.order_index.asc(), PlanExercise.id.asc())
+        .all()
+    )
+
+    old_to_new_id: dict[int, int] = {}
+    cloned_exercises: list[tuple[PlanExercise, PlanExercise]] = []
+
+    for source_exercise in source_exercises:
+        cloned = PlanExercise(
+            day_id=duplicated_day.id,
+            exercise_id=source_exercise.exercise_id,
+            order_index=source_exercise.order_index,
+            target_sets=source_exercise.target_sets,
+            target_reps=source_exercise.target_reps,
+            target_reps_min=source_exercise.target_reps_min,
+            target_reps_max=source_exercise.target_reps_max,
+            target_rir=source_exercise.target_rir,
+            target_rest_seconds=source_exercise.target_rest_seconds,
+            notes=source_exercise.notes,
+            superset_group_id=None,
+        )
+        db.add(cloned)
+        db.flush()
+        old_to_new_id[source_exercise.id] = cloned.id
+        cloned_exercises.append((source_exercise, cloned))
+
+    # Superset csoportok átkötése az újonnan létrehozott exercise ID-kre.
+    for source_exercise, cloned in cloned_exercises:
+        source_group_id = source_exercise.superset_group_id
+        if source_group_id is None:
+            continue
+        cloned.superset_group_id = old_to_new_id.get(source_group_id)
+
+    db.commit()
+    db.refresh(duplicated_day)
+    return duplicated_day
+
+
 # --------- PlanExercise ---------
 
 
@@ -163,6 +225,10 @@ def create_plan_exercise(
         order_index=ex_in.order_index,
         target_sets=ex_in.target_sets,
         target_reps=ex_in.target_reps,
+        target_reps_min=ex_in.target_reps_min,
+        target_reps_max=ex_in.target_reps_max,
+        target_rir=ex_in.target_rir,
+        target_rest_seconds=ex_in.target_rest_seconds,
         notes=ex_in.notes,
         superset_group_id=ex_in.superset_group_id,
     )
@@ -211,18 +277,9 @@ def update_plan_exercise(
     plan_exercise: PlanExercise,
     ex_in: PlanExerciseUpdate,
 ) -> PlanExercise:
-    if ex_in.exercise_id is not None:
-        plan_exercise.exercise_id = ex_in.exercise_id
-    if ex_in.order_index is not None:
-        plan_exercise.order_index = ex_in.order_index
-    if ex_in.target_sets is not None:
-        plan_exercise.target_sets = ex_in.target_sets
-    if ex_in.target_reps is not None:
-        plan_exercise.target_reps = ex_in.target_reps
-    if ex_in.notes is not None:
-        plan_exercise.notes = ex_in.notes
-    if ex_in.superset_group_id is not None:
-        plan_exercise.superset_group_id = ex_in.superset_group_id
+    updates = ex_in.model_dump(exclude_unset=True)
+    for field, value in updates.items():
+        setattr(plan_exercise, field, value)
 
     db.commit()
     db.refresh(plan_exercise)

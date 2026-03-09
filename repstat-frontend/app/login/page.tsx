@@ -7,13 +7,48 @@ import { API_URL } from "@/lib/api";
 
 export default function LoginPage() {
   const router = useRouter();
+  const showDevLogin = process.env.NODE_ENV !== "production";
+  const devLoginEmail = process.env.NEXT_PUBLIC_DEV_LOGIN_EMAIL ?? "petkierik@gmail.com";
+  const devLoginPassword = process.env.NEXT_PUBLIC_DEV_LOGIN_PASSWORD ?? "Password123!";
+  const [devLoading, setDevLoading] = useState(false);
 
   async function handleDevLogin() {
-    // Mivel a backend bypass aktív (main.py), nem kell ténylegesen bejelentkezni.
-    // A backend minden kérést automatikusan az 1-es usernek tulajdonít.
-    console.log("Dev bypass aktiválva, irány a dashboard...");
-    router.push("/dashboard");
-    router.refresh();
+    setError(null);
+    setDevLoading(true);
+    try {
+      const res = await fetch(`${API_URL}/auth/login`, {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams({
+          username: devLoginEmail,
+          password: devLoginPassword,
+        }),
+      });
+
+      if (!res.ok) {
+        let message = "Sikertelen fejlesztői bejelentkezés.";
+        try {
+          const body = await res.json();
+          if (typeof body?.detail === "string") {
+            message = body.detail;
+          }
+        } catch {
+          // no-op
+        }
+        throw new Error(message);
+      }
+
+      await res.json();
+      router.push("/dashboard");
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Dev login hiba.");
+    } finally {
+      setDevLoading(false);
+    }
   }
 
   const [email, setEmail] = useState("");
@@ -117,13 +152,16 @@ export default function LoginPage() {
           {loading ? "Signing in..." : "Sign in"}
         </button>
 
-        <button
-          type="button"
-          onClick={handleDevLogin}
-          className="w-full h-12 text-base font-bold text-white bg-green-600 hover:bg-green-700 rounded transition-colors mt-4"
-        >
-          ⚡ Dev Login (Bypass)
-        </button>
+        {showDevLogin && (
+          <button
+            type="button"
+            onClick={handleDevLogin}
+            disabled={devLoading}
+            className="w-full h-12 text-base font-bold text-white bg-green-600 hover:bg-green-700 rounded transition-colors mt-4 disabled:opacity-60 disabled:cursor-not-allowed"
+          >
+            {devLoading ? "Dev login..." : "⚡ Dev Login (1 kattintás)"}
+          </button>
+        )}
 
         <p className="text-sm app-muted">
           Don&apos;t have an account?{" "}

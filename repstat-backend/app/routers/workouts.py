@@ -197,17 +197,32 @@ def get_workout_session_detail(
 
     sets = workout_crud.get_session_sets(db, session=session)
 
+    # PlanExercise lookup előkészítése egyetlen lekérdezéssel.
+    # Több azonos exercise_id esetén order szerint párosítunk.
+    candidates_by_exercise_id = {}
+    active_plan_exercise_by_exercise_id = {}
+    if session.day_id:
+        day_plan_exercises = (
+            db.query(PlanExercise)
+            .filter(PlanExercise.day_id == session.day_id)
+            .order_by(PlanExercise.order_index.asc(), PlanExercise.id.asc())
+            .all()
+        )
+        for plan_exercise in day_plan_exercises:
+            candidates_by_exercise_id.setdefault(plan_exercise.exercise_id, []).append(plan_exercise)
+
     # Exercise nevekkel és superset infóval együtt visszaadjuk
     sets_with_exercise = []
     for s in sets:
-        # Keressük meg a megfelelő PlanExercise-t, ha van
         plan_exercise = None
         if session.day_id:
-            plan_exercise = (
-                db.query(PlanExercise)
-                .filter_by(day_id=session.day_id, exercise_id=s.exercise_id)
-                .first()
-            )
+            bucket = candidates_by_exercise_id.get(s.exercise_id, [])
+            current = active_plan_exercise_by_exercise_id.get(s.exercise_id)
+            should_advance = current is None or (s.set_index == 1 and len(bucket) > 0)
+            if should_advance and len(bucket) > 0:
+                current = bucket.pop(0)
+                active_plan_exercise_by_exercise_id[s.exercise_id] = current
+            plan_exercise = current
 
         sets_with_exercise.append({
             "id": s.id,
@@ -216,6 +231,12 @@ def get_workout_session_detail(
             # Hozzáadjuk a superset group id-t, ha létezik
             "superset_group_id": plan_exercise.superset_group_id if plan_exercise else None,
             "plan_order_index": plan_exercise.order_index if plan_exercise else None,
+            "target_sets": plan_exercise.target_sets if plan_exercise else None,
+            "target_reps": plan_exercise.target_reps if plan_exercise else None,
+            "target_reps_min": plan_exercise.target_reps_min if plan_exercise else None,
+            "target_reps_max": plan_exercise.target_reps_max if plan_exercise else None,
+            "target_rir": plan_exercise.target_rir if plan_exercise else None,
+            "target_rest_seconds": plan_exercise.target_rest_seconds if plan_exercise else None,
             "set_index": s.set_index,
             "weight": s.weight,
             "reps": s.reps,

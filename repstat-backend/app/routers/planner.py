@@ -178,6 +178,33 @@ def update_day(
     )
 
 
+@router.post(
+    "/days/{day_id}/duplicate",
+    response_model=PlanDayRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def duplicate_day(
+    day_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    day = planner_crud.get_day_by_id(
+        db,
+        user_id=current_user.id,
+        day_id=day_id,
+    )
+    if not day:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Day not found",
+        )
+
+    return planner_crud.duplicate_plan_day(
+        db,
+        source_day=day,
+    )
+
+
 # ---------- Plan Exercises ----------
 
 
@@ -329,15 +356,16 @@ def link_plan_exercises(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    if len(exercise_ids) < 2:
+    unique_exercise_ids = list(dict.fromkeys(exercise_ids))
+    if len(unique_exercise_ids) < 2:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="At least two exercises are required to form a superset.",
+            detail="At least two unique exercises are required to form a superset.",
         )
 
-    exercises = db.query(PlanExercise).filter(PlanExercise.id.in_(exercise_ids)).all()
+    exercises = db.query(PlanExercise).filter(PlanExercise.id.in_(unique_exercise_ids)).all()
 
-    if len(exercises) != len(set(exercise_ids)):
+    if len(exercises) != len(unique_exercise_ids):
         raise HTTPException(status_code=404, detail="One or more exercises not found.")
 
     # Verify ownership and that they are in the same day

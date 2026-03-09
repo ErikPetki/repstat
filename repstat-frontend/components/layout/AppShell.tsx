@@ -75,9 +75,7 @@ export function AppShell({
   const pathname = usePathname();
   const router = useRouter();
   const reduceMotion = useReducedMotion();
-  const [searchString, setSearchString] = useState(() =>
-    typeof window !== "undefined" ? window.location.search : ""
-  );
+  const [searchString, setSearchString] = useState("");
   const { plans } = usePlannerContext();
   const openMobileMenu = useMemo(() => null, []);
   const swipeStateRef = useRef({
@@ -115,6 +113,10 @@ export function AppShell({
 
   useEffect(() => {
     if (typeof window === "undefined") return;
+    
+    // Kezdeti érték beállítása a kliensen
+    setSearchString(window.location.search);
+    
     const onPopState = () => setSearchString(window.location.search);
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);

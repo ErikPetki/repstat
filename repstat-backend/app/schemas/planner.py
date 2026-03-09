@@ -1,5 +1,5 @@
 from typing import List, Optional
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 # --------- Base Models ---------
@@ -17,10 +17,22 @@ class PlanDayBase(BaseModel):
 class PlanExerciseBase(BaseModel):
     exercise_id: int
     order_index: int = 0
-    target_sets: Optional[int] = None
-    target_reps: Optional[int] = None
+    target_sets: Optional[int] = Field(default=None, ge=1, le=12)
+    target_reps: Optional[int] = Field(default=None, ge=1, le=50)
+    target_reps_min: Optional[int] = Field(default=None, ge=1, le=50)
+    target_reps_max: Optional[int] = Field(default=None, ge=1, le=50)
+    target_rir: Optional[int] = Field(default=None, ge=0, le=10)
+    target_rest_seconds: Optional[int] = Field(default=None, ge=5, le=900)
     notes: Optional[str] = None
     superset_group_id: Optional[int] = None
+
+    @model_validator(mode="after")
+    def validate_reps_range(self):
+        min_reps = self.target_reps_min
+        max_reps = self.target_reps_max
+        if min_reps is not None and max_reps is not None and min_reps > max_reps:
+            raise ValueError("target_reps_min cannot be greater than target_reps_max.")
+        return self
 
 
 # --------- Create Models ---------
@@ -50,10 +62,22 @@ class PlanExerciseCreate(PlanExerciseBase):
 class PlanExerciseUpdate(BaseModel):
     exercise_id: Optional[int] = None
     order_index: Optional[int] = None
-    target_sets: Optional[int] = None
-    target_reps: Optional[int] = None
+    target_sets: Optional[int] = Field(default=None, ge=1, le=12)
+    target_reps: Optional[int] = Field(default=None, ge=1, le=50)
+    target_reps_min: Optional[int] = Field(default=None, ge=1, le=50)
+    target_reps_max: Optional[int] = Field(default=None, ge=1, le=50)
+    target_rir: Optional[int] = Field(default=None, ge=0, le=10)
+    target_rest_seconds: Optional[int] = Field(default=None, ge=5, le=900)
     notes: Optional[str] = None
     superset_group_id: Optional[int] = None
+
+    @model_validator(mode="after")
+    def validate_reps_range(self):
+        min_reps = self.target_reps_min
+        max_reps = self.target_reps_max
+        if min_reps is not None and max_reps is not None and min_reps > max_reps:
+            raise ValueError("target_reps_min cannot be greater than target_reps_max.")
+        return self
 
 
 # --------- Read Models ---------

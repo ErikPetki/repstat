@@ -73,13 +73,13 @@ export default function WorkoutPlanSelectPage() {
       localStorage.setItem("repstat_active_workout_session_id", String(session.id));
       localStorage.setItem("repstat_active_workout_in_progress", "1");
 
-      const setPromises = day.exercises.map((ex, index) =>
+      const setPromises = day.exercises.map((ex) =>
         apiFetch(`/workouts/sessions/${session.id}/sets`, {
           method: "POST",
           auth: true,
           body: {
             exercise_id: ex.exercise_id,
-            set_index: index + 1,
+            set_index: 1,
             weight: null,
             reps: null,
             rir: null,

@@ -42,6 +42,10 @@ class PlanExercise(Base):
     order_index = Column(Integer, default=0)
     target_sets = Column(Integer, nullable=True)
     target_reps = Column(Integer, nullable=True)
+    target_reps_min = Column(Integer, nullable=True)
+    target_reps_max = Column(Integer, nullable=True)
+    target_rir = Column(Integer, nullable=True)
+    target_rest_seconds = Column(Integer, nullable=True)
     notes = Column(String, nullable=True)
     superset_group_id = Column(Integer, nullable=True, index=True)
     

@@ -76,14 +76,20 @@ def create_set(
     session: WorkoutSession,
     set_in: WorkoutSetCreate,
 ) -> WorkoutSet:
-    # Get max set_index for this session
-    max_index = (
-        db.query(WorkoutSet)
-        .filter(WorkoutSet.session_id == session.id)
-        .order_by(WorkoutSet.set_index.desc())
-        .first()
-    )
-    new_index = (max_index.set_index + 1) if max_index else 1
+    # set_index az adott gyakorlaton belüli sorozatsorszám.
+    # Ha a kliens küld értéket, megtartjuk; különben kiszámoljuk.
+    new_index = set_in.set_index
+    if new_index is None:
+        max_index = (
+            db.query(WorkoutSet)
+            .filter(
+                WorkoutSet.session_id == session.id,
+                WorkoutSet.exercise_id == set_in.exercise_id,
+            )
+            .order_by(WorkoutSet.set_index.desc())
+            .first()
+        )
+        new_index = (max_index.set_index + 1) if max_index else 1
 
     db_set = WorkoutSet(
         session_id=session.id,

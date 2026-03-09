@@ -15,6 +15,12 @@ interface WorkoutSet {
   exercise_id: number;
   exercise_name?: string;
   plan_order_index?: number | null;
+  target_sets?: number | null;
+  target_reps?: number | null;
+  target_reps_min?: number | null;
+  target_reps_max?: number | null;
+  target_rir?: number | null;
+  target_rest_seconds?: number | null;
   set_index: number;
   weight: number | null;
   reps: number | null;
@@ -50,6 +56,12 @@ interface ExerciseEntry {
   name: string;
   planOrder: number | null;
   supersetGroupId: number | null;
+  targetSets: number | null;
+  targetReps: number | null;
+  targetRepsMin: number | null;
+  targetRepsMax: number | null;
+  targetRir: number | null;
+  targetRestSeconds: number | null;
   sets: WorkoutSet[];
 }
 
@@ -148,6 +160,12 @@ export default function ActiveWorkoutPage() {
           name: set.exercise_name || "Gyakorlat",
           planOrder: set.plan_order_index ?? null,
           supersetGroupId: set.superset_group_id ?? null,
+          targetSets: set.target_sets ?? null,
+          targetReps: set.target_reps ?? null,
+          targetRepsMin: set.target_reps_min ?? null,
+          targetRepsMax: set.target_reps_max ?? null,
+          targetRir: set.target_rir ?? null,
+          targetRestSeconds: set.target_rest_seconds ?? null,
           sets: [],
         });
       }
@@ -159,6 +177,12 @@ export default function ActiveWorkoutPage() {
       if (entry.supersetGroupId === null && set.superset_group_id !== null) {
         entry.supersetGroupId = set.superset_group_id;
       }
+      if (entry.targetSets === null && set.target_sets !== null) entry.targetSets = set.target_sets;
+      if (entry.targetReps === null && set.target_reps !== null) entry.targetReps = set.target_reps;
+      if (entry.targetRepsMin === null && set.target_reps_min !== null) entry.targetRepsMin = set.target_reps_min;
+      if (entry.targetRepsMax === null && set.target_reps_max !== null) entry.targetRepsMax = set.target_reps_max;
+      if (entry.targetRir === null && set.target_rir !== null) entry.targetRir = set.target_rir;
+      if (entry.targetRestSeconds === null && set.target_rest_seconds !== null) entry.targetRestSeconds = set.target_rest_seconds;
     });
 
     return Array.from(groups.values())
@@ -425,6 +449,20 @@ export default function ActiveWorkoutPage() {
   const nextStep =
     safeExerciseIndex < exerciseSteps.length - 1 ? exerciseSteps[safeExerciseIndex + 1] : null;
   const currentDisplayName = currentStep?.displayName ?? "";
+  const currentTargetGuide = useMemo(() => {
+    if (!currentStep || currentStep.entries.length === 0) return null;
+    const first = currentStep.entries[0];
+    const guideParts: string[] = [];
+    if (first.targetSets !== null) guideParts.push(`${first.targetSets} szett`);
+    if (first.targetRepsMin !== null && first.targetRepsMax !== null) {
+      guideParts.push(`${first.targetRepsMin}-${first.targetRepsMax} ism`);
+    } else if (first.targetReps !== null) {
+      guideParts.push(`${first.targetReps} ism`);
+    }
+    if (first.targetRir !== null) guideParts.push(`RIR ${first.targetRir}`);
+    if (first.targetRestSeconds !== null) guideParts.push(`Pihenő ${first.targetRestSeconds} mp`);
+    return guideParts.length > 0 ? guideParts.join(" • ") : null;
+  }, [currentStep]);
   const prevDisplayName = prevStep?.displayName ?? "";
   const nextDisplayName = nextStep?.displayName ?? "";
   const currentSetLabel = (() => {
@@ -698,10 +736,17 @@ export default function ActiveWorkoutPage() {
               </div>
 
               <div className="text-center min-w-0 flex items-center justify-center gap-2">
-                <p className="text-lg font-bold text-[var(--foreground)] truncate">{currentDisplayName}</p>
-                {currentSetLabel && (
-                  <span className="text-sm font-semibold app-muted shrink-0">• {currentSetLabel}</span>
-                )}
+                <div className="min-w-0">
+                  <p className="text-lg font-bold text-[var(--foreground)] truncate">{currentDisplayName}</p>
+                  <div className="flex items-center justify-center gap-2">
+                    {currentSetLabel && (
+                      <span className="text-sm font-semibold app-muted shrink-0">{currentSetLabel}</span>
+                    )}
+                    {currentTargetGuide && (
+                      <span className="text-xs app-muted truncate">{currentTargetGuide}</span>
+                    )}
+                  </div>
+                </div>
               </div>
 
               <div className="min-w-0 flex justify-end">

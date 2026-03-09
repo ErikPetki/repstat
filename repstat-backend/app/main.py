@@ -44,22 +44,19 @@ def health_check():
     return {"status": "ok"}
 
 
-# --- DEV BYPASS: Fejlesztéshez kikapcsoljuk a hitelesítést ---
-# Ez a kód felülírja a get_current_user függőséget, így minden védett végpont
-# azt hiszi, hogy az 1-es ID-jú felhasználó (admin) van bejelentkezve.
-def get_current_user_override(db: Session = Depends(get_db)):
-    # Megpróbáljuk lekérni a valódi usert az adatbázisból
-    user = db.query(User).filter(User.id == 1).first()
-    if user:
-        return user
-    
-    # Ha valamiért nincs (pl. bootstrap hiba), visszaadunk egy mock objektumot
-    class MockUser:
-        id = 1
-        email = "petkierik@gmail.com"
-    return MockUser()
+# --- Opcionális DEV BYPASS ---
+if settings.ENABLE_DEV_AUTH_BYPASS:
+    def get_current_user_override(db: Session = Depends(get_db)):
+        user = db.query(User).filter(User.id == settings.DEV_AUTH_BYPASS_USER_ID).first()
+        if user:
+            return user
 
-app.dependency_overrides[get_current_user] = get_current_user_override
+        class MockUser:
+            id = settings.DEV_AUTH_BYPASS_USER_ID
+            email = "dev-bypass@repstat.local"
+        return MockUser()
+
+    app.dependency_overrides[get_current_user] = get_current_user_override
 
 # --- Routerek bekötése ---
 app.include_router(auth.router, prefix="/auth", tags=["auth"])

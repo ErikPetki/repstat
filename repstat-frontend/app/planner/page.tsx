@@ -50,6 +50,10 @@ interface PlanExercise {
   order_index: number;
   target_sets: number | null;
   target_reps: number | null;
+  target_reps_min: number | null;
+  target_reps_max: number | null;
+  target_rir: number | null;
+  target_rest_seconds: number | null;
   notes: string | null;
   superset_group_id: number | null;
 }
@@ -76,6 +80,33 @@ interface Exercise {
 interface MuscleGroup {
   id: number;
   name: string;
+}
+
+function formatRest(seconds: number | null): string | null {
+  if (seconds === null || seconds <= 0) return null;
+  if (seconds % 60 === 0) return `${seconds / 60} p`;
+  return `${seconds} mp`;
+}
+
+function formatTargetReps(exercise: PlanExercise): string | null {
+  if (exercise.target_reps_min !== null && exercise.target_reps_max !== null) {
+    return `${exercise.target_reps_min}-${exercise.target_reps_max} ism`;
+  }
+  if (exercise.target_reps !== null) {
+    return `${exercise.target_reps} ism`;
+  }
+  return null;
+}
+
+function formatPlannerTargets(exercise: PlanExercise): string {
+  const chips: string[] = [];
+  if (exercise.target_sets !== null) chips.push(`${exercise.target_sets} szett`);
+  const reps = formatTargetReps(exercise);
+  if (reps) chips.push(reps);
+  if (exercise.target_rir !== null) chips.push(`RIR ${exercise.target_rir}`);
+  const rest = formatRest(exercise.target_rest_seconds);
+  if (rest) chips.push(`Pihenő ${rest}`);
+  return chips.length > 0 ? chips.join(" • ") : "Nincs célparaméter";
 }
 
 function SortablePlannerItem({
@@ -154,6 +185,12 @@ function PlannerPageContent() {
   const [openPlanSwipeId, setOpenPlanSwipeId] = useState<number | null>(null);
   const [openDayExerciseSwipeId, setOpenDayExerciseSwipeId] = useState<string | null>(null);
   const [replacingPlanExerciseId, setReplacingPlanExerciseId] = useState<number | null>(null);
+  const [editingTargetsExerciseId, setEditingTargetsExerciseId] = useState<number | null>(null);
+  const [targetSetsInput, setTargetSetsInput] = useState("");
+  const [targetRepsMinInput, setTargetRepsMinInput] = useState("");
+  const [targetRepsMaxInput, setTargetRepsMaxInput] = useState("");
+  const [targetRirInput, setTargetRirInput] = useState("");
+  const [targetRestSecondsInput, setTargetRestSecondsInput] = useState("");
   const lastDragEndAtRef = useRef(0);
   const dragOverRafRef = useRef<number | null>(null);
   const pendingDraggedOverIdRef = useRef<string | null>(null);
@@ -165,6 +202,8 @@ function PlannerPageContent() {
     () => new Map(muscleGroups.map((mg) => [mg.id, mg.name])),
     [muscleGroups]
   );
+  const modalPanelClass =
+    "bg-[var(--surface)]/35 rounded-2xl w-full max-w-md shadow-2xl shadow-black/25 p-6 border border-[var(--border)] backdrop-blur-xl";
 
   useEffect(() => {
     if (selectedPlanExerciseIds.length > 0 && menuAnchor) {
@@ -227,12 +266,14 @@ function PlannerPageContent() {
       setIsRenamingDay(false);
       setOpenDayExerciseSwipeId(null);
       setReplacingPlanExerciseId(null);
+      setEditingTargetsExerciseId(null);
       return;
     }
     const activeDay = selectedPlanDetail.days.find((day) => day.id === activeDayId);
     setRenamingDayName(activeDay?.name ?? "");
     setOpenDayExerciseSwipeId(null);
     setReplacingPlanExerciseId(null);
+    setEditingTargetsExerciseId(null);
   }, [selectedPlanDetail, activeDayId]);
 
   useEffect(() => {
@@ -437,6 +478,35 @@ function PlannerPageContent() {
     } catch (renameError) {
       console.error(renameError);
       setError("Nem sikerült átnevezni a napot.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDuplicateDay(dayId: number) {
+    if (!selectedPlanDetail) return;
+    try {
+      setSaving(true);
+      setError(null);
+      await apiFetch<PlanDay>(`/planner/days/${dayId}/duplicate`, {
+        method: "POST",
+        auth: true,
+      });
+
+      const refreshed = await apiFetch<WorkoutPlanDetail>(
+        `/planner/plans/${selectedPlanDetail.id}/detail`,
+        { auth: true }
+      );
+      const orderedDays = refreshed.days.slice().sort((a, b) => a.order_index - b.order_index);
+      const latestDay = orderedDays[orderedDays.length - 1];
+      setSelectedPlanDetail(refreshed);
+      setActiveDayId(latestDay?.id ?? null);
+      setIsPlanMenuOpen(false);
+      setIsAddingDay(false);
+      setIsRenamingDay(false);
+    } catch (duplicateError) {
+      console.error(duplicateError);
+      setError("Nem sikerült duplikálni a napot.");
     } finally {
       setSaving(false);
     }
@@ -694,6 +764,108 @@ function PlannerPageContent() {
     return allInSameGroup ? firstGroupId : null;
   }, [selectedPlanExerciseIds, selectedPlanDetail]);
 
+  const editablePlanExercise = useMemo(() => {
+    if (!selectedPlanDetail || editingTargetsExerciseId === null) return null;
+    return selectedPlanDetail.days
+      .flatMap((day) => day.exercises)
+      .find((exercise) => exercise.id === editingTargetsExerciseId) ?? null;
+  }, [selectedPlanDetail, editingTargetsExerciseId]);
+
+  useEffect(() => {
+    if (!editablePlanExercise) return;
+    setError(null);
+    setTargetSetsInput(editablePlanExercise.target_sets?.toString() ?? "");
+    setTargetRepsMinInput(editablePlanExercise.target_reps_min?.toString() ?? "");
+    setTargetRepsMaxInput(editablePlanExercise.target_reps_max?.toString() ?? "");
+    setTargetRirInput(editablePlanExercise.target_rir?.toString() ?? "");
+    setTargetRestSecondsInput(editablePlanExercise.target_rest_seconds?.toString() ?? "");
+  }, [editablePlanExercise]);
+
+  const parseNumberInput = (value: string): number | null => {
+    const trimmed = value.trim();
+    if (trimmed === "") return null;
+    const parsed = Number(trimmed);
+    if (!Number.isFinite(parsed) || !Number.isInteger(parsed)) return Number.NaN;
+    return parsed;
+  };
+
+  async function handleSaveTargets() {
+    if (!editablePlanExercise || !selectedPlanDetail) return;
+
+    const target_sets = parseNumberInput(targetSetsInput);
+    const target_reps_min = parseNumberInput(targetRepsMinInput);
+    const target_reps_max = parseNumberInput(targetRepsMaxInput);
+    const target_rir = parseNumberInput(targetRirInput);
+    const target_rest_seconds = parseNumberInput(targetRestSecondsInput);
+
+    if (
+      (target_sets !== null && Number.isNaN(target_sets)) ||
+      (target_reps_min !== null && Number.isNaN(target_reps_min)) ||
+      (target_reps_max !== null && Number.isNaN(target_reps_max)) ||
+      (target_rir !== null && Number.isNaN(target_rir)) ||
+      (target_rest_seconds !== null && Number.isNaN(target_rest_seconds))
+    ) {
+      setError("Csak érvényes számokat adhatsz meg.");
+      return;
+    }
+    if (target_sets !== null && (target_sets < 1 || target_sets > 12)) {
+      setError("A szettek száma 1 és 12 között lehet.");
+      return;
+    }
+    if (
+      (target_reps_min === null) !== (target_reps_max === null)
+    ) {
+      setError("A reps tartománynál a minimumot és maximumot is add meg.");
+      return;
+    }
+    if (
+      target_reps_min !== null &&
+      target_reps_max !== null &&
+      (target_reps_min < 1 || target_reps_max > 50 || target_reps_min > target_reps_max)
+    ) {
+      setError("A reps tartomány érvénytelen (1-50, min <= max).");
+      return;
+    }
+    if (target_rir !== null && (target_rir < 0 || target_rir > 10)) {
+      setError("A RIR érték 0 és 10 között lehet.");
+      return;
+    }
+    if (target_rest_seconds !== null && (target_rest_seconds < 5 || target_rest_seconds > 900)) {
+      setError("A pihenőidő 5 és 900 másodperc között lehet.");
+      return;
+    }
+
+    try {
+      setSaving(true);
+      setError(null);
+      await apiFetch<PlanExercise>(`/planner/exercises/${editablePlanExercise.id}`, {
+        method: "PUT",
+        auth: true,
+        body: {
+          target_sets,
+          target_reps_min,
+          target_reps_max,
+          target_rir,
+          target_rest_seconds,
+          target_reps: null,
+        },
+      });
+
+      const refreshed = await apiFetch<WorkoutPlanDetail>(
+        `/planner/plans/${selectedPlanDetail.id}/detail`,
+        { auth: true }
+      );
+      setSelectedPlanDetail(refreshed);
+      setEditingTargetsExerciseId(null);
+      setSelectedPlanExerciseIds([]);
+    } catch (err) {
+      console.error(err);
+      setError("Nem sikerült menteni a célparamétereket.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function handleUnlinkSelected() {
     if (!unlinkableGroupId) return;
     await handleUnlinkExercises(unlinkableGroupId);
@@ -926,7 +1098,7 @@ function PlannerPageContent() {
               {/* Create Modal */}
               {isCreateModalOpen && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-                  <div className="bg-[var(--bg-elev)] rounded-2xl w-full max-w-md shadow-2xl p-6 animate-in zoom-in-95 duration-200 border border-[var(--border)]">
+                  <div className={`${modalPanelClass} animate-in zoom-in-95 duration-200`}>
                     <h2 className="text-xl font-bold text-[var(--foreground)] mb-4">Új edzésterv</h2>
                     <form onSubmit={handleCreatePlan}>
                       <div className="space-y-4">
@@ -975,6 +1147,8 @@ function PlannerPageContent() {
           ) : (
             <div>
               <section className="space-y-4">
+                <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)]/30 overflow-hidden">
+                <div className="p-3 pb-2">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0 flex-1 flex items-start gap-0.5">
                   <button
@@ -983,7 +1157,7 @@ function PlannerPageContent() {
                       setSelectedPlanDetail(null);
                       router.push("/planner");
                     }}
-                    className="inline-flex items-center justify-center h-11 w-11 -ml-1.5 -mr-1 app-muted hover:text-[var(--foreground)] transition-colors shrink-0 mt-0.5"
+                    className="inline-flex items-center justify-center h-9 w-9 rounded-md app-muted hover:text-[var(--foreground)] hover:bg-[var(--surface)]/45 transition-colors shrink-0 mt-0.5"
                     aria-label="Vissza"
                     title="Vissza"
                   >
@@ -1020,10 +1194,10 @@ function PlannerPageContent() {
                       </button>
                     </form>
                   ) : null}
-                  <div className="mt-1.5">
-                    <span className="text-3xl sm:text-4xl font-bold tracking-tight text-[var(--foreground)]">
+                  <div className="mt-0.5 min-w-0">
+                    <p className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--foreground)] truncate">
                       {selectedPlanDetail.name}
-                    </span>
+                    </p>
                   </div>
                   </div>
                   </div>
@@ -1031,7 +1205,7 @@ function PlannerPageContent() {
                     <button
                       type="button"
                       onClick={() => setIsPlanMenuOpen((prev) => !prev)}
-                      className="h-9 w-9 inline-flex items-center justify-center app-muted hover:text-[var(--foreground)] transition-colors"
+                      className="h-9 w-9 inline-flex items-center justify-center rounded-md app-muted hover:text-[var(--foreground)] hover:bg-[var(--surface)]/45 transition-colors"
                       aria-label="Terv műveletek"
                       title="Terv műveletek"
                     >
@@ -1091,6 +1265,20 @@ function PlannerPageContent() {
                         <button
                           type="button"
                           onClick={() => {
+                            if (activeDayId !== null) {
+                              handleDuplicateDay(activeDayId);
+                            } else {
+                              setIsPlanMenuOpen(false);
+                            }
+                          }}
+                          disabled={activeDayId === null || saving}
+                          className="w-full text-left px-3 py-2 rounded-md text-sm text-[var(--foreground)] hover:bg-[color:color-mix(in_oklab,var(--surface)_88%,transparent)] disabled:opacity-40"
+                        >
+                          Aktív nap duplikálása
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
                             if (activeDayId !== null) setAddingExerciseDayId(activeDayId);
                             setIsAddingDay(false);
                             setIsRenamingDay(false);
@@ -1116,9 +1304,10 @@ function PlannerPageContent() {
                     )}
                   </div>
                 </div>
+                </div>
 
-                {/* Napok Navigációja (Text-only) */}
-                <div className="sticky top-0 z-10 border-b border-[var(--border)] bg-transparent">
+                {/* Napok Navigációja (Egy közös kártya) */}
+                <div className="border-t border-[var(--border)]/70">
                   <div
                     className="grid w-full"
                     style={{
@@ -1140,8 +1329,8 @@ function PlannerPageContent() {
                             }}
                             className={`w-full py-3 text-base font-semibold text-center transition-colors border-b-2 ${
                               isActive
-                                ? "text-[var(--accent)] border-[var(--accent)]"
-                                : "text-[var(--foreground)] border-transparent hover:text-[var(--accent-strong)]"
+                                ? "text-[var(--accent)] border-[var(--accent)] bg-[color:color-mix(in_oklab,var(--accent)_8%,transparent)]"
+                                : "text-[var(--foreground)] border-transparent hover:text-[var(--accent-strong)] hover:bg-[var(--surface)]/45"
                             }`}
                           >
                             {day.name}
@@ -1149,6 +1338,7 @@ function PlannerPageContent() {
                         );
                       })}
                   </div>
+                </div>
                 </div>
                 {isAddingDay && (
                   <form onSubmit={handleCreateDay} className="mt-3 flex items-center gap-2 max-w-lg">
@@ -1241,9 +1431,9 @@ function PlannerPageContent() {
 
                     return (
                       <div className="space-y-4">
-                        <div className="space-y-2.5">
+                        <div className="rounded-b-2xl rounded-t-none border-x border-b border-[var(--border)] bg-[var(--surface)]/28 overflow-hidden -mt-px">
                           {visualItems.length === 0 && addingExerciseDayId !== activeDay.id ? (
-                            <p className="app-muted italic text-xs">Nincs gyakorlat ehhez a naphoz.</p>
+                            <p className="app-muted italic text-xs p-4">Nincs gyakorlat ehhez a naphoz.</p>
                           ) : (
                             <DndContext
                               sensors={sensors}
@@ -1281,16 +1471,16 @@ function PlannerPageContent() {
                                         rowId={item.itemId}
                                         openRowId={openDayExerciseSwipeId}
                                         setOpenRowId={setOpenDayExerciseSwipeId}
-                                        className="overflow-visible"
+                                        className="overflow-visible border-b border-[var(--border)]/60 last:border-b-0"
                                         onDelete={() => handleDeletePlanExerciseGroup(groupExerciseIds)}
                                         disabled={saving || Boolean(draggedItemId)}
                                       >
                                         <SortablePlannerItem
                                           id={item.itemId}
-                                          className={`planner-item exercise-row group flex items-center justify-between py-3 px-3 rounded-lg transition-colors cursor-pointer select-none [-webkit-touch-callout:none] ${
+                                          className={`planner-item exercise-row group flex items-center justify-between py-3 px-3 transition-colors cursor-pointer select-none [-webkit-touch-callout:none] ${
                                             isSelected
-                                              ? "border border-[var(--accent)]/50 text-[var(--foreground)]"
-                                              : "hover:bg-[color:color-mix(in_oklab,var(--surface)_84%,transparent)]"
+                                              ? "bg-[color:color-mix(in_oklab,var(--accent)_12%,var(--surface)_88%)] text-[var(--foreground)]"
+                                              : "hover:bg-[var(--surface)]/52"
                                           } ${draggedItemId === item.itemId ? "planner-item-dragging" : ""} ${draggedItemId ? "planner-item--dragging-active" : ""}`}
                                           onClick={(event) => {
                                             if (Date.now() - lastDragEndAtRef.current < 220) return;
@@ -1315,6 +1505,7 @@ function PlannerPageContent() {
                                                     {exerciseNames}
                                                   </p>
                                                   <p className="text-[11px] uppercase tracking-wide text-[var(--accent)] mt-1">Szuperszett</p>
+                                                  <p className="text-[11px] app-muted mt-1">{formatPlannerTargets(representativeExercise)}</p>
                                                 </div>
                                               </div>
                                               <button
@@ -1348,7 +1539,7 @@ function PlannerPageContent() {
                                       rowId={item.itemId}
                                       openRowId={openDayExerciseSwipeId}
                                       setOpenRowId={setOpenDayExerciseSwipeId}
-                                      className="overflow-visible"
+                                      className="overflow-visible border-b border-[var(--border)]/60 last:border-b-0"
                                       onEdit={() => {
                                         setReplacingPlanExerciseId(exercise.id);
                                       }}
@@ -1359,10 +1550,10 @@ function PlannerPageContent() {
                                     >
                                       <SortablePlannerItem
                                         id={item.itemId}
-                                        className={`planner-item exercise-row group flex items-center justify-between py-3 px-3 rounded-lg transition-colors cursor-pointer select-none [-webkit-touch-callout:none] ${
+                                        className={`planner-item exercise-row group flex items-center justify-between py-3 px-3 transition-colors cursor-pointer select-none [-webkit-touch-callout:none] ${
                                           isSelected
-                                            ? "border border-[var(--accent)]/50 text-[var(--foreground)]"
-                                            : "hover:bg-[color:color-mix(in_oklab,var(--surface)_84%,transparent)]"
+                                            ? "bg-[color:color-mix(in_oklab,var(--accent)_12%,var(--surface)_88%)] text-[var(--foreground)]"
+                                            : "hover:bg-[var(--surface)]/52"
                                         } ${draggedItemId === item.itemId ? "planner-item-dragging" : ""} ${draggedItemId ? "planner-item--dragging-active" : ""}`}
                                         onClick={(event) => {
                                           if (Date.now() - lastDragEndAtRef.current < 220) return;
@@ -1384,6 +1575,7 @@ function PlannerPageContent() {
                                                     </span>
                                                   )}
                                                 </p>
+                                                <p className="text-[11px] app-muted mt-1">{formatPlannerTargets(exercise)}</p>
                                               </div>
                                             </div>
                                             <button
@@ -1480,6 +1672,87 @@ function PlannerPageContent() {
         </div>
       )}
 
+      {editablePlanExercise && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className={`${modalPanelClass} animate-in zoom-in-95 duration-200`}>
+            <h2 className="text-xl font-bold text-[var(--foreground)] mb-1">Célparaméterek</h2>
+            <p className="text-sm app-muted mb-4">
+              {allExercises.find((exercise) => exercise.id === editablePlanExercise.exercise_id)?.name ??
+                `Gyakorlat #${editablePlanExercise.exercise_id}`}
+            </p>
+            <div className="grid grid-cols-2 gap-3">
+              <input
+                type="number"
+                min={1}
+                max={12}
+                value={targetSetsInput}
+                onChange={(event) => setTargetSetsInput(event.target.value)}
+                placeholder="Szett"
+                className="app-input text-sm"
+                autoFocus
+              />
+              <input
+                type="number"
+                min={0}
+                max={10}
+                value={targetRirInput}
+                onChange={(event) => setTargetRirInput(event.target.value)}
+                placeholder="RIR"
+                className="app-input text-sm"
+              />
+              <input
+                type="number"
+                min={1}
+                max={50}
+                value={targetRepsMinInput}
+                onChange={(event) => setTargetRepsMinInput(event.target.value)}
+                placeholder="Reps min"
+                className="app-input text-sm"
+              />
+              <input
+                type="number"
+                min={1}
+                max={50}
+                value={targetRepsMaxInput}
+                onChange={(event) => setTargetRepsMaxInput(event.target.value)}
+                placeholder="Reps max"
+                className="app-input text-sm"
+              />
+              <input
+                type="number"
+                min={5}
+                max={900}
+                step={5}
+                value={targetRestSecondsInput}
+                onChange={(event) => setTargetRestSecondsInput(event.target.value)}
+                placeholder="Pihenő (mp)"
+                className="app-input text-sm col-span-2"
+              />
+            </div>
+            <p className="text-[11px] app-muted mt-3">
+              Reps tartomány esetén a minimumot és maximumot is töltsd ki.
+            </p>
+            <div className="flex gap-3 mt-6">
+              <button
+                type="button"
+                onClick={() => setEditingTargetsExerciseId(null)}
+                className="flex-1 px-4 py-2.5 rounded-xl app-btn-secondary font-semibold"
+              >
+                Mégse
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveTargets}
+                disabled={saving}
+                className="flex-1 px-4 py-2.5 rounded-xl app-btn-primary font-semibold disabled:opacity-50"
+              >
+                Mentés
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {menuPosition && (
         <div
           style={{
@@ -1510,6 +1783,19 @@ function PlannerPageContent() {
               className="px-3 py-1.5 rounded-md app-btn-secondary text-xs font-semibold disabled:opacity-50"
             >
               Szétválasztás
+            </button>
+          )}
+          {selectedPlanExerciseIds.length === 1 && !unlinkableGroupId && (
+            <button
+              onClick={() => {
+                setEditingTargetsExerciseId(selectedPlanExerciseIds[0]);
+                setReplacingPlanExerciseId(null);
+                setOpenDayExerciseSwipeId(null);
+              }}
+              disabled={saving}
+              className="px-3 py-1.5 rounded-md app-btn-secondary text-xs font-semibold disabled:opacity-50"
+            >
+              Paraméterek
             </button>
           )}
           <button onClick={handleDeleteSelected} disabled={saving} className="px-3 py-1.5 rounded-md border border-red-500/50 text-red-500 text-xs font-semibold hover:text-red-400 disabled:opacity-50">
