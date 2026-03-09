@@ -1,7 +1,7 @@
 from datetime import date, datetime, timedelta
 
 from app.models.workout import WorkoutSet, WorkoutSession
-from app.services.analytics.common import resolve_set_timestamp, resolve_time_window
+from app.services.analytics.common import resolve_set_timestamp, resolve_time_window, to_utc
 
 
 def _week_bounds(ts: datetime) -> tuple[date, date]:
@@ -25,7 +25,12 @@ def build_weekly_volume(
     weekly_by_muscle: dict[tuple[int, date], dict] = {}
 
     for db_set, db_session in rows:
-        ts, _ = resolve_set_timestamp(db_set, db_session)
+        # Volume trendhez a session dátuma a stabil forrás.
+        # A set szintű logged_at/created_at értékek utólagos módosításkor torzíthatnak.
+        if db_session.session_date is not None:
+            ts = to_utc(db_session.session_date)
+        else:
+            ts, _ = resolve_set_timestamp(db_set, db_session)
         if from_cutoff is not None and ts < from_cutoff:
             continue
         if to_cutoff is not None and ts > to_cutoff:

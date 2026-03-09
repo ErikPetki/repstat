@@ -1,13 +1,14 @@
 "use client";
 
 import { useState, FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api";
 import { AppShell } from "@/components/layout/AppShell";
-import { PlannerExercisesTabs } from "@/components/layout/PlannerExercisesTabs";
 import { SwipeRevealRow } from "@/components/ui/SwipeRevealRow";
 import { usePlannerContext, MuscleGroup, Exercise } from "@/contexts/PlannerContext";
 
 export default function ExercisesPage() {
+  const router = useRouter();
   const { exercises, muscleGroups, refreshExercises, loading } = usePlannerContext();
 
   const [newGroupName, setNewGroupName] = useState("");
@@ -214,7 +215,19 @@ export default function ExercisesPage() {
 
   return (
     <AppShell title="Gyakorlatok" mobileTitle={exercisesMobileTitle}>
-      <PlannerExercisesTabs />
+      <div className="mb-3 flex items-center justify-start">
+        <button
+          type="button"
+          onClick={() => router.push("/planner")}
+          className="inline-flex items-center justify-center h-8 w-8 rounded-md app-muted hover:text-[var(--foreground)] hover:bg-[var(--surface)]/45 transition-colors"
+          aria-label="Vissza"
+          title="Vissza"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="h-4 w-4">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" />
+          </svg>
+        </button>
+      </div>
 
       {error && (
         <p className="mb-4 text-sm text-red-400 bg-red-950/40 border border-red-800 rounded-lg px-3 py-2">

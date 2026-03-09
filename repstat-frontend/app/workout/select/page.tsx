@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api";
 import { AppShell } from "@/components/layout/AppShell";
+import { startDaySession as startWorkoutDaySession } from "@/lib/workout/startDaySession";
 
 interface WorkoutPlan {
   id: number;
@@ -19,10 +20,6 @@ interface PlanDay {
   id: number;
   name: string;
   exercises: PlanExercise[];
-}
-
-interface WorkoutSession {
-  id: number;
 }
 
 export default function WorkoutPlanSelectPage() {
@@ -65,30 +62,8 @@ export default function WorkoutPlanSelectPage() {
 
   const startDaySession = async (planId: number, day: PlanDay) => {
     try {
-      const session = await apiFetch<WorkoutSession>("/workouts/sessions", {
-        method: "POST",
-        auth: true,
-        body: { plan_id: planId, day_id: day.id },
-      });
-      localStorage.setItem("repstat_active_workout_session_id", String(session.id));
-      localStorage.setItem("repstat_active_workout_in_progress", "1");
-
-      const setPromises = day.exercises.map((ex) =>
-        apiFetch(`/workouts/sessions/${session.id}/sets`, {
-          method: "POST",
-          auth: true,
-          body: {
-            exercise_id: ex.exercise_id,
-            set_index: 1,
-            weight: null,
-            reps: null,
-            rir: null,
-          },
-        })
-      );
-      await Promise.all(setPromises);
-
-      router.push(`/workout/${session.id}`);
+      const sessionId = await startWorkoutDaySession(planId, day);
+      router.push(`/workout/${sessionId}`);
     } catch (err) {
       console.error(err);
       alert("Hiba az edzés indításakor.");
@@ -96,7 +71,7 @@ export default function WorkoutPlanSelectPage() {
   };
 
   return (
-    <AppShell title="Edzés indítása" mobileTitle="Terv választása">
+    <AppShell title="Edzés indítása" mobileTitle="Edzésterv választása">
       <div className="max-w-xl mx-auto">
         <div className="flex items-center justify-between gap-3 mb-3">
           <h2 className="text-lg sm:text-xl font-semibold text-[var(--foreground)] tracking-tight">Terv kiválasztása</h2>
@@ -115,13 +90,13 @@ export default function WorkoutPlanSelectPage() {
 
         {loading ? null : plans.length === 0 ? (
           <div className="space-y-3">
-            <p className="app-muted text-sm">Nincsenek még terveid.</p>
+            <p className="app-muted text-sm">Nincsenek még edzésterveid.</p>
             <button
               type="button"
               onClick={() => router.push("/planner")}
               className="app-btn-secondary text-sm px-3 py-2"
             >
-              Új terv létrehozása
+              Új edzésterv létrehozása
             </button>
           </div>
         ) : (

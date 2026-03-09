@@ -256,44 +256,77 @@ export default function StatisticsPage() {
 
     async function loadMetrics() {
       try {
-        setMetricsLoading(true);
         setError(null);
-
-        // Csak azt kérjük le, ami az aktív fülhöz kell
         const needsPR = activeTab === "overview" || activeTab === "strength";
         const needsVolume = activeTab === "overview" || activeTab === "volume";
         const needsTrend = activeTab === "overview";
         const needsSetsPerMuscleGroup = activeTab === "volume";
         const needsHighestVolume = activeTab === "overview";
 
-        const promises = [];
+        const hasPRData = prData.items.length > 0;
+        const hasVolumeData =
+          weeklyVolumeData.weekly_volume_per_exercise.length > 0 ||
+          weeklyVolumeData.weekly_volume_per_muscle_group.length > 0;
+
+        const hasCriticalDataForTab =
+          activeTab === "overview" ? hasPRData
+          : activeTab === "strength" ? hasPRData
+          : hasVolumeData;
+
+        setMetricsLoading(!hasCriticalDataForTab);
+
+        const criticalTasks: Promise<unknown>[] = [];
+        const backgroundTasks: Promise<unknown>[] = [];
+        const queueTask = <T,>(
+          task: Promise<T>,
+          onSuccess: (value: T) => void,
+          critical = false
+        ) => {
+          const wrapped = task
+            .then((value) => {
+              if (isMounted) onSuccess(value);
+            })
+            .catch((loadError) => {
+              console.error(loadError);
+              if (isMounted) {
+                setError("Nem sikerült betölteni a statisztikai adatokat.");
+              }
+            });
+
+          if (critical) {
+            criticalTasks.push(wrapped);
+          } else {
+            backgroundTasks.push(wrapped);
+          }
+        };
 
         if (needsPR) {
-          // PR-okat mindig globálisan (All-Time) kérjük le
-          promises.push(fetchPR({ days: 36500 }).then(data => isMounted && setPrData(data)));
+          queueTask(fetchPR({ days: 36500 }), setPrData, true);
         }
         if (needsVolume) {
-          promises.push(fetchWeeklyVolume({ days: volumeDays }).then(data => isMounted && setWeeklyVolumeData(data)));
-          promises.push(fetchWeeklyVolume({ days: 84 }).then(data => isMounted && setVolumeTrendData(data)));
+          queueTask(fetchWeeklyVolume({ days: volumeDays }), setWeeklyVolumeData, activeTab === "volume");
+          queueTask(fetchWeeklyVolume({ days: 84 }), setVolumeTrendData);
         }
         if (needsTrend) {
-          promises.push(fetchTrend({
-            days: 90, // Strength Trend: 90 napos időtáv a jobb áttekinthetőségért
-            exerciseId: null, // Global trend
+          queueTask(fetchTrend({
+            days: 90,
+            exerciseId: null,
             downsample: "auto",
             pointsLimit: 24,
-            limit: 5, // Top 5 trending
-          }).then(data => isMounted && setTrendData(data)));
+            limit: 5,
+          }), setTrendData);
         }
         if (needsSetsPerMuscleGroup) {
-          promises.push(fetchSetsPerMuscleGroup({ days: volumeDays }).then(data => isMounted && setSetsPerMuscleGroupData(data)));
+          queueTask(fetchSetsPerMuscleGroup({ days: volumeDays }), setSetsPerMuscleGroupData);
         }
         if (needsHighestVolume) {
-          promises.push(fetchHighestVolumeSession().then(data => isMounted && setHighestVolumeSession(data)));
+          queueTask(fetchHighestVolumeSession(), setHighestVolumeSession);
         }
 
-        await Promise.all(promises);
-
+        if (criticalTasks.length > 0) {
+          await Promise.allSettled(criticalTasks);
+        }
+        Promise.allSettled(backgroundTasks);
       } catch (loadError) {
         console.error(loadError);
         if (!isMounted) return;
@@ -307,7 +340,7 @@ export default function StatisticsPage() {
     return () => {
       isMounted = false;
     };
-  }, [baseDataLoaded, days, reloadToken, activeTab, volumeDays]);
+  }, [activeTab, baseDataLoaded, reloadToken, volumeDays]);
 
   // Click outside handler for hero dropdown
   useEffect(() => {

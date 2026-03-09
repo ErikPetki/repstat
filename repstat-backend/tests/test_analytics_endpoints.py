@@ -418,3 +418,65 @@ def test_trend_downsample_and_points_limit_are_deterministic(client, analytics_b
 def test_invalid_cursor_token_returns_422(client):
     response = client.get("/analytics/1rm", params={"cursor_token": "invalid-token"})
     assert response.status_code == 422
+
+
+def test_last_performance_returns_latest_set_per_exercise(client, analytics_seed):
+    response = client.get(
+        "/analytics/last-performance",
+        params=[("exercise_ids", analytics_seed["ex_bench_id"]), ("exercise_ids", analytics_seed["ex_squat_id"])],
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert len(payload) == 2
+
+    bench = next(item for item in payload if item["exercise_id"] == analytics_seed["ex_bench_id"])
+    squat = next(item for item in payload if item["exercise_id"] == analytics_seed["ex_squat_id"])
+
+    # Bench esetén a legfrissebb session-ben set_index=2 a "last" bejegyzés.
+    assert bench["set_id"] == analytics_seed["set_utcnow_id"]
+    assert bench["reps"] == 10
+    assert bench["weight"] == 85.0
+    assert isinstance(bench["session_date"], str)
+
+    assert squat["set_id"] == analytics_seed["set_session_date_id"]
+    assert squat["reps"] == 4
+    assert squat["weight"] == 120.0
+
+
+def test_weekly_volume_uses_session_date_for_week_buckets(client, db_session: Session, test_user):
+    mg = MuscleGroup(name="Back", user_id=test_user.id)
+    db_session.add(mg)
+    db_session.flush()
+
+    exercise = Exercise(name="Row", muscle_group_id=mg.id, user_id=test_user.id)
+    db_session.add(exercise)
+    db_session.flush()
+
+    old_session_date = datetime.utcnow() - timedelta(days=40)
+    session = WorkoutSession(user_id=test_user.id, session_date=old_session_date)
+    db_session.add(session)
+    db_session.flush()
+
+    # Szándékosan "mai" logged_at, hogy ellenőrizzük: a bucketelés session_date alapján történik.
+    db_session.add(
+        WorkoutSet(
+            session_id=session.id,
+            exercise_id=exercise.id,
+            set_index=1,
+            weight=80,
+            reps=8,
+            logged_at=datetime.utcnow(),
+            created_at=datetime.utcnow(),
+        )
+    )
+    db_session.commit()
+
+    response = client.get("/analytics/weekly-volume", params={"days": 365})
+    assert response.status_code == 200
+    payload = response.json()
+
+    item = next((row for row in payload["weekly_volume_per_exercise"] if row["exercise_id"] == exercise.id), None)
+    assert item is not None
+
+    monday = (old_session_date - timedelta(days=old_session_date.weekday())).date().isoformat()
+    assert item["week_start"] == monday

@@ -1,6 +1,6 @@
 "use client";
 
-import { CSSProperties, FormEvent, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { CSSProperties, FormEvent, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   closestCenter,
@@ -24,9 +24,9 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { AppShell } from "@/components/layout/AppShell";
-import { PlannerExercisesTabs } from "@/components/layout/PlannerExercisesTabs";
 import { SwipeRevealRow } from "@/components/ui/SwipeRevealRow";
 import { apiFetch } from "@/lib/api";
+import { startDaySession as startWorkoutDaySession } from "@/lib/workout/startDaySession";
 import { usePlannerContext } from "@/contexts/PlannerContext";
 
 interface WorkoutPlan {
@@ -82,6 +82,72 @@ interface MuscleGroup {
   name: string;
 }
 
+interface LastPerformanceItem {
+  exercise_id: number;
+  set_id: number;
+  session_id: number;
+  session_date: string;
+  weight: number | null;
+  reps: number | null;
+  rir: number | null;
+}
+
+type TargetDraft = {
+  target_sets: number | null;
+  target_reps_min: number | null;
+  target_reps_max: number | null;
+  target_rir: number | null;
+  target_rest_seconds: number | null;
+};
+
+type AutoProgressSuggestion = {
+  next: TargetDraft;
+  reason: string;
+  confidence: "low" | "medium" | "high";
+  basis: string;
+};
+
+type TargetPreset = {
+  id: string;
+  label: string;
+  target_sets: number;
+  target_reps_min: number;
+  target_reps_max: number;
+  target_rir: number | null;
+  target_rest_seconds: number | null;
+};
+
+const TARGET_PRESETS: TargetPreset[] = [
+  {
+    id: "hypertrophy-classic",
+    label: "3x8-10 @2 RIR",
+    target_sets: 3,
+    target_reps_min: 8,
+    target_reps_max: 10,
+    target_rir: 2,
+    target_rest_seconds: 90,
+  },
+  {
+    id: "strength-volume",
+    label: "4x6-8 @1-2 RIR",
+    target_sets: 4,
+    target_reps_min: 6,
+    target_reps_max: 8,
+    // A mező jelenleg egyetlen RIR értéket kezel, ezért a tartomány alsó értékét mentjük.
+    target_rir: 1,
+    target_rest_seconds: 120,
+  },
+  {
+    id: "strength-5x5",
+    label: "5x5",
+    target_sets: 5,
+    target_reps_min: 5,
+    target_reps_max: 5,
+    target_rir: 2,
+    target_rest_seconds: 180,
+  },
+];
+
 function formatRest(seconds: number | null): string | null {
   if (seconds === null || seconds <= 0) return null;
   if (seconds % 60 === 0) return `${seconds / 60} p`;
@@ -98,15 +164,149 @@ function formatTargetReps(exercise: PlanExercise): string | null {
   return null;
 }
 
+function formatTargetRepsCompact(exercise: PlanExercise): string | null {
+  if (exercise.target_reps_min !== null && exercise.target_reps_max !== null) {
+    return `${exercise.target_reps_min}-${exercise.target_reps_max}`;
+  }
+  if (exercise.target_reps !== null) {
+    return `${exercise.target_reps}`;
+  }
+  return null;
+}
+
+function formatPrimaryTarget(exercise: PlanExercise): string | null {
+  const reps = formatTargetRepsCompact(exercise);
+  if (exercise.target_sets !== null && reps) return `${exercise.target_sets}x${reps}`;
+  if (exercise.target_sets !== null) return `${exercise.target_sets}x`;
+  return reps;
+}
+
 function formatPlannerTargets(exercise: PlanExercise): string {
   const chips: string[] = [];
-  if (exercise.target_sets !== null) chips.push(`${exercise.target_sets} szett`);
-  const reps = formatTargetReps(exercise);
-  if (reps) chips.push(reps);
   if (exercise.target_rir !== null) chips.push(`RIR ${exercise.target_rir}`);
   const rest = formatRest(exercise.target_rest_seconds);
   if (rest) chips.push(`Pihenő ${rest}`);
-  return chips.length > 0 ? chips.join(" • ") : "Nincs célparaméter";
+  if (chips.length > 0) return chips.join(" • ");
+  return formatPrimaryTarget(exercise) ? "" : "Nincs célparaméter";
+}
+
+function formatLastPerformanceBadge(last: LastPerformanceItem): string {
+  const chips: string[] = [];
+  if (last.weight !== null && Number.isFinite(last.weight)) {
+    chips.push(`${last.weight} kg`);
+  }
+  if (last.reps !== null) {
+    chips.push(`${last.reps} ism`);
+  }
+  if (last.rir !== null) {
+    chips.push(`RIR ${last.rir}`);
+  }
+  return chips.length > 0 ? `Legutóbb: ${chips.join(" × ")}` : "Legutóbb: naplózva";
+}
+
+function clampInt(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+function buildAutoProgressSuggestion(
+  draft: TargetDraft,
+  lastPerformance: LastPerformanceItem | null
+): AutoProgressSuggestion | null {
+  if (!lastPerformance || lastPerformance.reps === null) return null;
+
+  const next: TargetDraft = { ...draft };
+  const reasons: string[] = [];
+  let confidence: AutoProgressSuggestion["confidence"] = "low";
+
+  if (draft.target_reps_min === null || draft.target_reps_max === null) {
+    const baseReps = clampInt(lastPerformance.reps, 1, 50);
+    next.target_reps_min = baseReps;
+    next.target_reps_max = baseReps;
+    if (next.target_sets === null) next.target_sets = 3;
+    if (next.target_rir === null && lastPerformance.rir !== null) {
+      next.target_rir = clampInt(lastPerformance.rir, 0, 10);
+    }
+    reasons.push("Nincs reps tartomány, ezért a legutóbbi teljesítményből kiinduló célt állítottam.");
+    return {
+      next,
+      reason: reasons.join(" "),
+      confidence: "low",
+      basis: "1 legutóbbi szett (alapbeállítás-képzés)",
+    };
+  }
+
+  if (lastPerformance.reps >= draft.target_reps_max) {
+    const nextMax = clampInt(draft.target_reps_max + 1, 1, 50);
+    const nextMin = clampInt(Math.min(draft.target_reps_min + 1, nextMax), 1, 50);
+    if (nextMax !== draft.target_reps_max || nextMin !== draft.target_reps_min) {
+      next.target_reps_min = nextMin;
+      next.target_reps_max = nextMax;
+      reasons.push("A legutóbbi ismétlésszám elérte a felső célt, ezért emeltem a reps tartományt.");
+      confidence = "high";
+    }
+  } else if (lastPerformance.reps < draft.target_reps_min) {
+    const nextMin = clampInt(draft.target_reps_min - 1, 1, 50);
+    const nextMax = clampInt(Math.max(draft.target_reps_max - 1, nextMin), 1, 50);
+    if (nextMax !== draft.target_reps_max || nextMin !== draft.target_reps_min) {
+      next.target_reps_min = nextMin;
+      next.target_reps_max = nextMax;
+      reasons.push("A legutóbbi ismétlésszám a cél alatt volt, ezért kicsit visszavettem a reps tartományt.");
+      confidence = "medium";
+    }
+  }
+
+  if (draft.target_rir !== null && lastPerformance.rir !== null) {
+    if (lastPerformance.rir <= Math.max(0, draft.target_rir - 2)) {
+      const currentRest = draft.target_rest_seconds ?? 90;
+      const nextRest = clampInt(currentRest + 15, 30, 900);
+      if (nextRest !== draft.target_rest_seconds) {
+        next.target_rest_seconds = nextRest;
+        reasons.push("A szett a célhoz képest túl nehéznek tűnt, ezért növeltem a pihenőt.");
+        if (confidence !== "high") confidence = "medium";
+      }
+    } else if (lastPerformance.rir >= draft.target_rir + 2) {
+      const currentRest = draft.target_rest_seconds ?? 90;
+      const nextRest = clampInt(currentRest - 15, 30, 900);
+      if (nextRest !== draft.target_rest_seconds) {
+        next.target_rest_seconds = nextRest;
+        reasons.push("A szett a célhoz képest könnyű volt, ezért csökkentettem a pihenőt.");
+        if (confidence !== "high") confidence = "medium";
+      }
+    }
+  }
+
+  if (reasons.length === 0) return null;
+  return {
+    next,
+    reason: reasons.join(" "),
+    confidence,
+    basis:
+      lastPerformance.rir === null
+        ? "Legutóbbi reps teljesítmény"
+        : "Legutóbbi reps + RIR teljesítmény",
+  };
+}
+
+function getConfidenceMeta(confidence: AutoProgressSuggestion["confidence"]): {
+  label: string;
+  className: string;
+} {
+  if (confidence === "high") {
+    return {
+      label: "Magas",
+      className: "border-emerald-300/50 bg-emerald-300/15 text-emerald-100",
+    };
+  }
+  if (confidence === "medium") {
+    return {
+      label: "Közepes",
+      className: "border-amber-300/45 bg-amber-300/10 text-amber-100",
+    };
+  }
+  return {
+    label: "Alacsony",
+    className: "border-slate-300/35 bg-slate-300/10 text-slate-100",
+  };
 }
 
 function SortablePlannerItem({
@@ -197,6 +397,10 @@ function PlannerPageContent() {
   const committedDraggedOverIdRef = useRef<string | null>(null);
   const planMenuRef = useRef<HTMLDivElement | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [startingWorkoutDayId, setStartingWorkoutDayId] = useState<number | null>(null);
+  const [lastPerformanceByExerciseId, setLastPerformanceByExerciseId] = useState<
+    Record<number, LastPerformanceItem>
+  >({});
 
   const muscleGroupsById = useMemo(
     () => new Map(muscleGroups.map((mg) => [mg.id, mg.name])),
@@ -204,6 +408,15 @@ function PlannerPageContent() {
   );
   const modalPanelClass =
     "bg-[var(--surface)]/35 rounded-2xl w-full max-w-md shadow-2xl shadow-black/25 p-6 border border-[var(--border)] backdrop-blur-xl";
+
+  const openExercisesLibrary = useCallback(() => {
+    router.prefetch("/exercises");
+    router.push("/exercises");
+  }, [router]);
+
+  useEffect(() => {
+    router.prefetch("/exercises");
+  }, [router]);
 
   useEffect(() => {
     if (selectedPlanExerciseIds.length > 0 && menuAnchor) {
@@ -259,6 +472,47 @@ function PlannerPageContent() {
     setIsPlanMenuOpen(false);
     setIsRenamingPlan(false);
   }, [selectedPlanDetail?.id, selectedPlanDetail?.name]);
+
+  useEffect(() => {
+    const activeDay = selectedPlanDetail?.days.find((day) => day.id === activeDayId);
+    if (!activeDay) return;
+
+    const uniqueExerciseIds = Array.from(
+      new Set(activeDay.exercises.map((exercise) => exercise.exercise_id))
+    );
+    const missingExerciseIds = uniqueExerciseIds.filter(
+      (exerciseId) => !(exerciseId in lastPerformanceByExerciseId)
+    );
+    if (missingExerciseIds.length === 0) return;
+
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const params = new URLSearchParams();
+        for (const exerciseId of missingExerciseIds) {
+          params.append("exercise_ids", String(exerciseId));
+        }
+        const items = await apiFetch<LastPerformanceItem[]>(
+          `/analytics/last-performance?${params.toString()}`,
+          { auth: true }
+        );
+        if (cancelled) return;
+
+        const nextByExerciseId: Record<number, LastPerformanceItem> = {};
+        for (const item of items) {
+          nextByExerciseId[item.exercise_id] = item;
+        }
+        setLastPerformanceByExerciseId((prev) => ({ ...prev, ...nextByExerciseId }));
+      } catch (loadError) {
+        console.error(loadError);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedPlanDetail, activeDayId, lastPerformanceByExerciseId]);
 
   useEffect(() => {
     if (!selectedPlanDetail || activeDayId === null) {
@@ -763,6 +1017,10 @@ function PlannerPageContent() {
 
     return allInSameGroup ? firstGroupId : null;
   }, [selectedPlanExerciseIds, selectedPlanDetail]);
+  const selectedActiveDay = useMemo(() => {
+    if (!selectedPlanDetail || activeDayId === null) return null;
+    return selectedPlanDetail.days.find((day) => day.id === activeDayId) ?? null;
+  }, [selectedPlanDetail, activeDayId]);
 
   const editablePlanExercise = useMemo(() => {
     if (!selectedPlanDetail || editingTargetsExerciseId === null) return null;
@@ -770,6 +1028,10 @@ function PlannerPageContent() {
       .flatMap((day) => day.exercises)
       .find((exercise) => exercise.id === editingTargetsExerciseId) ?? null;
   }, [selectedPlanDetail, editingTargetsExerciseId]);
+  const editableExerciseLastPerformance = useMemo(() => {
+    if (!editablePlanExercise) return null;
+    return lastPerformanceByExerciseId[editablePlanExercise.exercise_id] ?? null;
+  }, [editablePlanExercise, lastPerformanceByExerciseId]);
 
   useEffect(() => {
     if (!editablePlanExercise) return;
@@ -788,6 +1050,52 @@ function PlannerPageContent() {
     if (!Number.isFinite(parsed) || !Number.isInteger(parsed)) return Number.NaN;
     return parsed;
   };
+  const autoProgressSuggestion = useMemo(() => {
+    const draft: TargetDraft = {
+      target_sets: parseNumberInput(targetSetsInput),
+      target_reps_min: parseNumberInput(targetRepsMinInput),
+      target_reps_max: parseNumberInput(targetRepsMaxInput),
+      target_rir: parseNumberInput(targetRirInput),
+      target_rest_seconds: parseNumberInput(targetRestSecondsInput),
+    };
+    if (Object.values(draft).some((value) => value !== null && Number.isNaN(value))) {
+      return null;
+    }
+    return buildAutoProgressSuggestion(draft, editableExerciseLastPerformance);
+  }, [
+    targetSetsInput,
+    targetRepsMinInput,
+    targetRepsMaxInput,
+    targetRirInput,
+    targetRestSecondsInput,
+    editableExerciseLastPerformance,
+  ]);
+
+  function applyTargetPreset(preset: TargetPreset) {
+    setError(null);
+    setTargetSetsInput(String(preset.target_sets));
+    setTargetRepsMinInput(String(preset.target_reps_min));
+    setTargetRepsMaxInput(String(preset.target_reps_max));
+    setTargetRirInput(preset.target_rir !== null ? String(preset.target_rir) : "");
+    setTargetRestSecondsInput(
+      preset.target_rest_seconds !== null ? String(preset.target_rest_seconds) : ""
+    );
+  }
+
+  function applyAutoProgressSuggestion(suggestion: AutoProgressSuggestion) {
+    setError(null);
+    setTargetSetsInput(suggestion.next.target_sets !== null ? String(suggestion.next.target_sets) : "");
+    setTargetRepsMinInput(
+      suggestion.next.target_reps_min !== null ? String(suggestion.next.target_reps_min) : ""
+    );
+    setTargetRepsMaxInput(
+      suggestion.next.target_reps_max !== null ? String(suggestion.next.target_reps_max) : ""
+    );
+    setTargetRirInput(suggestion.next.target_rir !== null ? String(suggestion.next.target_rir) : "");
+    setTargetRestSecondsInput(
+      suggestion.next.target_rest_seconds !== null ? String(suggestion.next.target_rest_seconds) : ""
+    );
+  }
 
   async function handleSaveTargets() {
     if (!editablePlanExercise || !selectedPlanDetail) return;
@@ -870,6 +1178,21 @@ function PlannerPageContent() {
     if (!unlinkableGroupId) return;
     await handleUnlinkExercises(unlinkableGroupId);
     setSelectedPlanExerciseIds([]);
+  }
+
+  async function handleStartWorkoutFromDay(day: PlanDayWithExercises) {
+    if (!selectedPlanDetail) return;
+    try {
+      setStartingWorkoutDayId(day.id);
+      setError(null);
+      const sessionId = await startWorkoutDaySession(selectedPlanDetail.id, day);
+      router.push(`/workout/${sessionId}`);
+    } catch (startError) {
+      console.error(startError);
+      setError("Nem sikerült elindítani az edzést erről a napról.");
+    } finally {
+      setStartingWorkoutDayId(null);
+    }
   }
 
   // --- Drag and Drop Handlers (dnd-kit) ---
@@ -1014,15 +1337,43 @@ function PlannerPageContent() {
 
   return (
     <AppShell
-      title={selectedPlanDetail?.name ?? undefined}
+      title={selectedPlanDetail ? `${selectedPlanDetail.name} Edzésterv` : undefined}
       mobileTitle={
         selectedPlanDetail
-          ? `Tervek ⸱ ${selectedPlanDetail.name}`
-          : "Tervek"
+          ? `${selectedPlanDetail.name} Edzésterv`
+          : "Edzéstervek"
+      }
+      headerActions={
+        <button
+          type="button"
+          onMouseEnter={() => router.prefetch("/exercises")}
+          onTouchStart={() => router.prefetch("/exercises")}
+          onClick={openExercisesLibrary}
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--muted)] hover:text-[var(--foreground)] transition-colors"
+          aria-label="Gyakorlat könyvtár"
+          title="Gyakorlat könyvtár"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.8} stroke="currentColor" className="h-4 w-4">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75A2.25 2.25 0 0 1 6 4.5h12a2.25 2.25 0 0 1 2.25 2.25v10.5A2.25 2.25 0 0 1 18 19.5H6a2.25 2.25 0 0 1-2.25-2.25V6.75ZM7.5 8.25h9m-9 3.75h9m-9 3.75h6" />
+          </svg>
+          <span>Gyakorlat-könyvtár</span>
+        </button>
+      }
+      mobileHeaderActions={
+        <button
+          type="button"
+          onTouchStart={() => router.prefetch("/exercises")}
+          onClick={openExercisesLibrary}
+          className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--muted)] hover:text-[var(--foreground)] transition-colors"
+          aria-label="Gyakorlat könyvtár"
+          title="Gyakorlat könyvtár"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.8} stroke="currentColor" className="h-4 w-4">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75A2.25 2.25 0 0 1 6 4.5h12a2.25 2.25 0 0 1 2.25 2.25v10.5A2.25 2.25 0 0 1 18 19.5H6a2.25 2.25 0 0 1-2.25-2.25V6.75ZM7.5 8.25h9m-9 3.75h9m-9 3.75h6" />
+          </svg>
+        </button>
       }
     >
-      <PlannerExercisesTabs />
-
       {error && (
         <p className="mb-4 text-sm text-red-400 bg-red-950/40 border border-red-800 rounded-lg px-3 py-2">
           {error}
@@ -1036,19 +1387,6 @@ function PlannerPageContent() {
           {!selectedPlanDetail ? (
             <div className="space-y-6 mt-2">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* Create New Plan Card */}
-                <button
-                  onClick={() => setIsCreateModalOpen(true)}
-                  className="flex flex-col items-center justify-center p-6 rounded-xl border-2 border-dashed border-[var(--border)] hover:border-[var(--accent)] hover:bg-[var(--surface)]/30 transition-all group min-h-[160px]"
-                >
-                  <div className="w-12 h-12 rounded-full bg-[var(--surface)] group-hover:bg-[var(--accent)]/10 flex items-center justify-center mb-3 transition-colors">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-6 h-6 text-[var(--muted)] group-hover:text-[var(--accent)]">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                    </svg>
-                  </div>
-                  <span className="font-semibold text-[var(--foreground)]">Új terv létrehozása</span>
-                </button>
-
                 {/* Existing Plans */}
                 {plans.map((plan) => (
                   <div
@@ -1093,6 +1431,19 @@ function PlannerPageContent() {
                     </div>
                   </div>
                 ))}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <button
+                  onClick={() => setIsCreateModalOpen(true)}
+                  className="relative flex flex-col items-center justify-center p-5 rounded-xl border border-[var(--border)] bg-[var(--surface)]/30 hover:bg-[var(--surface)]/60 hover:border-[var(--accent)]/50 transition-all group min-h-[160px]"
+                >
+                  <div className="w-12 h-12 rounded-full bg-[var(--surface)] group-hover:bg-[var(--accent)]/10 flex items-center justify-center mb-3 transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-6 h-6 text-[var(--muted)] group-hover:text-[var(--accent)]">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                    </svg>
+                  </div>
+                  <span className="font-semibold text-[var(--foreground)]">Új edzésterv létrehozása</span>
+                </button>
               </div>
 
               {/* Create Modal */}
@@ -1147,7 +1498,7 @@ function PlannerPageContent() {
           ) : (
             <div>
               <section className="space-y-4">
-                <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)]/30 overflow-hidden">
+                <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)]/30 overflow-visible">
                 <div className="p-3 pb-2">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0 flex-1 flex items-start gap-0.5">
@@ -1194,14 +1545,36 @@ function PlannerPageContent() {
                       </button>
                     </form>
                   ) : null}
-                  <div className="mt-0.5 min-w-0">
-                    <p className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--foreground)] truncate">
-                      {selectedPlanDetail.name}
-                    </p>
                   </div>
                   </div>
-                  </div>
-                  <div className="relative shrink-0 mt-1" ref={planMenuRef}>
+                  <div className="relative shrink-0 mt-1 flex items-center gap-1.5" ref={planMenuRef}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (selectedActiveDay) {
+                          void handleStartWorkoutFromDay(selectedActiveDay);
+                        }
+                      }}
+                      disabled={
+                        saving ||
+                        startingWorkoutDayId !== null ||
+                        !selectedActiveDay ||
+                        selectedActiveDay.exercises.length === 0
+                      }
+                      className="h-9 w-9 inline-flex items-center justify-center rounded-md text-[var(--accent)] hover:text-[var(--accent-strong)] hover:bg-[color:color-mix(in_oklab,var(--accent)_14%,transparent)] transition-colors disabled:opacity-40"
+                      aria-label="Edzés indítása"
+                      title="Edzés indítása"
+                    >
+                      {startingWorkoutDayId === selectedActiveDay?.id ? (
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4 animate-pulse">
+                          <path fillRule="evenodd" d="M4.5 5.653c0-1.426 1.529-2.33 2.779-1.643l11.54 6.348c1.295.712 1.295 2.573 0 3.285L7.28 19.991c-1.25.687-2.779-.217-2.779-1.643V5.653z" clipRule="evenodd" />
+                        </svg>
+                      ) : (
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4">
+                          <path fillRule="evenodd" d="M4.5 5.653c0-1.426 1.529-2.33 2.779-1.643l11.54 6.348c1.295.712 1.295 2.573 0 3.285L7.28 19.991c-1.25.687-2.779-.217-2.779-1.643V5.653z" clipRule="evenodd" />
+                        </svg>
+                      )}
+                    </button>
                     <button
                       type="button"
                       onClick={() => setIsPlanMenuOpen((prev) => !prev)}
@@ -1339,7 +1712,6 @@ function PlannerPageContent() {
                       })}
                   </div>
                 </div>
-                </div>
                 {isAddingDay && (
                   <form onSubmit={handleCreateDay} className="mt-3 flex items-center gap-2 max-w-lg">
                     <input
@@ -1392,7 +1764,7 @@ function PlannerPageContent() {
                 )}
 
                 {/* Aktív nap tartalma */}
-                <div className="pt-4">
+                <div>
                   {(() => {
                     const activeDay = selectedPlanDetail.days.find(d => d.id === activeDayId);
                     if (!activeDay) {
@@ -1431,7 +1803,7 @@ function PlannerPageContent() {
 
                     return (
                       <div className="space-y-4">
-                        <div className="rounded-b-2xl rounded-t-none border-x border-b border-[var(--border)] bg-[var(--surface)]/28 overflow-hidden -mt-px">
+                        <div className="border-t border-[var(--border)]/70 overflow-hidden">
                           {visualItems.length === 0 && addingExerciseDayId !== activeDay.id ? (
                             <p className="app-muted italic text-xs p-4">Nincs gyakorlat ehhez a naphoz.</p>
                           ) : (
@@ -1464,6 +1836,9 @@ function PlannerPageContent() {
                                       )
                                       .join(", ");
                                     const groupExerciseIds = group.map((exercise) => exercise.id);
+                                    const groupLastPerformance = lastPerformanceByExerciseId[representativeExercise.exercise_id];
+                                    const groupPrimaryTarget = formatPrimaryTarget(representativeExercise);
+                                    const groupSecondaryTargets = formatPlannerTargets(representativeExercise);
 
                                     return (
                                       <SwipeRevealRow
@@ -1505,21 +1880,35 @@ function PlannerPageContent() {
                                                     {exerciseNames}
                                                   </p>
                                                   <p className="text-[11px] uppercase tracking-wide text-[var(--accent)] mt-1">Szuperszett</p>
-                                                  <p className="text-[11px] app-muted mt-1">{formatPlannerTargets(representativeExercise)}</p>
+                                                  {groupSecondaryTargets ? (
+                                                    <p className="text-[11px] app-muted mt-1">{groupSecondaryTargets}</p>
+                                                  ) : null}
+                                                  {groupLastPerformance ? (
+                                                    <p className="text-[11px] mt-1 text-emerald-300/90">
+                                                      {formatLastPerformanceBadge(groupLastPerformance)}
+                                                    </p>
+                                                  ) : null}
                                                 </div>
                                               </div>
-                                              <button
-                                                ref={setActivatorNodeRef}
-                                                type="button"
-                                                className="cursor-grab active:cursor-grabbing p-1 mt-0.5 app-muted hover:text-[var(--foreground)] touch-none shrink-0"
-                                                aria-label="Elem mozgatása"
-                                                {...attributes}
-                                                {...listeners}
-                                              >
-                                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4">
-                                                  <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 9h16.5m-16.5 6.75h16.5" />
-                                                </svg>
-                                              </button>
+                                              <div className="flex items-start gap-2 shrink-0">
+                                                {groupPrimaryTarget ? (
+                                                  <span className="px-2.5 py-1 rounded-md text-sm font-bold text-[var(--foreground)] bg-[color:color-mix(in_oklab,var(--surface)_92%,transparent)] border border-[var(--border)] whitespace-nowrap">
+                                                    {groupPrimaryTarget}
+                                                  </span>
+                                                ) : null}
+                                                <button
+                                                  ref={setActivatorNodeRef}
+                                                  type="button"
+                                                  className="cursor-grab active:cursor-grabbing p-1 mt-0.5 app-muted hover:text-[var(--foreground)] touch-none shrink-0"
+                                                  aria-label="Elem mozgatása"
+                                                  {...attributes}
+                                                  {...listeners}
+                                                >
+                                                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 9h16.5m-16.5 6.75h16.5" />
+                                                  </svg>
+                                                </button>
+                                              </div>
                                             </div>
                                           )}
                                         </SortablePlannerItem>
@@ -1531,6 +1920,9 @@ function PlannerPageContent() {
                                   if (!exercise) return null;
                                   const exerciseInfo = allExercises.find((allExercise) => allExercise.id === exercise.exercise_id);
                                   const muscleGroup = muscleGroupsById.get(exerciseInfo?.muscle_group_id || 0);
+                                  const lastPerformance = lastPerformanceByExerciseId[exercise.exercise_id];
+                                  const primaryTarget = formatPrimaryTarget(exercise);
+                                  const secondaryTargets = formatPlannerTargets(exercise);
                                   const isSelected = selectedPlanExerciseIds.includes(exercise.id);
 
                                   return (
@@ -1570,26 +1962,40 @@ function PlannerPageContent() {
                                                 <p className="text-[var(--foreground)] font-semibold text-[15px] leading-5 break-words">
                                                   {exerciseInfo?.name ?? `Gyakorlat #${exercise.exercise_id}`}
                                                   {muscleGroup && (
-                                                    <span className="ml-2 text-[11px] font-normal app-muted opacity-80 align-middle">
+                                                    <span className="ml-2 text-[10px] font-normal app-muted opacity-55 align-middle">
                                                       {muscleGroup}
                                                     </span>
                                                   )}
                                                 </p>
-                                                <p className="text-[11px] app-muted mt-1">{formatPlannerTargets(exercise)}</p>
+                                                {secondaryTargets ? (
+                                                  <p className="text-[11px] app-muted mt-1">{secondaryTargets}</p>
+                                                ) : null}
+                                                {lastPerformance ? (
+                                                  <p className="text-[11px] mt-1 text-emerald-300/90">
+                                                    {formatLastPerformanceBadge(lastPerformance)}
+                                                  </p>
+                                                ) : null}
                                               </div>
                                             </div>
-                                            <button
-                                              ref={setActivatorNodeRef}
-                                              type="button"
-                                              className="cursor-grab active:cursor-grabbing p-1 mt-0.5 app-muted hover:text-[var(--foreground)] touch-none shrink-0"
-                                              aria-label="Elem mozgatása"
-                                              {...attributes}
-                                              {...listeners}
-                                            >
-                                              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4">
-                                                <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 9h16.5m-16.5 6.75h16.5" />
-                                              </svg>
-                                            </button>
+                                            <div className="flex items-start gap-2 shrink-0">
+                                              {primaryTarget ? (
+                                                <span className="px-2.5 py-1 rounded-md text-sm font-bold text-[var(--foreground)] bg-[color:color-mix(in_oklab,var(--surface)_92%,transparent)] border border-[var(--border)] whitespace-nowrap">
+                                                  {primaryTarget}
+                                                </span>
+                                              ) : null}
+                                              <button
+                                                ref={setActivatorNodeRef}
+                                                type="button"
+                                                className="cursor-grab active:cursor-grabbing p-1 mt-0.5 app-muted hover:text-[var(--foreground)] touch-none shrink-0"
+                                                aria-label="Elem mozgatása"
+                                                {...attributes}
+                                                {...listeners}
+                                              >
+                                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4">
+                                                  <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 9h16.5m-16.5 6.75h16.5" />
+                                                </svg>
+                                              </button>
+                                            </div>
                                           </div>
                                         )}
                                       </SortablePlannerItem>
@@ -1666,6 +2072,7 @@ function PlannerPageContent() {
                     );
                   })()}
                 </div>
+                </div>
               </section>
             </div>
           )}
@@ -1680,6 +2087,51 @@ function PlannerPageContent() {
               {allExercises.find((exercise) => exercise.id === editablePlanExercise.exercise_id)?.name ??
                 `Gyakorlat #${editablePlanExercise.exercise_id}`}
             </p>
+            <div className="mb-4">
+              <p className="text-[11px] app-muted uppercase tracking-wide mb-2">Gyors presetek</p>
+              <div className="flex flex-wrap gap-2">
+                {TARGET_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => applyTargetPreset(preset)}
+                    className="px-3 py-1.5 rounded-lg border border-[var(--border)] text-xs font-semibold text-[var(--foreground)] hover:bg-[color:color-mix(in_oklab,var(--foreground)_8%,transparent)] transition-colors"
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {autoProgressSuggestion ? (
+              <div className="mb-4 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-300">
+                    Auto progress javaslat
+                  </p>
+                  <p className="text-[11px] text-emerald-100/75">
+                    Ajánlás erőssége
+                  </p>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${getConfidenceMeta(autoProgressSuggestion.confidence).className}`}
+                  >
+                    {getConfidenceMeta(autoProgressSuggestion.confidence).label}
+                  </span>
+                </div>
+                <div className="mt-2 flex items-center justify-between gap-2">
+                  <p className="text-[11px] text-emerald-100/75">
+                    Alap: {autoProgressSuggestion.basis}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => applyAutoProgressSuggestion(autoProgressSuggestion)}
+                    className="px-2.5 py-1 rounded-md text-[11px] font-semibold border border-emerald-400/40 text-emerald-200 hover:bg-emerald-400/10"
+                  >
+                    Alkalmaz
+                  </button>
+                </div>
+                <p className="text-xs text-emerald-100/85 mt-1">{autoProgressSuggestion.reason}</p>
+              </div>
+            ) : null}
             <div className="grid grid-cols-2 gap-3">
               <input
                 type="number"
@@ -1697,7 +2149,7 @@ function PlannerPageContent() {
                 max={10}
                 value={targetRirInput}
                 onChange={(event) => setTargetRirInput(event.target.value)}
-                placeholder="RIR"
+                placeholder="Tartalék ismétlés (RIR)"
                 className="app-input text-sm"
               />
               <input
@@ -1730,6 +2182,12 @@ function PlannerPageContent() {
               />
             </div>
             <p className="text-[11px] app-muted mt-3">
+              RIR = mennyi ismétlés maradt benned a szett végén (pl. RIR 2 = kb. 2 ismétlés maradt).
+            </p>
+            <p className="text-[11px] app-muted mt-2">
+              Következő lépés: ha jó technikával elérted a reps tartomány tetejét, emelj kicsit. Ha nem éred el a minimumot, tartsd vagy vegyél vissza.
+            </p>
+            <p className="text-[11px] app-muted mt-2">
               Reps tartomány esetén a minimumot és maximumot is töltsd ki.
             </p>
             <div className="flex gap-3 mt-6">
@@ -1811,7 +2269,7 @@ export default function PlannerPage() {
   return (
     <Suspense
       fallback={
-        <AppShell title="Edzéstervező" mobileTitle="Tervek">
+        <AppShell title="Edzéstervező" mobileTitle="Edzéstervek">
           <div className="h-6 w-28 rounded bg-[color:color-mix(in_oklab,var(--surface)_88%,transparent)] animate-pulse" aria-hidden="true" />
         </AppShell>
       }

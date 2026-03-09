@@ -2,7 +2,11 @@
 
 import { usePathname, useRouter } from "next/navigation";
 
-export function PlannerExercisesTabs() {
+interface PlannerExercisesTabsProps {
+  showExercisesTab?: boolean;
+}
+
+export function PlannerExercisesTabs({ showExercisesTab = true }: PlannerExercisesTabsProps) {
   const pathname = usePathname();
   const router = useRouter();
 
@@ -11,7 +15,7 @@ export function PlannerExercisesTabs() {
 
   return (
     <div className="mb-5 border-b border-[var(--border)]">
-      <div className="grid grid-cols-2 w-full">
+      <div className={`grid w-full ${showExercisesTab ? "grid-cols-2" : "grid-cols-1"}`}>
         <button
           type="button"
           onClick={() => router.push("/planner")}
@@ -21,19 +25,21 @@ export function PlannerExercisesTabs() {
               : "text-[var(--foreground)] border-transparent hover:text-[var(--accent-strong)]"
           }`}
         >
-          Tervek
+          Edzéstervek
         </button>
-        <button
-          type="button"
-          onClick={() => router.push("/exercises")}
-          className={`w-full py-3 text-base font-semibold text-center transition-colors border-b-2 ${
-            exercisesActive
-              ? "text-[var(--accent)] border-[var(--accent)]"
-              : "text-[var(--foreground)] border-transparent hover:text-[var(--accent-strong)]"
-          }`}
-        >
-          Gyakorlatok
-        </button>
+        {showExercisesTab ? (
+          <button
+            type="button"
+            onClick={() => router.push("/exercises")}
+            className={`w-full py-3 text-base font-semibold text-center transition-colors border-b-2 ${
+              exercisesActive
+                ? "text-[var(--accent)] border-[var(--accent)]"
+                : "text-[var(--foreground)] border-transparent hover:text-[var(--accent-strong)]"
+            }`}
+          >
+            Gyakorlatok
+          </button>
+        ) : null}
       </div>
     </div>
   );

@@ -123,3 +123,13 @@ class DashboardStats(BaseModel):
     weekly_volume: float
     weekly_pr_count: int
     weekly_workout_count: int
+
+
+class LastPerformanceItem(BaseModel):
+    exercise_id: int
+    set_id: int
+    session_id: int
+    session_date: datetime
+    weight: Optional[float] = None
+    reps: Optional[int] = None
+    rir: Optional[int] = None

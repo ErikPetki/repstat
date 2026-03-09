@@ -714,7 +714,6 @@ export default function ActiveWorkoutPage() {
               </div>
             </div>
         </div>
-
         {currentStep && (
           <div className="px-3 py-2 relative z-[70]">
             <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 min-h-9">

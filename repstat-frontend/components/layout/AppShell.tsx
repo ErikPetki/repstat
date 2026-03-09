@@ -203,6 +203,8 @@ export function AppShell({
       const queryStart = href.indexOf("?");
       setSearchString(queryStart >= 0 ? href.slice(queryStart) : "");
     }
+    const prefetchHref = href.split("?")[0] ?? href;
+    router.prefetch(prefetchHref);
     router.push(href);
   }, [router]);
 
@@ -251,7 +253,7 @@ export function AppShell({
         </button>
       )}
 
-      <div className="app-section-label px-3 pt-5 pb-2 text-center md:text-left text-xs">Tervek</div>
+      <div className="app-section-label px-3 pt-5 pb-2 text-center md:text-left text-xs">Edzéstervek</div>
 
       {plans.map((plan) => {
         const isActive = pathname === "/planner" && plannerQueryId === plan.id.toString();
@@ -267,7 +269,7 @@ export function AppShell({
       })}
 
       <button onClick={() => handleNavClick("/planner")} className={navClasses(pathname === "/planner" && !hasPlannerQueryId)}>
-        Új terv
+        Új edzésterv
       </button>
 
       <div className="app-section-label px-3 pt-5 pb-2 text-center md:text-left text-xs">Egyéb</div>
@@ -307,6 +309,14 @@ export function AppShell({
     if (prev) router.prefetch(prev);
     if (next) router.prefetch(next);
   }, [pathname, router]);
+
+  useEffect(() => {
+    const baseRoutes = ["/dashboard", "/statistics", "/history", "/planner", "/exercises", "/settings"];
+    const routesToWarm = activeWorkoutSessionId !== null
+      ? [...baseRoutes, `/workout/${activeWorkoutSessionId}`]
+      : baseRoutes;
+    routesToWarm.forEach((href) => router.prefetch(href));
+  }, [activeWorkoutSessionId, router]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;

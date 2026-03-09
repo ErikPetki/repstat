@@ -27,6 +27,7 @@ from app.schemas.analytics import (
     HighestVolumeSession,
     LastWorkoutSummary,
     DashboardStats,
+    LastPerformanceItem,
 )
 from app.models.workout import WorkoutSet, WorkoutSession
 from app.models.planner import PlanDay
@@ -217,6 +218,82 @@ def get_top_set_history(
 
     result.sort(key=lambda x: x.date)
     return result
+
+
+@router.get("/last-performance", response_model=List[LastPerformanceItem])
+def get_last_performance(
+    exercise_ids: List[int] = Query(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    unique_exercise_ids = [exercise_id for exercise_id in dict.fromkeys(exercise_ids) if exercise_id > 0]
+    if not unique_exercise_ids:
+        return []
+
+    if len(unique_exercise_ids) > 200:
+        raise HTTPException(status_code=422, detail="Maximum 200 exercise ids are allowed.")
+
+    ranked_sets = (
+        db.query(
+            WorkoutSet.exercise_id.label("exercise_id"),
+            WorkoutSet.id.label("set_id"),
+            WorkoutSet.session_id.label("session_id"),
+            WorkoutSession.session_date.label("session_date"),
+            WorkoutSet.weight.label("weight"),
+            WorkoutSet.reps.label("reps"),
+            WorkoutSet.rir.label("rir"),
+            func.row_number()
+            .over(
+                partition_by=WorkoutSet.exercise_id,
+                order_by=(
+                    WorkoutSession.session_date.desc(),
+                    WorkoutSession.id.desc(),
+                    WorkoutSet.set_index.desc(),
+                    WorkoutSet.id.desc(),
+                ),
+            )
+            .label("rn"),
+        )
+        .join(WorkoutSession, WorkoutSet.session_id == WorkoutSession.id)
+        .filter(
+            WorkoutSession.user_id == current_user.id,
+            WorkoutSet.exercise_id.in_(unique_exercise_ids),
+        )
+        .subquery()
+    )
+
+    latest_rows = (
+        db.query(
+            ranked_sets.c.exercise_id,
+            ranked_sets.c.set_id,
+            ranked_sets.c.session_id,
+            ranked_sets.c.session_date,
+            ranked_sets.c.weight,
+            ranked_sets.c.reps,
+            ranked_sets.c.rir,
+        )
+        .filter(ranked_sets.c.rn == 1)
+        .all()
+    )
+
+    by_exercise_id = {int(row.exercise_id): row for row in latest_rows}
+    ordered_items: List[LastPerformanceItem] = []
+    for exercise_id in unique_exercise_ids:
+        row = by_exercise_id.get(exercise_id)
+        if row is None:
+            continue
+        ordered_items.append(
+            LastPerformanceItem(
+                exercise_id=int(row.exercise_id),
+                set_id=int(row.set_id),
+                session_id=int(row.session_id),
+                session_date=row.session_date,
+                weight=row.weight,
+                reps=row.reps,
+                rir=row.rir,
+            )
+        )
+    return ordered_items
 
 
 @router.get("/sets-per-muscle-group", response_model=List[SetsPerMuscleGroupItem])
