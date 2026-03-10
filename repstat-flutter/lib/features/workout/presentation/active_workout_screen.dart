@@ -1,13 +1,19 @@
 import 'dart:async';
 
 import 'package:drift/drift.dart' show OrderingTerm;
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/database/database_provider.dart';
+import '../../../core/presentation/widgets/empty_state.dart';
+import '../../../core/presentation/widgets/numpad_drawer.dart';
 import '../../../core/sync/sync_service.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/rir_color_helper.dart';
+import '../application/workout_controller.dart';
 import '../data/workout_repository.dart';
+import 'widgets/exercise_history_context.dart';
 
 final activeSessionProvider = StreamProvider.family<WorkoutSession?, int>((ref, id) {
   final db = ref.read(appDatabaseProvider);
@@ -77,32 +83,63 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
     final setsAsync = ref.watch(activeSetsProvider(sessionId));
     final exercisesAsync = ref.watch(exercisesProvider);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Aktiv edzes'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.timer_outlined),
-            onPressed: () => _startRestTimer(const Duration(seconds: 90)),
-            tooltip: 'Piheno (90s)',
-          ),
-          IconButton(
-            icon: const Icon(Icons.check_circle_outline),
-            onPressed: () => _finishWorkout(context),
-            tooltip: 'Edzes befejezese',
-          ),
-        ],
+    return CupertinoPageScaffold(
+      navigationBar: CupertinoNavigationBar(
+        middle: const Text(
+          'Aktív edzés',
+          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+        ),
+        backgroundColor: const Color(0x00000000),
+        border: null,
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CupertinoButton(
+              padding: EdgeInsets.zero,
+              onPressed: () => _startRestTimer(const Duration(seconds: 90)),
+              child: const Icon(
+                CupertinoIcons.timer,
+                color: AppColors.textPrimary,
+                size: 20,
+              ),
+            ),
+            CupertinoButton(
+              padding: EdgeInsets.zero,
+              onPressed: () => _finishWorkout(context),
+              child: const Icon(
+                CupertinoIcons.check_mark_circled,
+                color: AppColors.accent,
+                size: 20,
+              ),
+            ),
+          ],
+        ),
       ),
-      body: sessionAsync.when(
+      child: SafeArea(
+        child: Container(
+          color: AppColors.background,
+          child: sessionAsync.when(
         data: (session) {
           if (session == null) {
-            return const Center(child: Text('Nincs ilyen edzes.'));
+            return const Center(
+              child: EmptyState(
+                icon: CupertinoIcons.exclamationmark_triangle,
+                title: 'Nincs ilyen edzés',
+                subtitle: 'Próbáld újra a plannerből indítani.',
+              ),
+            );
           }
 
           return setsAsync.when(
             data: (sets) {
               if (sets.isEmpty) {
-                return const Center(child: Text('Nincs gyakorlat a sessionben.'));
+                return const Center(
+                  child: EmptyState(
+                    icon: CupertinoIcons.add_circled,
+                    title: 'Nincs gyakorlat',
+                    subtitle: 'Adj hozzá gyakorlatot a folytatáshoz.',
+                  ),
+                );
               }
 
               final exerciseMap = <int, Exercise>{};
@@ -126,6 +163,7 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
                     ),
                   for (final entry in grouped.entries) ...[
                     _ExerciseCard(
+                      exerciseId: entry.key,
                       exerciseName:
                           exerciseMap[entry.key]?.name ?? 'Gyakorlat',
                       sets: entry.value,
@@ -145,31 +183,72 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
                       },
                       onDeleteSet: (set) async {
                         await ref
-                            .read(workoutRepositoryProvider)
+                            .read(workoutControllerProvider.notifier)
                             .deleteSet(set.localId);
+                      },
+                      onUndoDelete: () {
+                        ref
+                            .read(workoutControllerProvider.notifier)
+                            .undoDelete();
                       },
                     ),
                     const SizedBox(height: 12),
                   ],
                   const SizedBox(height: 8),
-                  FilledButton.icon(
+                  CupertinoButton(
                     onPressed: () => _showAddExerciseSheet(
                       context,
                       exercises,
                       sessionId,
                     ),
-                    icon: const Icon(Icons.add),
-                    label: const Text('Uj gyakorlat'),
+                    color: AppColors.accent,
+                    borderRadius: BorderRadius.circular(14),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: const [
+                        Icon(
+                          CupertinoIcons.add,
+                          color: AppColors.textPrimary,
+                          size: 18,
+                        ),
+                        SizedBox(width: 8),
+                        Text(
+                          'Új gyakorlat',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               );
             },
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (_, __) => const Center(child: Text('Hiba a betoltes kozben.')),
+            loading: () =>
+                const Center(child: CupertinoActivityIndicator()),
+            error: (_, __) =>
+                const Center(
+                  child: EmptyState(
+                    icon: CupertinoIcons.exclamationmark_triangle,
+                    title: 'Hiba a betöltés közben',
+                    subtitle: 'Próbáld újra később.',
+                  ),
+                ),
           );
         },
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, __) => const Center(child: Text('Hiba a betoltes kozben.')),
+        loading: () => const Center(child: CupertinoActivityIndicator()),
+        error: (_, __) =>
+            const Center(
+              child: EmptyState(
+                icon: CupertinoIcons.exclamationmark_triangle,
+                title: 'Hiba a betöltés közben',
+                subtitle: 'Próbáld újra később.',
+              ),
+            ),
+      ),
+      ),
       ),
     );
   }
@@ -182,38 +261,77 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
     final rirController =
         TextEditingController(text: set.rir?.toString() ?? '');
 
-    final result = await showDialog<bool>(
+    final result = await showCupertinoDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('Set ${set.setIndex} szerkesztese'),
+      builder: (dialogContext) => CupertinoAlertDialog(
+        title: Text('Set ${set.setIndex} szerkesztése'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(
+            const SizedBox(height: 8),
+            CupertinoTextField(
               controller: weightController,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(labelText: 'Suly (kg)'),
+              readOnly: true,
+              placeholder: 'Súly (kg)',
+              padding: const EdgeInsets.all(12),
+              style: const TextStyle(color: AppColors.textPrimary),
+              placeholderStyle: const TextStyle(color: AppColors.textMuted),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              onTap: () => _openNumpad(
+                dialogContext,
+                weightController,
+                allowDecimal: true,
+              ),
             ),
-            TextField(
+            const SizedBox(height: 8),
+            CupertinoTextField(
               controller: repsController,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Ismetles'),
+              readOnly: true,
+              placeholder: 'Ismétlés',
+              padding: const EdgeInsets.all(12),
+              style: const TextStyle(color: AppColors.textPrimary),
+              placeholderStyle: const TextStyle(color: AppColors.textMuted),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              onTap: () => _openNumpad(
+                dialogContext,
+                repsController,
+                allowDecimal: false,
+              ),
             ),
-            TextField(
+            const SizedBox(height: 8),
+            CupertinoTextField(
               controller: rirController,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'RIR'),
+              readOnly: true,
+              placeholder: 'RIR',
+              padding: const EdgeInsets.all(12),
+              style: const TextStyle(color: AppColors.textPrimary),
+              placeholderStyle: const TextStyle(color: AppColors.textMuted),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              onTap: () => _openNumpad(
+                dialogContext,
+                rirController,
+                allowDecimal: false,
+              ),
             ),
           ],
         ),
         actions: [
-          TextButton(
+          CupertinoDialogAction(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Megse'),
+            child: const Text('Mégse'),
           ),
-          FilledButton(
+          CupertinoDialogAction(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Mentes'),
+            child: const Text('Mentés'),
           ),
         ],
       ),
@@ -234,14 +352,30 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
     _startRestTimer(const Duration(seconds: 90));
   }
 
+  Future<void> _openNumpad(
+    BuildContext context,
+    TextEditingController controller, {
+    required bool allowDecimal,
+  }) async {
+    await showCupertinoModalPopup(
+      context: context,
+      builder: (sheetContext) => NumpadDrawer(
+        initialValue: controller.text,
+        allowDecimal: allowDecimal,
+        onConfirm: (value) {
+          controller.text = value;
+        },
+      ),
+    );
+  }
+
   void _showAddExerciseSheet(
     BuildContext context,
     List<Exercise> exercises,
     int sessionId,
   ) {
-    showModalBottomSheet(
+    showCupertinoModalPopup(
       context: context,
-      isScrollControlled: true,
       builder: (sheetContext) {
         return _ExercisePicker(
           exercises: exercises,
@@ -264,15 +398,15 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
     final sets = await ref.read(activeSetsProvider(widget.sessionId).future);
     final summary = _buildSummary(sets);
 
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showCupertinoDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Edzes befejezese'),
+      builder: (dialogContext) => CupertinoAlertDialog(
+        title: const Text('Edzés befejezése'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Biztosan befejezed az edzest?'),
+            const Text('Biztosan befejezed az edzést?'),
             const SizedBox(height: 12),
             Text('Szett: ${summary.setCount}'),
             Text('Gyakorlat: ${summary.exerciseCount}'),
@@ -280,13 +414,14 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
           ],
         ),
         actions: [
-          TextButton(
+          CupertinoDialogAction(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Megse'),
+            child: const Text('Mégse'),
           ),
-          FilledButton(
+          CupertinoDialogAction(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Befejezes'),
+            isDestructiveAction: true,
+            child: const Text('Befejezés'),
           ),
         ],
       ),
@@ -347,19 +482,16 @@ class _RestBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: Theme.of(context).colorScheme.outline.withOpacity(0.2),
-        ),
       ),
       child: Row(
         children: [
-          const Icon(Icons.timer_outlined),
+          const Icon(CupertinoIcons.timer, color: AppColors.textPrimary),
           const SizedBox(width: 8),
           Text(
             'Piheno: ${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}',
-            style: Theme.of(context).textTheme.bodyMedium,
+            style: const TextStyle(color: AppColors.textPrimary),
           ),
         ],
       ),
@@ -369,93 +501,170 @@ class _RestBanner extends StatelessWidget {
 
 class _ExerciseCard extends StatelessWidget {
   const _ExerciseCard({
+    required this.exerciseId,
     required this.exerciseName,
     required this.sets,
     required this.supersetGroupId,
     required this.onAddSet,
     required this.onEditSet,
     required this.onDeleteSet,
+    required this.onUndoDelete,
   });
 
+  final int exerciseId;
   final String exerciseName;
   final List<WorkoutSet> sets;
   final int? supersetGroupId;
   final VoidCallback onAddSet;
   final void Function(WorkoutSet set) onEditSet;
   final void Function(WorkoutSet set) onDeleteSet;
+  final VoidCallback onUndoDelete;
 
   @override
   Widget build(BuildContext context) {
     final sorted = [...sets]..sort((a, b) => a.setIndex.compareTo(b.setIndex));
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    exerciseName,
-                    style: Theme.of(context).textTheme.titleMedium,
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  exerciseName,
+                  style: const TextStyle(
+                    color: AppColors.textPrimary,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-                if (supersetGroupId != null)
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context)
-                          .colorScheme
-                          .primary
-                          .withOpacity(0.15),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      'Superset ${supersetGroupId!}',
-                      style: Theme.of(context).textTheme.labelSmall,
+              ),
+              if (supersetGroupId != null)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: AppColors.accent.withOpacity(0.15),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    'Superset ${supersetGroupId!}',
+                    style: const TextStyle(
+                      color: AppColors.accent,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            for (final set in sorted)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          for (final set in sorted)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Dismissible(
+                key: ValueKey('set-${set.localId}'),
+                direction: DismissDirection.endToStart,
+                background: Container(
+                  alignment: Alignment.centerRight,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  decoration: BoxDecoration(
+                    color: CupertinoColors.systemRed,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    CupertinoIcons.delete,
+                    color: CupertinoColors.white,
+                  ),
+                ),
+                onDismissed: (_) {
+                  onDeleteSet(set);
+                  if (!context.mounted) return;
+                  _showToast(
+                    context,
+                    'Szett törölve',
+                    actionLabel: 'Visszavonás',
+                    onAction: onUndoDelete,
+                  );
+                },
                 child: Row(
                   children: [
-                    Text('#${set.setIndex}'),
+                    Text(
+                      '#${set.setIndex}',
+                      style: const TextStyle(color: AppColors.textMuted),
+                    ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: Text('${set.weight ?? '-'} kg'),
+                      child: Text(
+                        '${set.weight ?? '-'} kg',
+                        style: const TextStyle(color: AppColors.textPrimary),
+                      ),
                     ),
                     Expanded(
-                      child: Text('${set.reps ?? '-'} ism'),
+                      child: Text(
+                        '${set.reps ?? '-'} ism',
+                        style: const TextStyle(color: AppColors.textPrimary),
+                      ),
                     ),
-                    Text('RIR ${set.rir ?? '-'}'),
-                    IconButton(
-                      icon: const Icon(Icons.edit),
+                    Text(
+                      'RIR ${set.rir ?? '-'}',
+                      style: TextStyle(
+                        color: getRirColor(
+                          set.rir,
+                          brightness: Brightness.dark,
+                        ),
+                      ),
+                    ),
+                    CupertinoButton(
+                      padding: EdgeInsets.zero,
                       onPressed: () => onEditSet(set),
+                      child: const Icon(
+                        CupertinoIcons.pencil,
+                        size: 18,
+                        color: AppColors.textMuted,
+                      ),
                     ),
-                    IconButton(
-                      icon: const Icon(Icons.delete_outline),
+                    CupertinoButton(
+                      padding: EdgeInsets.zero,
                       onPressed: () => onDeleteSet(set),
+                      child: const Icon(
+                        CupertinoIcons.delete_simple,
+                        size: 18,
+                        color: AppColors.textMuted,
+                      ),
                     ),
                   ],
                 ),
               ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: onAddSet,
-                icon: const Icon(Icons.add),
-                label: const Text('Uj set'),
+            ),
+          ExerciseHistoryContext(exerciseId: exerciseId),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: CupertinoButton(
+              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 0),
+              onPressed: onAddSet,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: const [
+                  Icon(CupertinoIcons.add, size: 16, color: AppColors.accent),
+                  SizedBox(width: 6),
+                  Text(
+                    'Új set',
+                    style: TextStyle(
+                      color: AppColors.accent,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -485,41 +694,127 @@ class _ExercisePickerState extends State<_ExercisePicker> {
     }).toList();
 
     return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.only(
-          left: 16,
-          right: 16,
-          top: 16,
-          bottom: 16 + MediaQuery.of(context).viewInsets.bottom,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              decoration: const InputDecoration(
-                hintText: 'Kereses...',
-                prefixIcon: Icon(Icons.search),
+      child: Container(
+        color: AppColors.background,
+        child: Padding(
+          padding: EdgeInsets.only(
+            left: 16,
+            right: 16,
+            top: 16,
+            bottom: 16 + MediaQuery.of(context).viewInsets.bottom,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CupertinoTextField(
+                placeholder: 'Keresés...',
+                padding: const EdgeInsets.all(14),
+                style: const TextStyle(color: AppColors.textPrimary),
+                placeholderStyle: const TextStyle(color: AppColors.textMuted),
+                prefix: const Padding(
+                  padding: EdgeInsets.only(left: 12),
+                  child: Icon(
+                    CupertinoIcons.search,
+                    color: AppColors.textMuted,
+                    size: 18,
+                  ),
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                onChanged: (value) => setState(() => _query = value),
               ),
-              onChanged: (value) => setState(() => _query = value),
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              height: 360,
-              child: ListView.separated(
-                itemCount: filtered.length,
-                separatorBuilder: (_, __) => const Divider(height: 1),
-                itemBuilder: (context, index) {
-                  final exercise = filtered[index];
-                  return ListTile(
-                    title: Text(exercise.name),
-                    onTap: () => widget.onSelected(exercise),
-                  );
-                },
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 360,
+                child: ListView.separated(
+                  itemCount: filtered.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 8),
+                  itemBuilder: (context, index) {
+                    final exercise = filtered[index];
+                    return GestureDetector(
+                      onTap: () => widget.onSelected(exercise),
+                      child: Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Text(
+                          exercise.name,
+                          style: const TextStyle(
+                            color: AppColors.textPrimary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
+}
+
+void _showToast(
+  BuildContext context,
+  String message, {
+  String? actionLabel,
+  VoidCallback? onAction,
+}) {
+  final overlay = Overlay.of(context);
+  if (overlay == null) return;
+  late final OverlayEntry entry;
+  entry = OverlayEntry(
+    builder: (context) => Positioned(
+      left: 16,
+      right: 16,
+      bottom: 24,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: AppColors.surface.withOpacity(0.95),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                message,
+                style: const TextStyle(
+                  color: AppColors.textPrimary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            if (actionLabel != null && onAction != null)
+              CupertinoButton(
+                padding: EdgeInsets.zero,
+                onPressed: () {
+                  onAction();
+                  entry.remove();
+                },
+                child: Text(
+                  actionLabel,
+                  style: const TextStyle(
+                    color: AppColors.accent,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  overlay.insert(entry);
+  Future.delayed(const Duration(seconds: 2)).then((_) {
+    if (entry.mounted) entry.remove();
+  });
 }

@@ -1,8 +1,11 @@
 import 'package:fl_chart/fl_chart.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/constants/statistics_info_texts.dart';
+import '../../../core/theme/app_colors.dart';
 import '../data/stats_repository.dart';
+import 'widgets/info_modal_sheet.dart';
 
 final exercisesProvider = FutureProvider<List<ExerciseSummary>>((ref) async {
   return ref.read(statsRepositoryProvider).fetchExercises();
@@ -64,20 +67,17 @@ class StatisticsScreen extends ConsumerStatefulWidget {
   ConsumerState<StatisticsScreen> createState() => _StatisticsScreenState();
 }
 
-class _StatisticsScreenState extends ConsumerState<StatisticsScreen>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabController;
+class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
+  int _tabIndex = 0;
   int? _selectedExerciseId;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
   }
 
   @override
   void dispose() {
-    _tabController.dispose();
     super.dispose();
   }
 
@@ -85,19 +85,19 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen>
   Widget build(BuildContext context) {
     final exercisesAsync = ref.watch(exercisesProvider);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Statisztika'),
-        bottom: TabBar(
-          controller: _tabController,
-          tabs: const [
-            Tab(text: 'Attekintes'),
-            Tab(text: 'Ero'),
-            Tab(text: 'Volumen'),
-          ],
+    return CupertinoPageScaffold(
+      navigationBar: const CupertinoNavigationBar(
+        middle: Text(
+          'Statisztika',
+          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
         ),
+        backgroundColor: Color(0x00000000),
+        border: null,
       ),
-      body: exercisesAsync.when(
+      child: SafeArea(
+        child: Container(
+          color: AppColors.background,
+          child: exercisesAsync.when(
         data: (exercises) {
           if (exercises.isNotEmpty && _selectedExerciseId == null) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -107,24 +107,62 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen>
             });
           }
 
-          return TabBarView(
-            controller: _tabController,
+          return Column(
             children: [
-              _OverviewTab(),
-              _StrengthTab(
-                exercises: exercises,
-                selectedExerciseId: _selectedExerciseId,
-                onSelect: (value) =>
-                    setState(() => _selectedExerciseId = value),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                child: CupertinoSlidingSegmentedControl<int>(
+                  groupValue: _tabIndex,
+                  backgroundColor: AppColors.surface,
+                  thumbColor: AppColors.accent,
+                  children: const {
+                    0: Padding(
+                      padding:
+                          EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                      child: Text('Áttekintés'),
+                    ),
+                    1: Padding(
+                      padding:
+                          EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                      child: Text('Erő'),
+                    ),
+                    2: Padding(
+                      padding:
+                          EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                      child: Text('Volumen'),
+                    ),
+                  },
+                  onValueChanged: (value) {
+                    if (value == null) return;
+                    setState(() => _tabIndex = value);
+                  },
+                ),
               ),
-              _VolumeTab(),
+              Expanded(
+                child: IndexedStack(
+                  index: _tabIndex,
+                  children: [
+                    _OverviewTab(),
+                    _StrengthTab(
+                      exercises: exercises,
+                      selectedExerciseId: _selectedExerciseId,
+                      onSelect: (value) =>
+                          setState(() => _selectedExerciseId = value),
+                    ),
+                    _VolumeTab(),
+                  ],
+                ),
+              ),
             ],
           );
         },
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () =>
+            const Center(child: CupertinoActivityIndicator()),
         error: (error, __) => Center(
           child: Text('Nem sikerult betolteni.\n$error'),
         ),
+      ),
+      ),
       ),
     );
   }
@@ -190,18 +228,34 @@ class _StrengthTab extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        DropdownButton<int>(
-          value: selectedId,
-          items: [
-            for (final exercise in exercises)
-              DropdownMenuItem(
-                value: exercise.id,
-                child: Text(exercise.name),
-              ),
-          ],
-          onChanged: (value) {
-            if (value != null) onSelect(value);
+        CupertinoButton(
+          onPressed: () async {
+            final picked = await _showExercisePicker(context, exercises, selectedId);
+            if (picked != null) onSelect(picked);
           },
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(14),
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Text(
+                  exercises.firstWhere((e) => e.id == selectedId).name,
+                  style: const TextStyle(
+                    color: AppColors.textPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const Icon(
+                CupertinoIcons.chevron_down,
+                color: AppColors.textMuted,
+                size: 16,
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 16),
         _SectionTitle('1RM trend'),
@@ -218,13 +272,38 @@ class _StrengthTab extends ConsumerWidget {
           error: (error, __) => _ErrorCard(error: error.toString()),
         ),
         const SizedBox(height: 20),
-        _SectionTitle('Top set tortenet'),
+        _SectionTitle('Top set történet'),
         topSetAsync.when(
           data: (items) => _TopSetList(items: items),
           loading: () => const _LoadingCard(),
           error: (error, __) => _ErrorCard(error: error.toString()),
         ),
       ],
+    );
+  }
+
+  Future<int?> _showExercisePicker(
+    BuildContext context,
+    List<ExerciseSummary> exercises,
+    int selectedId,
+  ) async {
+    return showCupertinoModalPopup<int>(
+      context: context,
+      builder: (context) => CupertinoActionSheet(
+        title: const Text('Válassz gyakorlatot'),
+        actions: [
+          for (final exercise in exercises)
+            CupertinoActionSheetAction(
+              onPressed: () => Navigator.of(context).pop(exercise.id),
+              isDefaultAction: exercise.id == selectedId,
+              child: Text(exercise.name),
+            ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Mégse'),
+        ),
+      ),
     );
   }
 }
@@ -274,15 +353,29 @@ class _HighestVolumeCard extends StatelessWidget {
         children: [
           Text(
             _formatDate(session!.date),
-            style: Theme.of(context).textTheme.titleMedium,
+            style: const TextStyle(
+              color: AppColors.textMuted,
+              fontWeight: FontWeight.w600,
+              fontSize: 12,
+            ),
           ),
           const SizedBox(height: 8),
           Text(
             '${session!.volume.toStringAsFixed(0)} kg',
-            style: Theme.of(context).textTheme.headlineSmall,
+            style: const TextStyle(
+              color: AppColors.accent,
+              fontSize: 28,
+              fontWeight: FontWeight.w800,
+            ),
           ),
           const SizedBox(height: 4),
-          Text('${session!.setCount} szett'),
+          Text(
+            '${session!.setCount} szett',
+            style: const TextStyle(
+              color: AppColors.textMuted,
+              fontSize: 12,
+            ),
+          ),
         ],
       ),
     );
@@ -323,11 +416,11 @@ class _TrendChart extends StatelessWidget {
               spots: spots,
               isCurved: true,
               barWidth: 3,
-              color: Theme.of(context).colorScheme.secondary,
+              color: AppColors.accentGreen,
               dotData: const FlDotData(show: false),
               belowBarData: BarAreaData(
                 show: true,
-                color: Theme.of(context).colorScheme.secondary.withOpacity(0.15),
+                color: AppColors.accentGreen.withOpacity(0.15),
               ),
             ),
           ],
@@ -371,7 +464,7 @@ class _OneRmChart extends StatelessWidget {
               spots: spots,
               isCurved: true,
               barWidth: 3,
-              color: Theme.of(context).colorScheme.primary,
+              color: AppColors.accent,
               dotData: const FlDotData(show: false),
             ),
           ],
@@ -414,7 +507,7 @@ class _WeeklyVolumeChart extends StatelessWidget {
               toY: volume,
               width: 14,
               borderRadius: BorderRadius.circular(6),
-              color: Theme.of(context).colorScheme.primary,
+              color: AppColors.accent,
             ),
           ],
         ),
@@ -479,17 +572,14 @@ class _PrList extends StatelessWidget {
       child: Column(
         children: [
           for (var i = 0; i < topItems.length; i++) ...[
-            ListTile(
-              dense: true,
-              title: Text(topItems[i].exerciseName ?? 'Gyakorlat'),
-              subtitle: Text(
-                'Legjobb 1RM: ${topItems[i].bestEstimatedOneRm?.toStringAsFixed(1) ?? '-'}',
-              ),
-              trailing: Text(
-                '${topItems[i].heaviestWeight?.toStringAsFixed(1) ?? '-'} kg',
-              ),
+            _ListRow(
+              title: topItems[i].exerciseName ?? 'Gyakorlat',
+              subtitle:
+                  'Legjobb 1RM: ${topItems[i].bestEstimatedOneRm?.toStringAsFixed(1) ?? '-'}',
+              trailing:
+                  '${topItems[i].heaviestWeight?.toStringAsFixed(1) ?? '-'} kg',
             ),
-            if (i != topItems.length - 1) const Divider(height: 1),
+            if (i != topItems.length - 1) const _DividerLine(),
           ],
         ],
       ),
@@ -513,12 +603,11 @@ class _RepMaxList extends StatelessWidget {
       child: Column(
         children: [
           for (var i = 0; i < sorted.length; i++) ...[
-            ListTile(
-              dense: true,
-              title: Text('${sorted[i].reps} ism'),
-              trailing: Text('${sorted[i].weight.toStringAsFixed(1)} kg'),
+            _ListRow(
+              title: '${sorted[i].reps} ism',
+              trailing: '${sorted[i].weight.toStringAsFixed(1)} kg',
             ),
-            if (i != sorted.length - 1) const Divider(height: 1),
+            if (i != sorted.length - 1) const _DividerLine(),
           ],
         ],
       ),
@@ -541,15 +630,13 @@ class _TopSetList extends StatelessWidget {
       child: Column(
         children: [
           for (var i = 0; i < items.length; i++) ...[
-            ListTile(
-              dense: true,
-              title: Text(_formatDate(items[i].date)),
-              subtitle: Text('RIR ${items[i].rir ?? '-'}'),
-              trailing: Text(
-                '${items[i].weight.toStringAsFixed(1)} kg x ${items[i].reps}',
-              ),
+            _ListRow(
+              title: _formatDate(items[i].date),
+              subtitle: 'RIR ${items[i].rir ?? '-'}',
+              trailing:
+                  '${items[i].weight.toStringAsFixed(1)} kg x ${items[i].reps}',
             ),
-            if (i != items.length - 1) const Divider(height: 1),
+            if (i != items.length - 1) const _DividerLine(),
           ],
         ],
       ),
@@ -572,15 +659,13 @@ class _SetsPerMuscleList extends StatelessWidget {
       child: Column(
         children: [
           for (var i = 0; i < items.length; i++) ...[
-            ListTile(
-              dense: true,
-              title: Text(items[i].muscleGroup),
-              subtitle: Text(
-                'Strength ${items[i].strengthSetCount} • Isolation ${items[i].isolationSetCount}',
-              ),
-              trailing: Text('${items[i].setCount} szett'),
+            _ListRow(
+              title: items[i].muscleGroup,
+              subtitle:
+                  'Strength ${items[i].strengthSetCount} • Isolation ${items[i].isolationSetCount}',
+              trailing: '${items[i].setCount} szett',
             ),
-            if (i != items.length - 1) const Divider(height: 1),
+            if (i != items.length - 1) const _DividerLine(),
           ],
         ],
       ),
@@ -595,11 +680,37 @@ class _SectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final description = statisticsInfoTexts[title];
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: Text(
-        title,
-        style: Theme.of(context).textTheme.titleMedium,
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              style: const TextStyle(
+                color: AppColors.textMuted,
+                fontWeight: FontWeight.w600,
+                fontSize: 13,
+                letterSpacing: 0.2,
+              ),
+            ),
+          ),
+          if (description != null)
+            CupertinoButton(
+              padding: EdgeInsets.zero,
+              child: const Icon(
+                CupertinoIcons.info,
+                color: AppColors.textMuted,
+                size: 18,
+              ),
+              onPressed: () => InfoModalSheet.show(
+                context,
+                title: title,
+                description: description,
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -615,13 +726,10 @@ class _ChartCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       height: height,
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: Theme.of(context).colorScheme.outline.withOpacity(0.2),
-        ),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(18),
       ),
       child: child,
     );
@@ -635,7 +743,7 @@ class _LoadingCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return const _ChartCard(
       height: 220,
-      child: Center(child: CircularProgressIndicator()),
+      child: Center(child: CupertinoActivityIndicator()),
     );
   }
 }
@@ -653,6 +761,10 @@ class _EmptyCard extends StatelessWidget {
         child: Text(
           message,
           textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: AppColors.textMuted,
+            fontSize: 12,
+          ),
         ),
       ),
     );
@@ -672,9 +784,81 @@ class _ErrorCard extends StatelessWidget {
         child: Text(
           error,
           textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.redAccent),
+          style: const TextStyle(
+            color: CupertinoColors.systemRed,
+            fontSize: 12,
+          ),
         ),
       ),
+    );
+  }
+}
+
+class _ListRow extends StatelessWidget {
+  const _ListRow({
+    required this.title,
+    this.subtitle,
+    this.trailing,
+  });
+
+  final String title;
+  final String? subtitle;
+  final String? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    color: AppColors.textPrimary,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 14,
+                  ),
+                ),
+                if (subtitle != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle!,
+                    style: const TextStyle(
+                      color: AppColors.textMuted,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (trailing != null)
+            Text(
+              trailing!,
+              style: const TextStyle(
+                color: AppColors.accent,
+                fontWeight: FontWeight.w700,
+                fontSize: 14,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DividerLine extends StatelessWidget {
+  const _DividerLine();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 0.5,
+      color: AppColors.textMuted.withOpacity(0.25),
     );
   }
 }
@@ -698,7 +882,10 @@ FlTitlesData _chartTitles(List<DateTime> dates) {
             padding: const EdgeInsets.only(top: 6),
             child: Text(
               '${date.month}/${date.day}',
-              style: const TextStyle(fontSize: 10),
+              style: const TextStyle(
+                fontSize: 10,
+                color: AppColors.textMuted,
+              ),
             ),
           );
         },

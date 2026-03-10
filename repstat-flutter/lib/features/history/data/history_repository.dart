@@ -4,6 +4,8 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_config.dart';
+import '../../../core/database/app_database.dart';
+import '../../../core/database/database_provider.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/seed/seed_loader.dart';
 
@@ -85,9 +87,10 @@ class WorkoutSessionDetail {
 }
 
 class HistoryRepository {
-  HistoryRepository(this._dio) : _seedLoader = SeedLoader();
+  HistoryRepository(this._dio, this._db) : _seedLoader = SeedLoader();
 
   final Dio _dio;
+  final AppDatabase _db;
   final SeedLoader _seedLoader;
   static Future<_DemoHistoryData>? _demoCache;
 
@@ -215,17 +218,75 @@ class HistoryRepository {
     return _DemoHistoryData(sessions: sessions, details: details);
   }
 
-  Future<void> deleteSession(int sessionId) async {
+  Future<void> deleteSession(
+    int sessionId, {
+    DateTime? sessionDate,
+    String? planName,
+    String? dayName,
+  }) async {
     try {
       await _dio.delete('/workouts/sessions/$sessionId');
-    } on DioException {
-      if (!AppConfig.showDevLogin) rethrow;
+    } on DioException catch (error) {
+      if (error.response?.statusCode != 404 && !AppConfig.showDevLogin) {
+        rethrow;
+      }
     }
+
+    final localSession = await (_db.select(_db.workoutSessions)
+          ..where((tbl) => tbl.serverId.equals(sessionId)))
+        .getSingleOrNull();
+    if (localSession != null) {
+      await _deleteLocalSession(localSession.localId);
+      return;
+    }
+
+    final fallbackLocal = await (_db.select(_db.workoutSessions)
+          ..where((tbl) => tbl.localId.equals(sessionId)))
+        .getSingleOrNull();
+    if (fallbackLocal != null) {
+      await _deleteLocalSession(fallbackLocal.localId);
+      return;
+    }
+
+    if (sessionDate != null) {
+      final dayStart =
+          DateTime(sessionDate.year, sessionDate.month, sessionDate.day);
+      final dayEnd = dayStart.add(const Duration(days: 1));
+
+      final candidates = await (_db.select(_db.workoutSessions)
+            ..where((tbl) => tbl.serverId.isNull()))
+          .get();
+
+      for (final candidate in candidates) {
+        if (candidate.sessionDate.isBefore(dayStart) ||
+            !candidate.sessionDate.isBefore(dayEnd)) {
+          continue;
+        }
+        final planMatches =
+            planName == null || planName == candidate.planName;
+        final dayMatches = dayName == null || dayName == candidate.dayName;
+        if (planMatches && dayMatches) {
+          await _deleteLocalSession(candidate.localId);
+          break;
+        }
+      }
+    }
+  }
+
+  Future<void> _deleteLocalSession(int localId) async {
+    await _db.transaction(() async {
+      await (_db.delete(_db.workoutSets)
+            ..where((tbl) => tbl.sessionLocalId.equals(localId)))
+          .go();
+      await (_db.delete(_db.workoutSessions)
+            ..where((tbl) => tbl.localId.equals(localId)))
+          .go();
+    });
   }
 }
 
 final historyRepositoryProvider = Provider<HistoryRepository>((ref) {
-  return HistoryRepository(ref.read(dioProvider));
+  return HistoryRepository(ref.read(dioProvider), ref.read(appDatabaseProvider));
 });
 
 class _DemoHistoryData {

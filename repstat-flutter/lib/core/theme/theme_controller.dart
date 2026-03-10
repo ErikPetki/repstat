@@ -16,18 +16,26 @@ class ThemeController extends Notifier<ThemeMode> {
   }
 
   Future<void> _loadSavedTheme() async {
-    final prefs = await SharedPreferences.getInstance();
-    final value = prefs.getString('theme_mode');
-    if (value == null) return;
-    final mode = _parseMode(value);
-    if (mode != null) {
-      state = mode;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final value = prefs.getString('theme_mode');
+      if (value == null) return;
+      final mode = _parseMode(value);
+      if (mode != null) {
+        state = mode;
+      }
+    } catch (_) {
+      // SharedPreferences plugin might not be ready after hot restart.
     }
   }
 
   Future<void> _persistTheme(ThemeMode mode) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('theme_mode', _serializeMode(mode));
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('theme_mode', _serializeMode(mode));
+    } catch (_) {
+      // Ignore if plugin channel is not ready yet.
+    }
   }
 
   ThemeMode? _parseMode(String value) {

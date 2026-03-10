@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/router/app_router.dart';
 import 'core/sync/sync_coordinator.dart';
@@ -23,14 +24,21 @@ class _RepStatAppState extends ConsumerState<RepStatApp> {
   @override
   Widget build(BuildContext context) {
     final router = ref.watch(appRouterProvider);
-    final themeMode = ref.watch(themeControllerProvider);
+    ref.watch(themeControllerProvider);
 
-    return MaterialApp.router(
+    return CupertinoApp.router(
       title: 'RepStat',
       routerConfig: router,
-      theme: buildLightTheme(),
-      darkTheme: buildDarkTheme(),
-      themeMode: themeMode,
+      theme: buildCupertinoTheme(),
+      localizationsDelegates: const [
+        GlobalCupertinoLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ],
+      supportedLocales: const [
+        Locale('en'),
+        Locale('hu'),
+      ],
     );
   }
 }

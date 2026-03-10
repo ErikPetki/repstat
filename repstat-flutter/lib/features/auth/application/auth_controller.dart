@@ -72,13 +72,7 @@ class AuthController extends Notifier<AuthState> {
             email: email,
             password: password,
           );
-      await ref.read(authRepositoryProvider).login(
-            email: email,
-            password: password,
-          );
-      await ref.read(syncServiceProvider).syncInitialData();
-      await ref.read(syncServiceProvider).processQueue();
-      state = const AuthState.authenticated();
+      state = const AuthState.unauthenticated();
     } on DioException catch (error) {
       state = AuthState.unauthenticated(
         errorMessage: error.message ?? 'Registration failed',

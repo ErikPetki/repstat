@@ -1,8 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/network/api_config.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/theme_controller.dart';
 import '../../auth/application/auth_controller.dart';
 
@@ -13,176 +15,195 @@ class SettingsScreen extends ConsumerStatefulWidget {
   ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
 }
 
-class _SettingsScreenState extends ConsumerState<SettingsScreen>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabController;
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  int _tabIndex = 0;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
-  }
-
-  @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final themeMode = ref.watch(themeControllerProvider);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Beallitasok'),
-        bottom: TabBar(
-          controller: _tabController,
-          tabs: const [
-            Tab(text: 'Fiok'),
-            Tab(text: 'Megjelenes'),
-            Tab(text: 'Edzes'),
-            Tab(text: 'Info'),
-          ],
+    return CupertinoPageScaffold(
+      navigationBar: const CupertinoNavigationBar(
+        middle: Text(
+          'Beállítások',
+          style: TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w700,
+          ),
         ),
+        backgroundColor: Color(0x00000000),
+        border: null,
       ),
-      body: TabBarView(
-        controller: _tabController,
-        children: [
-          ListView(
-            padding: const EdgeInsets.all(16),
+      child: SafeArea(
+        child: Container(
+          color: AppColors.background,
+          child: Column(
             children: [
-              _SectionTitle(title: 'Fiók'),
-              Card(
-                child: Column(
-                  children: [
-                    ListTile(
-                      leading: const Icon(Icons.email_outlined),
-                      title: const Text('Bejelentkezés módja'),
-                      subtitle: Text(
-                        AppConfig.showDevLogin
-                            ? 'Dev login aktív'
-                            : 'Normál login',
-                      ),
-                    ),
-                    const Divider(height: 1),
-                    ListTile(
-                      leading: const Icon(Icons.logout),
-                      title: const Text('Kijelentkezés'),
-                      subtitle: const Text('Biztonságos kilépés az alkalmazásból'),
-                      onTap: () => _confirmLogout(context, ref),
-                    ),
-                  ],
-                ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: CupertinoSlidingSegmentedControl<int>(
+                groupValue: _tabIndex,
+                backgroundColor: AppColors.surface,
+                thumbColor: AppColors.accent,
+                children: const {
+                  0: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    child: Text('Fiók'),
+                  ),
+                  1: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    child: Text('Megjelenés'),
+                  ),
+                  2: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    child: Text('Edzés'),
+                  ),
+                  3: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    child: Text('Info'),
+                  ),
+                },
+                onValueChanged: (value) {
+                  if (value == null) return;
+                  setState(() => _tabIndex = value);
+                },
               ),
-            ],
-          ),
-          ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              _SectionTitle(title: 'Téma'),
-              Card(
-                child: Column(
-                  children: [
-                    RadioListTile<ThemeMode>(
-                      value: ThemeMode.dark,
-                      groupValue: themeMode,
-                      onChanged: (value) {
-                        if (value != null) {
-                          ref
-                              .read(themeControllerProvider.notifier)
-                              .setTheme(value);
-                        }
-                      },
-                      title: const Text('Sötét'),
-                    ),
-                    RadioListTile<ThemeMode>(
-                      value: ThemeMode.light,
-                      groupValue: themeMode,
-                      onChanged: (value) {
-                        if (value != null) {
-                          ref
-                              .read(themeControllerProvider.notifier)
-                              .setTheme(value);
-                        }
-                      },
-                      title: const Text('Világos'),
-                    ),
-                    RadioListTile<ThemeMode>(
-                      value: ThemeMode.system,
-                      groupValue: themeMode,
-                      onChanged: (value) {
-                        if (value != null) {
-                          ref
-                              .read(themeControllerProvider.notifier)
-                              .setTheme(value);
-                        }
-                      },
-                      title: const Text('Rendszer'),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              _SectionTitle(title: 'Edzés beállítások'),
-              Card(
-                child: ListTile(
-                  leading: const Icon(Icons.timer_outlined),
-                  title: const Text('Alap pihenőidő'),
-                  subtitle: const Text('Jelenleg 90 mp fix.'),
-                ),
-              ),
-            ],
-          ),
-          ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              _SectionTitle(title: 'Fejlesztői infó'),
-              Card(
-                child: Column(
-                  children: [
-                    ListTile(
-                      leading: const Icon(Icons.info_outline),
-                      title: const Text('API base URL'),
-                      subtitle: Text(ApiConfig.resolveBaseUrl()),
-                    ),
-                    if (AppConfig.showDevLogin) ...[
-                      const Divider(height: 1),
-                      ListTile(
-                        leading: const Icon(Icons.bolt_outlined),
-                        title: const Text('Dev login'),
-                        subtitle: Text(
-                          '${AppConfig.devLoginEmail} / ${AppConfig.devLoginPassword}',
+            ),
+            Expanded(
+              child: IndexedStack(
+                index: _tabIndex,
+                children: [
+                  ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      const _SectionTitle(title: 'Fiók'),
+                      _CardShell(
+                        child: Column(
+                          children: [
+                            _SettingsRow(
+                              icon: CupertinoIcons.mail,
+                              title: 'Bejelentkezés módja',
+                              subtitle: AppConfig.showDevLogin
+                                  ? 'Dev login aktív'
+                                  : 'Normál login',
+                            ),
+                            const _DividerLine(),
+                            _SettingsRow(
+                              icon: CupertinoIcons.square_arrow_right,
+                              title: 'Kijelentkezés',
+                              subtitle: 'Biztonságos kilépés az alkalmazásból',
+                              onTap: () => _confirmLogout(context, ref),
+                            ),
+                          ],
                         ),
                       ),
                     ],
-                  ],
-                ),
+                  ),
+                  ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      const _SectionTitle(title: 'Téma'),
+                      _CardShell(
+                        child: CupertinoSlidingSegmentedControl<ThemeMode>(
+                          groupValue: themeMode,
+                          backgroundColor: AppColors.background,
+                          thumbColor: AppColors.accent,
+                          children: const {
+                            ThemeMode.dark: Padding(
+                              padding: EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 6),
+                              child: Text('Sötét'),
+                            ),
+                            ThemeMode.light: Padding(
+                              padding: EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 6),
+                              child: Text('Világos'),
+                            ),
+                            ThemeMode.system: Padding(
+                              padding: EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 6),
+                              child: Text('Rendszer'),
+                            ),
+                          },
+                          onValueChanged: (value) {
+                            if (value != null) {
+                              ref
+                                  .read(themeControllerProvider.notifier)
+                                  .setTheme(value);
+                            }
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: const [
+                      _SectionTitle(title: 'Edzés beállítások'),
+                      _CardShell(
+                        child: _SettingsRow(
+                          icon: CupertinoIcons.timer,
+                          title: 'Alap pihenőidő',
+                          subtitle: 'Jelenleg 90 mp fix.',
+                        ),
+                      ),
+                    ],
+                  ),
+                  ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      const _SectionTitle(title: 'Fejlesztői infó'),
+                      _CardShell(
+                        child: Column(
+                          children: [
+                            _SettingsRow(
+                              icon: CupertinoIcons.info,
+                              title: 'API base URL',
+                              subtitle: ApiConfig.resolveBaseUrl(),
+                            ),
+                            if (AppConfig.showDevLogin) ...[
+                              const _DividerLine(),
+                              _SettingsRow(
+                                icon: CupertinoIcons.bolt,
+                                title: 'Dev login',
+                                subtitle:
+                                    '${AppConfig.devLoginEmail} / ${AppConfig.devLoginPassword}',
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-            ],
+            ),
+          ],
           ),
-        ],
+        ),
       ),
     );
   }
 
   Future<void> _confirmLogout(BuildContext context, WidgetRef ref) async {
-    final result = await showDialog<bool>(
+    final result = await showCupertinoDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      builder: (dialogContext) => CupertinoAlertDialog(
         title: const Text('Kijelentkezés'),
         content: const Text('Biztosan ki szeretnél jelentkezni?'),
         actions: [
-          TextButton(
+          CupertinoDialogAction(
             onPressed: () => Navigator.of(dialogContext).pop(false),
             child: const Text('Mégse'),
           ),
-          FilledButton(
+          CupertinoDialogAction(
             onPressed: () => Navigator.of(dialogContext).pop(true),
+            isDestructiveAction: true,
             child: const Text('Kijelentkezés'),
           ),
         ],
@@ -206,8 +227,98 @@ class _SectionTitle extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 8),
       child: Text(
         title,
-        style: Theme.of(context).textTheme.titleMedium,
+        style: const TextStyle(
+          color: AppColors.textMuted,
+          fontWeight: FontWeight.w600,
+        ),
       ),
+    );
+  }
+}
+
+class _CardShell extends StatelessWidget {
+  const _CardShell({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: child,
+    );
+  }
+}
+
+class _SettingsRow extends StatelessWidget {
+  const _SettingsRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(
+          children: [
+            Icon(icon, color: AppColors.accent, size: 18),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      color: AppColors.textPrimary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(color: AppColors.textMuted),
+                  ),
+                ],
+              ),
+            ),
+            if (onTap != null)
+              const Icon(
+                CupertinoIcons.chevron_right,
+                size: 16,
+                color: AppColors.textMuted,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DividerLine extends StatelessWidget {
+  const _DividerLine();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 0.5,
+      margin: const EdgeInsets.symmetric(vertical: 8),
+      color: AppColors.textMuted.withOpacity(0.25),
     );
   }
 }

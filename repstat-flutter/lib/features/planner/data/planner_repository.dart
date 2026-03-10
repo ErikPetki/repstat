@@ -61,17 +61,29 @@ class PlanExercise {
     required this.id,
     required this.exerciseId,
     required this.orderIndex,
+    this.targetSets,
+    this.targetReps,
+    this.targetRir,
+    this.targetRestSeconds,
   });
 
   final int id;
   final int exerciseId;
   final int orderIndex;
+  final int? targetSets;
+  final int? targetReps;
+  final int? targetRir;
+  final int? targetRestSeconds;
 
   factory PlanExercise.fromJson(Map<String, dynamic> json) {
     return PlanExercise(
       id: json['id'] as int,
       exerciseId: json['exercise_id'] as int,
       orderIndex: json['order_index'] as int,
+      targetSets: json['target_sets'] as int?,
+      targetReps: json['target_reps'] as int?,
+      targetRir: json['target_rir'] as int?,
+      targetRestSeconds: json['target_rest_seconds'] as int?,
     );
   }
 }
@@ -173,6 +185,124 @@ class PlannerRepository {
         return _fallbackDetail(planId);
       }
     }
+  }
+
+  Future<WorkoutPlan> createPlan(String name) async {
+    final response = await _dio.post(
+      '/planner/plans',
+      data: {
+        'name': name,
+      },
+    );
+    return WorkoutPlan.fromJson(response.data as Map<String, dynamic>);
+  }
+
+  Future<WorkoutPlan> renamePlan(int planId, String name) async {
+    final response = await _dio.put(
+      '/planner/plans/$planId',
+      data: {
+        'name': name,
+      },
+    );
+    return WorkoutPlan.fromJson(response.data as Map<String, dynamic>);
+  }
+
+  Future<void> deletePlan(int planId) async {
+    await _dio.delete('/planner/plans/$planId');
+  }
+
+  Future<PlanDay> addDay(int planId, String name, {int orderIndex = 0}) async {
+    final response = await _dio.post(
+      '/planner/plans/$planId/days',
+      data: {
+        'name': name,
+        'order_index': orderIndex,
+      },
+    );
+    return PlanDay.fromJson(response.data as Map<String, dynamic>);
+  }
+
+  Future<void> deleteDay(int dayId) async {
+    await _dio.delete('/planner/days/$dayId');
+  }
+
+  Future<PlanDay> updateDay(int dayId, {String? name, int? orderIndex}) async {
+    final response = await _dio.put(
+      '/planner/days/$dayId',
+      data: {
+        if (name != null) 'name': name,
+        if (orderIndex != null) 'order_index': orderIndex,
+      },
+    );
+    return PlanDay.fromJson(response.data as Map<String, dynamic>);
+  }
+
+  Future<PlanDay> duplicateDay(int dayId) async {
+    final response = await _dio.post('/planner/days/$dayId/duplicate');
+    return PlanDay.fromJson(response.data as Map<String, dynamic>);
+  }
+
+  Future<void> reorderDayExercises(
+    int dayId,
+    List<int> exerciseIds,
+  ) async {
+    await _dio.post(
+      '/planner/days/$dayId/exercises/reorder',
+      data: {
+        'exercise_ids': exerciseIds,
+      },
+    );
+  }
+
+  Future<PlanExercise> addDayExercise(
+    int dayId, {
+    required int exerciseId,
+    int? orderIndex,
+  }) async {
+    final response = await _dio.post(
+      '/planner/days/$dayId/exercises',
+      data: {
+        'exercise_id': exerciseId,
+        if (orderIndex != null) 'order_index': orderIndex,
+      },
+    );
+    return PlanExercise.fromJson(response.data as Map<String, dynamic>);
+  }
+
+  Future<void> deletePlanExercise(int planExerciseId) async {
+    await _dio.delete('/planner/exercises/$planExerciseId');
+  }
+
+  Future<PlanExercise> updatePlanExerciseParams(
+    int planExerciseId, {
+    int? targetSets,
+    int? targetReps,
+    int? targetRir,
+    int? targetRestSeconds,
+  }) async {
+    final response = await _dio.put(
+      '/planner/exercises/$planExerciseId',
+      data: {
+        'target_sets': targetSets,
+        'target_reps': targetReps,
+        'target_rir': targetRir,
+        'target_rest_seconds': targetRestSeconds,
+      },
+    );
+    return PlanExercise.fromJson(response.data as Map<String, dynamic>);
+  }
+
+  Future<PlanExercise> replacePlanExercise(
+    int planExerciseId, {
+    required int exerciseId,
+  }) async {
+    final response = await _dio.put(
+      '/planner/exercises/$planExerciseId',
+      data: {
+        'exercise_id': exerciseId,
+      },
+    );
+    return PlanExercise.fromJson(response.data as Map<String, dynamic>);
   }
 }
 

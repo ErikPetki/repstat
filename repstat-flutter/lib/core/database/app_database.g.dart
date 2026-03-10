@@ -1021,6 +1021,947 @@ class WorkoutBlockExercisesCompanion
   }
 }
 
+class $LocalWorkoutPlansTable extends LocalWorkoutPlans
+    with TableInfo<$LocalWorkoutPlansTable, LocalWorkoutPlan> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LocalWorkoutPlansTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _localIdMeta = const VerificationMeta(
+    'localId',
+  );
+  @override
+  late final GeneratedColumn<int> localId = GeneratedColumn<int>(
+    'local_id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _serverIdMeta = const VerificationMeta(
+    'serverId',
+  );
+  @override
+  late final GeneratedColumn<int> serverId = GeneratedColumn<int>(
+    'server_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _descriptionMeta = const VerificationMeta(
+    'description',
+  );
+  @override
+  late final GeneratedColumn<String> description = GeneratedColumn<String>(
+    'description',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _isActiveMeta = const VerificationMeta(
+    'isActive',
+  );
+  @override
+  late final GeneratedColumn<bool> isActive = GeneratedColumn<bool>(
+    'is_active',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_active" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  static const VerificationMeta _pendingSyncMeta = const VerificationMeta(
+    'pendingSync',
+  );
+  @override
+  late final GeneratedColumn<bool> pendingSync = GeneratedColumn<bool>(
+    'pending_sync',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("pending_sync" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    localId,
+    serverId,
+    name,
+    description,
+    isActive,
+    pendingSync,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'local_workout_plans';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LocalWorkoutPlan> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('local_id')) {
+      context.handle(
+        _localIdMeta,
+        localId.isAcceptableOrUnknown(data['local_id']!, _localIdMeta),
+      );
+    }
+    if (data.containsKey('server_id')) {
+      context.handle(
+        _serverIdMeta,
+        serverId.isAcceptableOrUnknown(data['server_id']!, _serverIdMeta),
+      );
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('description')) {
+      context.handle(
+        _descriptionMeta,
+        description.isAcceptableOrUnknown(
+          data['description']!,
+          _descriptionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('is_active')) {
+      context.handle(
+        _isActiveMeta,
+        isActive.isAcceptableOrUnknown(data['is_active']!, _isActiveMeta),
+      );
+    }
+    if (data.containsKey('pending_sync')) {
+      context.handle(
+        _pendingSyncMeta,
+        pendingSync.isAcceptableOrUnknown(
+          data['pending_sync']!,
+          _pendingSyncMeta,
+        ),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {localId};
+  @override
+  LocalWorkoutPlan map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocalWorkoutPlan(
+      localId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}local_id'],
+      )!,
+      serverId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}server_id'],
+      ),
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      description: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}description'],
+      ),
+      isActive: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_active'],
+      )!,
+      pendingSync: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}pending_sync'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $LocalWorkoutPlansTable createAlias(String alias) {
+    return $LocalWorkoutPlansTable(attachedDatabase, alias);
+  }
+}
+
+class LocalWorkoutPlan extends DataClass
+    implements Insertable<LocalWorkoutPlan> {
+  final int localId;
+  final int? serverId;
+  final String name;
+  final String? description;
+  final bool isActive;
+  final bool pendingSync;
+  final DateTime updatedAt;
+  const LocalWorkoutPlan({
+    required this.localId,
+    this.serverId,
+    required this.name,
+    this.description,
+    required this.isActive,
+    required this.pendingSync,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['local_id'] = Variable<int>(localId);
+    if (!nullToAbsent || serverId != null) {
+      map['server_id'] = Variable<int>(serverId);
+    }
+    map['name'] = Variable<String>(name);
+    if (!nullToAbsent || description != null) {
+      map['description'] = Variable<String>(description);
+    }
+    map['is_active'] = Variable<bool>(isActive);
+    map['pending_sync'] = Variable<bool>(pendingSync);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  LocalWorkoutPlansCompanion toCompanion(bool nullToAbsent) {
+    return LocalWorkoutPlansCompanion(
+      localId: Value(localId),
+      serverId: serverId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(serverId),
+      name: Value(name),
+      description: description == null && nullToAbsent
+          ? const Value.absent()
+          : Value(description),
+      isActive: Value(isActive),
+      pendingSync: Value(pendingSync),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory LocalWorkoutPlan.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocalWorkoutPlan(
+      localId: serializer.fromJson<int>(json['localId']),
+      serverId: serializer.fromJson<int?>(json['serverId']),
+      name: serializer.fromJson<String>(json['name']),
+      description: serializer.fromJson<String?>(json['description']),
+      isActive: serializer.fromJson<bool>(json['isActive']),
+      pendingSync: serializer.fromJson<bool>(json['pendingSync']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'localId': serializer.toJson<int>(localId),
+      'serverId': serializer.toJson<int?>(serverId),
+      'name': serializer.toJson<String>(name),
+      'description': serializer.toJson<String?>(description),
+      'isActive': serializer.toJson<bool>(isActive),
+      'pendingSync': serializer.toJson<bool>(pendingSync),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  LocalWorkoutPlan copyWith({
+    int? localId,
+    Value<int?> serverId = const Value.absent(),
+    String? name,
+    Value<String?> description = const Value.absent(),
+    bool? isActive,
+    bool? pendingSync,
+    DateTime? updatedAt,
+  }) => LocalWorkoutPlan(
+    localId: localId ?? this.localId,
+    serverId: serverId.present ? serverId.value : this.serverId,
+    name: name ?? this.name,
+    description: description.present ? description.value : this.description,
+    isActive: isActive ?? this.isActive,
+    pendingSync: pendingSync ?? this.pendingSync,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  LocalWorkoutPlan copyWithCompanion(LocalWorkoutPlansCompanion data) {
+    return LocalWorkoutPlan(
+      localId: data.localId.present ? data.localId.value : this.localId,
+      serverId: data.serverId.present ? data.serverId.value : this.serverId,
+      name: data.name.present ? data.name.value : this.name,
+      description: data.description.present
+          ? data.description.value
+          : this.description,
+      isActive: data.isActive.present ? data.isActive.value : this.isActive,
+      pendingSync: data.pendingSync.present
+          ? data.pendingSync.value
+          : this.pendingSync,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalWorkoutPlan(')
+          ..write('localId: $localId, ')
+          ..write('serverId: $serverId, ')
+          ..write('name: $name, ')
+          ..write('description: $description, ')
+          ..write('isActive: $isActive, ')
+          ..write('pendingSync: $pendingSync, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    localId,
+    serverId,
+    name,
+    description,
+    isActive,
+    pendingSync,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocalWorkoutPlan &&
+          other.localId == this.localId &&
+          other.serverId == this.serverId &&
+          other.name == this.name &&
+          other.description == this.description &&
+          other.isActive == this.isActive &&
+          other.pendingSync == this.pendingSync &&
+          other.updatedAt == this.updatedAt);
+}
+
+class LocalWorkoutPlansCompanion extends UpdateCompanion<LocalWorkoutPlan> {
+  final Value<int> localId;
+  final Value<int?> serverId;
+  final Value<String> name;
+  final Value<String?> description;
+  final Value<bool> isActive;
+  final Value<bool> pendingSync;
+  final Value<DateTime> updatedAt;
+  const LocalWorkoutPlansCompanion({
+    this.localId = const Value.absent(),
+    this.serverId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.description = const Value.absent(),
+    this.isActive = const Value.absent(),
+    this.pendingSync = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+  });
+  LocalWorkoutPlansCompanion.insert({
+    this.localId = const Value.absent(),
+    this.serverId = const Value.absent(),
+    required String name,
+    this.description = const Value.absent(),
+    this.isActive = const Value.absent(),
+    this.pendingSync = const Value.absent(),
+    required DateTime updatedAt,
+  }) : name = Value(name),
+       updatedAt = Value(updatedAt);
+  static Insertable<LocalWorkoutPlan> custom({
+    Expression<int>? localId,
+    Expression<int>? serverId,
+    Expression<String>? name,
+    Expression<String>? description,
+    Expression<bool>? isActive,
+    Expression<bool>? pendingSync,
+    Expression<DateTime>? updatedAt,
+  }) {
+    return RawValuesInsertable({
+      if (localId != null) 'local_id': localId,
+      if (serverId != null) 'server_id': serverId,
+      if (name != null) 'name': name,
+      if (description != null) 'description': description,
+      if (isActive != null) 'is_active': isActive,
+      if (pendingSync != null) 'pending_sync': pendingSync,
+      if (updatedAt != null) 'updated_at': updatedAt,
+    });
+  }
+
+  LocalWorkoutPlansCompanion copyWith({
+    Value<int>? localId,
+    Value<int?>? serverId,
+    Value<String>? name,
+    Value<String?>? description,
+    Value<bool>? isActive,
+    Value<bool>? pendingSync,
+    Value<DateTime>? updatedAt,
+  }) {
+    return LocalWorkoutPlansCompanion(
+      localId: localId ?? this.localId,
+      serverId: serverId ?? this.serverId,
+      name: name ?? this.name,
+      description: description ?? this.description,
+      isActive: isActive ?? this.isActive,
+      pendingSync: pendingSync ?? this.pendingSync,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (localId.present) {
+      map['local_id'] = Variable<int>(localId.value);
+    }
+    if (serverId.present) {
+      map['server_id'] = Variable<int>(serverId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (description.present) {
+      map['description'] = Variable<String>(description.value);
+    }
+    if (isActive.present) {
+      map['is_active'] = Variable<bool>(isActive.value);
+    }
+    if (pendingSync.present) {
+      map['pending_sync'] = Variable<bool>(pendingSync.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalWorkoutPlansCompanion(')
+          ..write('localId: $localId, ')
+          ..write('serverId: $serverId, ')
+          ..write('name: $name, ')
+          ..write('description: $description, ')
+          ..write('isActive: $isActive, ')
+          ..write('pendingSync: $pendingSync, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $LocalPlanDaysTable extends LocalPlanDays
+    with TableInfo<$LocalPlanDaysTable, LocalPlanDay> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LocalPlanDaysTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _localIdMeta = const VerificationMeta(
+    'localId',
+  );
+  @override
+  late final GeneratedColumn<int> localId = GeneratedColumn<int>(
+    'local_id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _serverIdMeta = const VerificationMeta(
+    'serverId',
+  );
+  @override
+  late final GeneratedColumn<int> serverId = GeneratedColumn<int>(
+    'server_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _planLocalIdMeta = const VerificationMeta(
+    'planLocalId',
+  );
+  @override
+  late final GeneratedColumn<int> planLocalId = GeneratedColumn<int>(
+    'plan_local_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _orderIndexMeta = const VerificationMeta(
+    'orderIndex',
+  );
+  @override
+  late final GeneratedColumn<int> orderIndex = GeneratedColumn<int>(
+    'order_index',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _pendingSyncMeta = const VerificationMeta(
+    'pendingSync',
+  );
+  @override
+  late final GeneratedColumn<bool> pendingSync = GeneratedColumn<bool>(
+    'pending_sync',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("pending_sync" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    localId,
+    serverId,
+    planLocalId,
+    name,
+    orderIndex,
+    pendingSync,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'local_plan_days';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LocalPlanDay> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('local_id')) {
+      context.handle(
+        _localIdMeta,
+        localId.isAcceptableOrUnknown(data['local_id']!, _localIdMeta),
+      );
+    }
+    if (data.containsKey('server_id')) {
+      context.handle(
+        _serverIdMeta,
+        serverId.isAcceptableOrUnknown(data['server_id']!, _serverIdMeta),
+      );
+    }
+    if (data.containsKey('plan_local_id')) {
+      context.handle(
+        _planLocalIdMeta,
+        planLocalId.isAcceptableOrUnknown(
+          data['plan_local_id']!,
+          _planLocalIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_planLocalIdMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('order_index')) {
+      context.handle(
+        _orderIndexMeta,
+        orderIndex.isAcceptableOrUnknown(data['order_index']!, _orderIndexMeta),
+      );
+    }
+    if (data.containsKey('pending_sync')) {
+      context.handle(
+        _pendingSyncMeta,
+        pendingSync.isAcceptableOrUnknown(
+          data['pending_sync']!,
+          _pendingSyncMeta,
+        ),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {localId};
+  @override
+  LocalPlanDay map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocalPlanDay(
+      localId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}local_id'],
+      )!,
+      serverId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}server_id'],
+      ),
+      planLocalId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}plan_local_id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      orderIndex: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}order_index'],
+      )!,
+      pendingSync: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}pending_sync'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $LocalPlanDaysTable createAlias(String alias) {
+    return $LocalPlanDaysTable(attachedDatabase, alias);
+  }
+}
+
+class LocalPlanDay extends DataClass implements Insertable<LocalPlanDay> {
+  final int localId;
+  final int? serverId;
+  final int planLocalId;
+  final String name;
+  final int orderIndex;
+  final bool pendingSync;
+  final DateTime updatedAt;
+  const LocalPlanDay({
+    required this.localId,
+    this.serverId,
+    required this.planLocalId,
+    required this.name,
+    required this.orderIndex,
+    required this.pendingSync,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['local_id'] = Variable<int>(localId);
+    if (!nullToAbsent || serverId != null) {
+      map['server_id'] = Variable<int>(serverId);
+    }
+    map['plan_local_id'] = Variable<int>(planLocalId);
+    map['name'] = Variable<String>(name);
+    map['order_index'] = Variable<int>(orderIndex);
+    map['pending_sync'] = Variable<bool>(pendingSync);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  LocalPlanDaysCompanion toCompanion(bool nullToAbsent) {
+    return LocalPlanDaysCompanion(
+      localId: Value(localId),
+      serverId: serverId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(serverId),
+      planLocalId: Value(planLocalId),
+      name: Value(name),
+      orderIndex: Value(orderIndex),
+      pendingSync: Value(pendingSync),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory LocalPlanDay.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocalPlanDay(
+      localId: serializer.fromJson<int>(json['localId']),
+      serverId: serializer.fromJson<int?>(json['serverId']),
+      planLocalId: serializer.fromJson<int>(json['planLocalId']),
+      name: serializer.fromJson<String>(json['name']),
+      orderIndex: serializer.fromJson<int>(json['orderIndex']),
+      pendingSync: serializer.fromJson<bool>(json['pendingSync']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'localId': serializer.toJson<int>(localId),
+      'serverId': serializer.toJson<int?>(serverId),
+      'planLocalId': serializer.toJson<int>(planLocalId),
+      'name': serializer.toJson<String>(name),
+      'orderIndex': serializer.toJson<int>(orderIndex),
+      'pendingSync': serializer.toJson<bool>(pendingSync),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  LocalPlanDay copyWith({
+    int? localId,
+    Value<int?> serverId = const Value.absent(),
+    int? planLocalId,
+    String? name,
+    int? orderIndex,
+    bool? pendingSync,
+    DateTime? updatedAt,
+  }) => LocalPlanDay(
+    localId: localId ?? this.localId,
+    serverId: serverId.present ? serverId.value : this.serverId,
+    planLocalId: planLocalId ?? this.planLocalId,
+    name: name ?? this.name,
+    orderIndex: orderIndex ?? this.orderIndex,
+    pendingSync: pendingSync ?? this.pendingSync,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  LocalPlanDay copyWithCompanion(LocalPlanDaysCompanion data) {
+    return LocalPlanDay(
+      localId: data.localId.present ? data.localId.value : this.localId,
+      serverId: data.serverId.present ? data.serverId.value : this.serverId,
+      planLocalId: data.planLocalId.present
+          ? data.planLocalId.value
+          : this.planLocalId,
+      name: data.name.present ? data.name.value : this.name,
+      orderIndex: data.orderIndex.present
+          ? data.orderIndex.value
+          : this.orderIndex,
+      pendingSync: data.pendingSync.present
+          ? data.pendingSync.value
+          : this.pendingSync,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalPlanDay(')
+          ..write('localId: $localId, ')
+          ..write('serverId: $serverId, ')
+          ..write('planLocalId: $planLocalId, ')
+          ..write('name: $name, ')
+          ..write('orderIndex: $orderIndex, ')
+          ..write('pendingSync: $pendingSync, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    localId,
+    serverId,
+    planLocalId,
+    name,
+    orderIndex,
+    pendingSync,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocalPlanDay &&
+          other.localId == this.localId &&
+          other.serverId == this.serverId &&
+          other.planLocalId == this.planLocalId &&
+          other.name == this.name &&
+          other.orderIndex == this.orderIndex &&
+          other.pendingSync == this.pendingSync &&
+          other.updatedAt == this.updatedAt);
+}
+
+class LocalPlanDaysCompanion extends UpdateCompanion<LocalPlanDay> {
+  final Value<int> localId;
+  final Value<int?> serverId;
+  final Value<int> planLocalId;
+  final Value<String> name;
+  final Value<int> orderIndex;
+  final Value<bool> pendingSync;
+  final Value<DateTime> updatedAt;
+  const LocalPlanDaysCompanion({
+    this.localId = const Value.absent(),
+    this.serverId = const Value.absent(),
+    this.planLocalId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.orderIndex = const Value.absent(),
+    this.pendingSync = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+  });
+  LocalPlanDaysCompanion.insert({
+    this.localId = const Value.absent(),
+    this.serverId = const Value.absent(),
+    required int planLocalId,
+    required String name,
+    this.orderIndex = const Value.absent(),
+    this.pendingSync = const Value.absent(),
+    required DateTime updatedAt,
+  }) : planLocalId = Value(planLocalId),
+       name = Value(name),
+       updatedAt = Value(updatedAt);
+  static Insertable<LocalPlanDay> custom({
+    Expression<int>? localId,
+    Expression<int>? serverId,
+    Expression<int>? planLocalId,
+    Expression<String>? name,
+    Expression<int>? orderIndex,
+    Expression<bool>? pendingSync,
+    Expression<DateTime>? updatedAt,
+  }) {
+    return RawValuesInsertable({
+      if (localId != null) 'local_id': localId,
+      if (serverId != null) 'server_id': serverId,
+      if (planLocalId != null) 'plan_local_id': planLocalId,
+      if (name != null) 'name': name,
+      if (orderIndex != null) 'order_index': orderIndex,
+      if (pendingSync != null) 'pending_sync': pendingSync,
+      if (updatedAt != null) 'updated_at': updatedAt,
+    });
+  }
+
+  LocalPlanDaysCompanion copyWith({
+    Value<int>? localId,
+    Value<int?>? serverId,
+    Value<int>? planLocalId,
+    Value<String>? name,
+    Value<int>? orderIndex,
+    Value<bool>? pendingSync,
+    Value<DateTime>? updatedAt,
+  }) {
+    return LocalPlanDaysCompanion(
+      localId: localId ?? this.localId,
+      serverId: serverId ?? this.serverId,
+      planLocalId: planLocalId ?? this.planLocalId,
+      name: name ?? this.name,
+      orderIndex: orderIndex ?? this.orderIndex,
+      pendingSync: pendingSync ?? this.pendingSync,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (localId.present) {
+      map['local_id'] = Variable<int>(localId.value);
+    }
+    if (serverId.present) {
+      map['server_id'] = Variable<int>(serverId.value);
+    }
+    if (planLocalId.present) {
+      map['plan_local_id'] = Variable<int>(planLocalId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (orderIndex.present) {
+      map['order_index'] = Variable<int>(orderIndex.value);
+    }
+    if (pendingSync.present) {
+      map['pending_sync'] = Variable<bool>(pendingSync.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalPlanDaysCompanion(')
+          ..write('localId: $localId, ')
+          ..write('serverId: $serverId, ')
+          ..write('planLocalId: $planLocalId, ')
+          ..write('name: $name, ')
+          ..write('orderIndex: $orderIndex, ')
+          ..write('pendingSync: $pendingSync, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $WorkoutSessionsTable extends WorkoutSessions
     with TableInfo<$WorkoutSessionsTable, WorkoutSession> {
   @override
@@ -2761,6 +3702,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $WorkoutBlocksTable workoutBlocks = $WorkoutBlocksTable(this);
   late final $WorkoutBlockExercisesTable workoutBlockExercises =
       $WorkoutBlockExercisesTable(this);
+  late final $LocalWorkoutPlansTable localWorkoutPlans =
+      $LocalWorkoutPlansTable(this);
+  late final $LocalPlanDaysTable localPlanDays = $LocalPlanDaysTable(this);
   late final $WorkoutSessionsTable workoutSessions = $WorkoutSessionsTable(
     this,
   );
@@ -2775,6 +3719,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     exercises,
     workoutBlocks,
     workoutBlockExercises,
+    localWorkoutPlans,
+    localPlanDays,
     workoutSessions,
     workoutSets,
     syncQueue,
@@ -3418,6 +4364,493 @@ typedef $$WorkoutBlockExercisesTableProcessedTableManager =
         >,
       ),
       WorkoutBlockExercise,
+      PrefetchHooks Function()
+    >;
+typedef $$LocalWorkoutPlansTableCreateCompanionBuilder =
+    LocalWorkoutPlansCompanion Function({
+      Value<int> localId,
+      Value<int?> serverId,
+      required String name,
+      Value<String?> description,
+      Value<bool> isActive,
+      Value<bool> pendingSync,
+      required DateTime updatedAt,
+    });
+typedef $$LocalWorkoutPlansTableUpdateCompanionBuilder =
+    LocalWorkoutPlansCompanion Function({
+      Value<int> localId,
+      Value<int?> serverId,
+      Value<String> name,
+      Value<String?> description,
+      Value<bool> isActive,
+      Value<bool> pendingSync,
+      Value<DateTime> updatedAt,
+    });
+
+class $$LocalWorkoutPlansTableFilterComposer
+    extends Composer<_$AppDatabase, $LocalWorkoutPlansTable> {
+  $$LocalWorkoutPlansTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get localId => $composableBuilder(
+    column: $table.localId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get serverId => $composableBuilder(
+    column: $table.serverId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isActive => $composableBuilder(
+    column: $table.isActive,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get pendingSync => $composableBuilder(
+    column: $table.pendingSync,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LocalWorkoutPlansTableOrderingComposer
+    extends Composer<_$AppDatabase, $LocalWorkoutPlansTable> {
+  $$LocalWorkoutPlansTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get localId => $composableBuilder(
+    column: $table.localId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get serverId => $composableBuilder(
+    column: $table.serverId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isActive => $composableBuilder(
+    column: $table.isActive,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get pendingSync => $composableBuilder(
+    column: $table.pendingSync,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LocalWorkoutPlansTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LocalWorkoutPlansTable> {
+  $$LocalWorkoutPlansTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get localId =>
+      $composableBuilder(column: $table.localId, builder: (column) => column);
+
+  GeneratedColumn<int> get serverId =>
+      $composableBuilder(column: $table.serverId, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isActive =>
+      $composableBuilder(column: $table.isActive, builder: (column) => column);
+
+  GeneratedColumn<bool> get pendingSync => $composableBuilder(
+    column: $table.pendingSync,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$LocalWorkoutPlansTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LocalWorkoutPlansTable,
+          LocalWorkoutPlan,
+          $$LocalWorkoutPlansTableFilterComposer,
+          $$LocalWorkoutPlansTableOrderingComposer,
+          $$LocalWorkoutPlansTableAnnotationComposer,
+          $$LocalWorkoutPlansTableCreateCompanionBuilder,
+          $$LocalWorkoutPlansTableUpdateCompanionBuilder,
+          (
+            LocalWorkoutPlan,
+            BaseReferences<
+              _$AppDatabase,
+              $LocalWorkoutPlansTable,
+              LocalWorkoutPlan
+            >,
+          ),
+          LocalWorkoutPlan,
+          PrefetchHooks Function()
+        > {
+  $$LocalWorkoutPlansTableTableManager(
+    _$AppDatabase db,
+    $LocalWorkoutPlansTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LocalWorkoutPlansTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LocalWorkoutPlansTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LocalWorkoutPlansTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<int> localId = const Value.absent(),
+                Value<int?> serverId = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String?> description = const Value.absent(),
+                Value<bool> isActive = const Value.absent(),
+                Value<bool> pendingSync = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+              }) => LocalWorkoutPlansCompanion(
+                localId: localId,
+                serverId: serverId,
+                name: name,
+                description: description,
+                isActive: isActive,
+                pendingSync: pendingSync,
+                updatedAt: updatedAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> localId = const Value.absent(),
+                Value<int?> serverId = const Value.absent(),
+                required String name,
+                Value<String?> description = const Value.absent(),
+                Value<bool> isActive = const Value.absent(),
+                Value<bool> pendingSync = const Value.absent(),
+                required DateTime updatedAt,
+              }) => LocalWorkoutPlansCompanion.insert(
+                localId: localId,
+                serverId: serverId,
+                name: name,
+                description: description,
+                isActive: isActive,
+                pendingSync: pendingSync,
+                updatedAt: updatedAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LocalWorkoutPlansTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LocalWorkoutPlansTable,
+      LocalWorkoutPlan,
+      $$LocalWorkoutPlansTableFilterComposer,
+      $$LocalWorkoutPlansTableOrderingComposer,
+      $$LocalWorkoutPlansTableAnnotationComposer,
+      $$LocalWorkoutPlansTableCreateCompanionBuilder,
+      $$LocalWorkoutPlansTableUpdateCompanionBuilder,
+      (
+        LocalWorkoutPlan,
+        BaseReferences<
+          _$AppDatabase,
+          $LocalWorkoutPlansTable,
+          LocalWorkoutPlan
+        >,
+      ),
+      LocalWorkoutPlan,
+      PrefetchHooks Function()
+    >;
+typedef $$LocalPlanDaysTableCreateCompanionBuilder =
+    LocalPlanDaysCompanion Function({
+      Value<int> localId,
+      Value<int?> serverId,
+      required int planLocalId,
+      required String name,
+      Value<int> orderIndex,
+      Value<bool> pendingSync,
+      required DateTime updatedAt,
+    });
+typedef $$LocalPlanDaysTableUpdateCompanionBuilder =
+    LocalPlanDaysCompanion Function({
+      Value<int> localId,
+      Value<int?> serverId,
+      Value<int> planLocalId,
+      Value<String> name,
+      Value<int> orderIndex,
+      Value<bool> pendingSync,
+      Value<DateTime> updatedAt,
+    });
+
+class $$LocalPlanDaysTableFilterComposer
+    extends Composer<_$AppDatabase, $LocalPlanDaysTable> {
+  $$LocalPlanDaysTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get localId => $composableBuilder(
+    column: $table.localId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get serverId => $composableBuilder(
+    column: $table.serverId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get planLocalId => $composableBuilder(
+    column: $table.planLocalId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get orderIndex => $composableBuilder(
+    column: $table.orderIndex,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get pendingSync => $composableBuilder(
+    column: $table.pendingSync,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LocalPlanDaysTableOrderingComposer
+    extends Composer<_$AppDatabase, $LocalPlanDaysTable> {
+  $$LocalPlanDaysTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get localId => $composableBuilder(
+    column: $table.localId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get serverId => $composableBuilder(
+    column: $table.serverId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get planLocalId => $composableBuilder(
+    column: $table.planLocalId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get orderIndex => $composableBuilder(
+    column: $table.orderIndex,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get pendingSync => $composableBuilder(
+    column: $table.pendingSync,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LocalPlanDaysTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LocalPlanDaysTable> {
+  $$LocalPlanDaysTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get localId =>
+      $composableBuilder(column: $table.localId, builder: (column) => column);
+
+  GeneratedColumn<int> get serverId =>
+      $composableBuilder(column: $table.serverId, builder: (column) => column);
+
+  GeneratedColumn<int> get planLocalId => $composableBuilder(
+    column: $table.planLocalId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<int> get orderIndex => $composableBuilder(
+    column: $table.orderIndex,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get pendingSync => $composableBuilder(
+    column: $table.pendingSync,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$LocalPlanDaysTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LocalPlanDaysTable,
+          LocalPlanDay,
+          $$LocalPlanDaysTableFilterComposer,
+          $$LocalPlanDaysTableOrderingComposer,
+          $$LocalPlanDaysTableAnnotationComposer,
+          $$LocalPlanDaysTableCreateCompanionBuilder,
+          $$LocalPlanDaysTableUpdateCompanionBuilder,
+          (
+            LocalPlanDay,
+            BaseReferences<_$AppDatabase, $LocalPlanDaysTable, LocalPlanDay>,
+          ),
+          LocalPlanDay,
+          PrefetchHooks Function()
+        > {
+  $$LocalPlanDaysTableTableManager(_$AppDatabase db, $LocalPlanDaysTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LocalPlanDaysTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LocalPlanDaysTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LocalPlanDaysTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> localId = const Value.absent(),
+                Value<int?> serverId = const Value.absent(),
+                Value<int> planLocalId = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<int> orderIndex = const Value.absent(),
+                Value<bool> pendingSync = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+              }) => LocalPlanDaysCompanion(
+                localId: localId,
+                serverId: serverId,
+                planLocalId: planLocalId,
+                name: name,
+                orderIndex: orderIndex,
+                pendingSync: pendingSync,
+                updatedAt: updatedAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> localId = const Value.absent(),
+                Value<int?> serverId = const Value.absent(),
+                required int planLocalId,
+                required String name,
+                Value<int> orderIndex = const Value.absent(),
+                Value<bool> pendingSync = const Value.absent(),
+                required DateTime updatedAt,
+              }) => LocalPlanDaysCompanion.insert(
+                localId: localId,
+                serverId: serverId,
+                planLocalId: planLocalId,
+                name: name,
+                orderIndex: orderIndex,
+                pendingSync: pendingSync,
+                updatedAt: updatedAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LocalPlanDaysTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LocalPlanDaysTable,
+      LocalPlanDay,
+      $$LocalPlanDaysTableFilterComposer,
+      $$LocalPlanDaysTableOrderingComposer,
+      $$LocalPlanDaysTableAnnotationComposer,
+      $$LocalPlanDaysTableCreateCompanionBuilder,
+      $$LocalPlanDaysTableUpdateCompanionBuilder,
+      (
+        LocalPlanDay,
+        BaseReferences<_$AppDatabase, $LocalPlanDaysTable, LocalPlanDay>,
+      ),
+      LocalPlanDay,
       PrefetchHooks Function()
     >;
 typedef $$WorkoutSessionsTableCreateCompanionBuilder =
@@ -4283,6 +5716,10 @@ class $AppDatabaseManager {
       $$WorkoutBlocksTableTableManager(_db, _db.workoutBlocks);
   $$WorkoutBlockExercisesTableTableManager get workoutBlockExercises =>
       $$WorkoutBlockExercisesTableTableManager(_db, _db.workoutBlockExercises);
+  $$LocalWorkoutPlansTableTableManager get localWorkoutPlans =>
+      $$LocalWorkoutPlansTableTableManager(_db, _db.localWorkoutPlans);
+  $$LocalPlanDaysTableTableManager get localPlanDays =>
+      $$LocalPlanDaysTableTableManager(_db, _db.localPlanDays);
   $$WorkoutSessionsTableTableManager get workoutSessions =>
       $$WorkoutSessionsTableTableManager(_db, _db.workoutSessions);
   $$WorkoutSetsTableTableManager get workoutSets =>

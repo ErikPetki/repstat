@@ -33,6 +33,53 @@
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
+  <script>
+    (function () {
+      function ensureBox() {
+        var box = document.getElementById("debug-overlay");
+        if (box) return box;
+        box = document.createElement("div");
+        box.id = "debug-overlay";
+        box.style.position = "fixed";
+        box.style.left = "12px";
+        box.style.right = "12px";
+        box.style.bottom = "12px";
+        box.style.maxHeight = "45%";
+        box.style.overflow = "auto";
+        box.style.background = "rgba(0,0,0,0.85)";
+        box.style.color = "#fff";
+        box.style.padding = "12px";
+        box.style.borderRadius = "12px";
+        box.style.font = "12px/1.4 -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif";
+        box.style.zIndex = "99999";
+        box.style.whiteSpace = "pre-wrap";
+        box.innerText = "Debug overlay: waiting for errors...";
+        document.body.appendChild(box);
+        return box;
+      }
+
+      function logLine(line) {
+        var box = ensureBox();
+        if (box.innerText.indexOf("waiting for errors") !== -1) {
+          box.innerText = "";
+        }
+        box.innerText += line + "\n";
+      }
+
+      window.addEventListener("error", function (event) {
+        var msg = event.message || "Unknown error";
+        var src = event.filename || "";
+        var line = event.lineno || "";
+        var col = event.colno || "";
+        logLine("JS error: " + msg + " @ " + src + ":" + line + ":" + col);
+      });
+
+      window.addEventListener("unhandledrejection", function (event) {
+        var reason = event.reason && event.reason.stack ? event.reason.stack : event.reason;
+        logLine("Unhandled promise rejection: " + reason);
+      });
+    })();
+  </script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader

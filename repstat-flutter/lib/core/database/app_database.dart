@@ -39,6 +39,26 @@ class WorkoutBlockExercises extends Table {
   Set<Column> get primaryKey => {blockId, exerciseId};
 }
 
+class LocalWorkoutPlans extends Table {
+  IntColumn get localId => integer().autoIncrement()();
+  IntColumn get serverId => integer().nullable()();
+  TextColumn get name => text()();
+  TextColumn get description => text().nullable()();
+  BoolColumn get isActive => boolean().withDefault(const Constant(true))();
+  BoolColumn get pendingSync => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get updatedAt => dateTime()();
+}
+
+class LocalPlanDays extends Table {
+  IntColumn get localId => integer().autoIncrement()();
+  IntColumn get serverId => integer().nullable()();
+  IntColumn get planLocalId => integer()();
+  TextColumn get name => text()();
+  IntColumn get orderIndex => integer().withDefault(const Constant(0))();
+  BoolColumn get pendingSync => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get updatedAt => dateTime()();
+}
+
 class WorkoutSessions extends Table {
   IntColumn get localId => integer().autoIncrement()();
   IntColumn get serverId => integer().nullable()();
@@ -82,6 +102,8 @@ class SyncQueue extends Table {
     Exercises,
     WorkoutBlocks,
     WorkoutBlockExercises,
+    LocalWorkoutPlans,
+    LocalPlanDays,
     WorkoutSessions,
     WorkoutSets,
     SyncQueue,
@@ -91,7 +113,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(driftDatabase(name: 'repstat'));
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -102,6 +124,10 @@ class AppDatabase extends _$AppDatabase {
           if (from < 2) {
             await m.addColumn(workoutSessions, workoutSessions.planId);
             await m.addColumn(workoutSessions, workoutSessions.dayId);
+          }
+          if (from < 3) {
+            await m.createTable(localWorkoutPlans);
+            await m.createTable(localPlanDays);
           }
         },
       );
