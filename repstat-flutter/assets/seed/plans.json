@@ -1,0 +1,4 @@
+[
+  {"id":1,"name":"PPL","description":"Klasszikus felosztás: Nyomó, Húzó, Láb.","is_active":1},
+  {"id":2,"name":"Arnold Split","description":"Mell-Hát, Váll-Kar, Láb felosztás.","is_active":1}
+]

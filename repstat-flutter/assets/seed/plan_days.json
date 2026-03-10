@@ -1,0 +1,8 @@
+[
+  {"id":1,"plan_id":1,"name":"Push","order_index":1},
+  {"id":2,"plan_id":1,"name":"Pull","order_index":2},
+  {"id":3,"plan_id":1,"name":"Legs","order_index":3},
+  {"id":4,"plan_id":2,"name":"Chest & Back","order_index":1},
+  {"id":5,"plan_id":2,"name":"Shoulders & Arms","order_index":2},
+  {"id":6,"plan_id":2,"name":"Legs","order_index":3}
+]
