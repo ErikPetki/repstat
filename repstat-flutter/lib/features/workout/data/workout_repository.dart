@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/database/database_provider.dart';
+import '../domain/deleted_set_snapshot.dart';
 
 const _queueEntitySession = 'session';
 const _queueEntitySet = 'set';
@@ -155,12 +156,20 @@ class WorkoutRepository {
         .getSingleOrNull();
 
     if (setRow == null) return;
+    final now = DateTime.now();
 
     if (setRow.serverId == null) {
       await _deleteQueuedCreate(localId);
-      await (_db.delete(_db.workoutSets)
+      await (_db.update(_db.workoutSets)
             ..where((tbl) => tbl.localId.equals(localId)))
-          .go();
+          .write(
+        WorkoutSetsCompanion(
+          deletedAt: Value(now),
+          pendingSync: const Value(false),
+          updatedAt: Value(now),
+        ),
+      );
+      await reindexExerciseSets(setRow.sessionLocalId, setRow.exerciseId);
       return;
     }
 
@@ -174,9 +183,89 @@ class WorkoutRepository {
       },
     );
 
-    await (_db.delete(_db.workoutSets)
+    await (_db.update(_db.workoutSets)
           ..where((tbl) => tbl.localId.equals(localId)))
-        .go();
+        .write(
+      WorkoutSetsCompanion(
+        deletedAt: Value(now),
+        pendingSync: const Value(true),
+        updatedAt: Value(now),
+      ),
+    );
+    await reindexExerciseSets(setRow.sessionLocalId, setRow.exerciseId);
+  }
+
+  Future<void> restoreDeletedSet(DeletedSetSnapshot snapshot) async {
+    final now = DateTime.now();
+    final existing = await (_db.select(_db.workoutSets)
+          ..where((tbl) => tbl.localId.equals(snapshot.localId)))
+        .getSingleOrNull();
+
+    if (existing == null) {
+      await addSet(
+        sessionLocalId: snapshot.sessionLocalId,
+        exerciseId: snapshot.exerciseId,
+        setIndex: snapshot.setIndex,
+        weight: snapshot.weight,
+        reps: snapshot.reps,
+        rir: snapshot.rir,
+        supersetGroupId: snapshot.supersetGroupId,
+        notes: snapshot.notes,
+      );
+      await reindexExerciseSets(snapshot.sessionLocalId, snapshot.exerciseId);
+      return;
+    }
+
+    await (_db.update(_db.workoutSets)
+          ..where((tbl) => tbl.localId.equals(snapshot.localId)))
+        .write(
+      WorkoutSetsCompanion(
+        deletedAt: const Value(null),
+        pendingSync: const Value(true),
+        updatedAt: Value(now),
+      ),
+    );
+
+    await _deleteQueuedDelete(snapshot.localId);
+
+    final refreshed = await (_db.select(_db.workoutSets)
+          ..where((tbl) => tbl.localId.equals(snapshot.localId)))
+        .getSingleOrNull();
+    if (refreshed != null && refreshed.serverId == null) {
+      await _upsertCreatePayload(snapshot.localId, refreshed);
+    }
+
+    await reindexExerciseSets(snapshot.sessionLocalId, snapshot.exerciseId);
+  }
+
+  Future<void> reindexExerciseSets(
+    int sessionLocalId,
+    int exerciseId,
+  ) async {
+    final now = DateTime.now();
+    final rows = await (_db.select(_db.workoutSets)
+          ..where((tbl) => tbl.sessionLocalId.equals(sessionLocalId))
+          ..where((tbl) => tbl.exerciseId.equals(exerciseId))
+          ..where((tbl) => tbl.deletedAt.isNull())
+          ..orderBy([
+            (t) => OrderingTerm(expression: t.setIndex),
+            (t) => OrderingTerm(expression: t.localId),
+          ]))
+        .get();
+
+    for (var i = 0; i < rows.length; i++) {
+      final row = rows[i];
+      final desiredIndex = i + 1;
+      if (row.setIndex == desiredIndex) continue;
+      await (_db.update(_db.workoutSets)
+            ..where((tbl) => tbl.localId.equals(row.localId)))
+          .write(
+        WorkoutSetsCompanion(
+          setIndex: Value(desiredIndex),
+          updatedAt: Value(now),
+        ),
+      );
+    }
   }
 
   Future<void> _enqueue({
@@ -241,6 +330,15 @@ class WorkoutRepository {
               tbl.entityType.equals(_queueEntitySet) &
               tbl.entityLocalId.equals(localId) &
               tbl.action.equals(_queueActionCreate)))
+        .go();
+  }
+
+  Future<void> _deleteQueuedDelete(int localId) async {
+    await (_db.delete(_db.syncQueue)
+          ..where((tbl) =>
+              tbl.entityType.equals(_queueEntitySet) &
+              tbl.entityLocalId.equals(localId) &
+              tbl.action.equals(_queueActionDelete)))
         .go();
   }
 }

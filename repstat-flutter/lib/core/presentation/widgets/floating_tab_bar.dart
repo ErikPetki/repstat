@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../theme/app_colors.dart';
 
@@ -46,19 +47,19 @@ class FloatingTabBar extends StatelessWidget {
                 _TabItem(
                   index: 0,
                   currentIndex: currentIndex,
-                  icon: CupertinoIcons.gear,
+                  icon: CupertinoIcons.gear_alt,
                   onTap: onTap,
                 ),
                 _TabItem(
                   index: 1,
                   currentIndex: currentIndex,
-                  icon: CupertinoIcons.chart_bar_fill,
+                  icon: CupertinoIcons.chart_bar_alt_fill,
                   onTap: onTap,
                 ),
                 _TabItem(
                   index: 2,
                   currentIndex: currentIndex,
-                  icon: CupertinoIcons.house_fill,
+                  assetPath: 'assets/icons/dumbbell.svg',
                   onTap: onTap,
                 ),
                 _TabItem(
@@ -86,13 +87,15 @@ class _TabItem extends StatelessWidget {
   const _TabItem({
     required this.index,
     required this.currentIndex,
-    required this.icon,
+    this.icon,
+    this.assetPath,
     required this.onTap,
   });
 
   final int index;
   final int currentIndex;
-  final IconData icon;
+  final IconData? icon;
+  final String? assetPath;
   final ValueChanged<int> onTap;
 
   @override
@@ -112,7 +115,15 @@ class _TabItem extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, color: color, size: size),
+            if (assetPath != null)
+              SvgPicture.asset(
+                assetPath!,
+                width: size,
+                height: size,
+                colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+              )
+            else
+              Icon(icon, color: color, size: size),
             const SizedBox(height: 6),
             AnimatedContainer(
               duration: const Duration(milliseconds: 200),

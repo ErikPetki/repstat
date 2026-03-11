@@ -70,6 +70,9 @@ class _HomeShellState extends State<HomeShell>
                 child: AnimatedBuilder(
                   animation: _controller,
                   builder: (context, _) {
+                    if (_previousIndex == null) {
+                      return _tabs[_index];
+                    }
                     return Stack(
                       children: [
                         for (var i = 0; i < _tabs.length; i++)

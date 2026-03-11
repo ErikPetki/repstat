@@ -479,8 +479,9 @@ class _PlannerDetailScreenState extends ConsumerState<PlannerDetailScreen> {
             db.workoutSessions,
             db.workoutSessions.localId.equalsExp(db.workoutSets.sessionLocalId),
           ),
-        ])
+      ])
           ..where(db.workoutSets.exerciseId.isIn(ids))
+          ..where(db.workoutSets.deletedAt.isNull())
           ..orderBy([
             OrderingTerm(
               expression: db.workoutSessions.sessionDate,

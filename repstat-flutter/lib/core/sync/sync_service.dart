@@ -112,6 +112,7 @@ class SyncService {
           ..where((tbl) => tbl.localId.equals(item.entityLocalId)))
         .getSingleOrNull();
     if (setRow == null) return true;
+    if (setRow.deletedAt != null) return true;
 
     final session = await (_db.select(_db.workoutSessions)
           ..where((tbl) => tbl.localId.equals(setRow.sessionLocalId)))
@@ -147,6 +148,10 @@ class SyncService {
     SyncQueueData item,
     Map<String, dynamic> payload,
   ) async {
+    final setRow = await (_db.select(_db.workoutSets)
+          ..where((tbl) => tbl.localId.equals(item.entityLocalId)))
+        .getSingleOrNull();
+    if (setRow != null && setRow.deletedAt != null) return true;
     final serverId = payload['server_id'] as int?;
     final sessionLocalId = payload['session_local_id'] as int?;
     if (serverId == null || sessionLocalId == null) return true;
@@ -191,6 +196,14 @@ class SyncService {
     if (sessionServerId == null) return false;
 
     await _dio.delete('/workouts/sessions/$sessionServerId/sets/$serverId');
+    final deletedRow = await (_db.select(_db.workoutSets)
+          ..where((tbl) => tbl.localId.equals(item.entityLocalId)))
+        .getSingleOrNull();
+    if (deletedRow != null && deletedRow.deletedAt != null) {
+      await (_db.delete(_db.workoutSets)
+            ..where((tbl) => tbl.localId.equals(deletedRow.localId)))
+          .go();
+    }
     return true;
   }
 

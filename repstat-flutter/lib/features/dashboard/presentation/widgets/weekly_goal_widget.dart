@@ -107,6 +107,7 @@ final weeklyDaysProvider = FutureProvider<List<WeeklyDayItem>>((ref) async {
           db.workoutSessions.localId.equalsExp(db.workoutSets.sessionLocalId),
         ),
       ])
+        ..where(db.workoutSets.deletedAt.isNull())
         ..orderBy([
           OrderingTerm(
             expression: db.workoutSessions.sessionDate,

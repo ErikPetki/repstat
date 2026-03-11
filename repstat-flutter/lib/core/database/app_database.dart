@@ -85,6 +85,7 @@ class WorkoutSets extends Table {
   TextColumn get notes => text().nullable()();
   BoolColumn get pendingSync => boolean().withDefault(const Constant(false))();
   DateTimeColumn get updatedAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
 }
 
 class SyncQueue extends Table {
@@ -113,7 +114,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(driftDatabase(name: 'repstat'));
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -128,6 +129,9 @@ class AppDatabase extends _$AppDatabase {
           if (from < 3) {
             await m.createTable(localWorkoutPlans);
             await m.createTable(localPlanDays);
+          }
+          if (from < 4) {
+            await m.addColumn(workoutSets, workoutSets.deletedAt);
           }
         },
       );

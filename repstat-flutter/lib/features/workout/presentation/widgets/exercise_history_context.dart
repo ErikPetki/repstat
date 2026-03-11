@@ -66,6 +66,7 @@ final exerciseHistoryProvider =
         ),
       ])
         ..where(db.workoutSets.exerciseId.equals(exerciseId))
+        ..where(db.workoutSets.deletedAt.isNull())
         ..orderBy([
           OrderingTerm(
               expression: db.workoutSessions.sessionDate, mode: OrderingMode.desc),

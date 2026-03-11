@@ -2714,6 +2714,17 @@ class $WorkoutSetsTable extends WorkoutSets
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     localId,
@@ -2728,6 +2739,7 @@ class $WorkoutSetsTable extends WorkoutSets
     notes,
     pendingSync,
     updatedAt,
+    deletedAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2830,6 +2842,12 @@ class $WorkoutSetsTable extends WorkoutSets
     } else if (isInserting) {
       context.missing(_updatedAtMeta);
     }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
     return context;
   }
 
@@ -2887,6 +2905,10 @@ class $WorkoutSetsTable extends WorkoutSets
         DriftSqlType.dateTime,
         data['${effectivePrefix}updated_at'],
       )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
     );
   }
 
@@ -2909,6 +2931,7 @@ class WorkoutSet extends DataClass implements Insertable<WorkoutSet> {
   final String? notes;
   final bool pendingSync;
   final DateTime updatedAt;
+  final DateTime? deletedAt;
   const WorkoutSet({
     required this.localId,
     this.serverId,
@@ -2922,6 +2945,7 @@ class WorkoutSet extends DataClass implements Insertable<WorkoutSet> {
     this.notes,
     required this.pendingSync,
     required this.updatedAt,
+    this.deletedAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2950,6 +2974,9 @@ class WorkoutSet extends DataClass implements Insertable<WorkoutSet> {
     }
     map['pending_sync'] = Variable<bool>(pendingSync);
     map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
     return map;
   }
 
@@ -2975,6 +3002,9 @@ class WorkoutSet extends DataClass implements Insertable<WorkoutSet> {
           : Value(notes),
       pendingSync: Value(pendingSync),
       updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
     );
   }
 
@@ -2996,6 +3026,7 @@ class WorkoutSet extends DataClass implements Insertable<WorkoutSet> {
       notes: serializer.fromJson<String?>(json['notes']),
       pendingSync: serializer.fromJson<bool>(json['pendingSync']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
     );
   }
   @override
@@ -3014,6 +3045,7 @@ class WorkoutSet extends DataClass implements Insertable<WorkoutSet> {
       'notes': serializer.toJson<String?>(notes),
       'pendingSync': serializer.toJson<bool>(pendingSync),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
     };
   }
 
@@ -3030,6 +3062,7 @@ class WorkoutSet extends DataClass implements Insertable<WorkoutSet> {
     Value<String?> notes = const Value.absent(),
     bool? pendingSync,
     DateTime? updatedAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
   }) => WorkoutSet(
     localId: localId ?? this.localId,
     serverId: serverId.present ? serverId.value : this.serverId,
@@ -3045,6 +3078,7 @@ class WorkoutSet extends DataClass implements Insertable<WorkoutSet> {
     notes: notes.present ? notes.value : this.notes,
     pendingSync: pendingSync ?? this.pendingSync,
     updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
   );
   WorkoutSet copyWithCompanion(WorkoutSetsCompanion data) {
     return WorkoutSet(
@@ -3068,6 +3102,7 @@ class WorkoutSet extends DataClass implements Insertable<WorkoutSet> {
           ? data.pendingSync.value
           : this.pendingSync,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
     );
   }
 
@@ -3085,7 +3120,8 @@ class WorkoutSet extends DataClass implements Insertable<WorkoutSet> {
           ..write('supersetGroupId: $supersetGroupId, ')
           ..write('notes: $notes, ')
           ..write('pendingSync: $pendingSync, ')
-          ..write('updatedAt: $updatedAt')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
           ..write(')'))
         .toString();
   }
@@ -3104,6 +3140,7 @@ class WorkoutSet extends DataClass implements Insertable<WorkoutSet> {
     notes,
     pendingSync,
     updatedAt,
+    deletedAt,
   );
   @override
   bool operator ==(Object other) =>
@@ -3120,7 +3157,8 @@ class WorkoutSet extends DataClass implements Insertable<WorkoutSet> {
           other.supersetGroupId == this.supersetGroupId &&
           other.notes == this.notes &&
           other.pendingSync == this.pendingSync &&
-          other.updatedAt == this.updatedAt);
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
 }
 
 class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSet> {
@@ -3136,6 +3174,7 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSet> {
   final Value<String?> notes;
   final Value<bool> pendingSync;
   final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
   const WorkoutSetsCompanion({
     this.localId = const Value.absent(),
     this.serverId = const Value.absent(),
@@ -3149,6 +3188,7 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSet> {
     this.notes = const Value.absent(),
     this.pendingSync = const Value.absent(),
     this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
   });
   WorkoutSetsCompanion.insert({
     this.localId = const Value.absent(),
@@ -3163,6 +3203,7 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSet> {
     this.notes = const Value.absent(),
     this.pendingSync = const Value.absent(),
     required DateTime updatedAt,
+    this.deletedAt = const Value.absent(),
   }) : sessionLocalId = Value(sessionLocalId),
        exerciseId = Value(exerciseId),
        setIndex = Value(setIndex),
@@ -3180,6 +3221,7 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSet> {
     Expression<String>? notes,
     Expression<bool>? pendingSync,
     Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
   }) {
     return RawValuesInsertable({
       if (localId != null) 'local_id': localId,
@@ -3194,6 +3236,7 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSet> {
       if (notes != null) 'notes': notes,
       if (pendingSync != null) 'pending_sync': pendingSync,
       if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
     });
   }
 
@@ -3210,6 +3253,7 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSet> {
     Value<String?>? notes,
     Value<bool>? pendingSync,
     Value<DateTime>? updatedAt,
+    Value<DateTime?>? deletedAt,
   }) {
     return WorkoutSetsCompanion(
       localId: localId ?? this.localId,
@@ -3224,6 +3268,7 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSet> {
       notes: notes ?? this.notes,
       pendingSync: pendingSync ?? this.pendingSync,
       updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
     );
   }
 
@@ -3266,6 +3311,9 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSet> {
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(updatedAt.value);
     }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
     return map;
   }
 
@@ -3283,7 +3331,8 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSet> {
           ..write('supersetGroupId: $supersetGroupId, ')
           ..write('notes: $notes, ')
           ..write('pendingSync: $pendingSync, ')
-          ..write('updatedAt: $updatedAt')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
           ..write(')'))
         .toString();
   }
@@ -5166,6 +5215,7 @@ typedef $$WorkoutSetsTableCreateCompanionBuilder =
       Value<String?> notes,
       Value<bool> pendingSync,
       required DateTime updatedAt,
+      Value<DateTime?> deletedAt,
     });
 typedef $$WorkoutSetsTableUpdateCompanionBuilder =
     WorkoutSetsCompanion Function({
@@ -5181,6 +5231,7 @@ typedef $$WorkoutSetsTableUpdateCompanionBuilder =
       Value<String?> notes,
       Value<bool> pendingSync,
       Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
     });
 
 class $$WorkoutSetsTableFilterComposer
@@ -5249,6 +5300,11 @@ class $$WorkoutSetsTableFilterComposer
 
   ColumnFilters<DateTime> get updatedAt => $composableBuilder(
     column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -5321,6 +5377,11 @@ class $$WorkoutSetsTableOrderingComposer
     column: $table.updatedAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$WorkoutSetsTableAnnotationComposer
@@ -5375,6 +5436,9 @@ class $$WorkoutSetsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
 }
 
 class $$WorkoutSetsTableTableManager
@@ -5420,6 +5484,7 @@ class $$WorkoutSetsTableTableManager
                 Value<String?> notes = const Value.absent(),
                 Value<bool> pendingSync = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
               }) => WorkoutSetsCompanion(
                 localId: localId,
                 serverId: serverId,
@@ -5433,6 +5498,7 @@ class $$WorkoutSetsTableTableManager
                 notes: notes,
                 pendingSync: pendingSync,
                 updatedAt: updatedAt,
+                deletedAt: deletedAt,
               ),
           createCompanionCallback:
               ({
@@ -5448,6 +5514,7 @@ class $$WorkoutSetsTableTableManager
                 Value<String?> notes = const Value.absent(),
                 Value<bool> pendingSync = const Value.absent(),
                 required DateTime updatedAt,
+                Value<DateTime?> deletedAt = const Value.absent(),
               }) => WorkoutSetsCompanion.insert(
                 localId: localId,
                 serverId: serverId,
@@ -5461,6 +5528,7 @@ class $$WorkoutSetsTableTableManager
                 notes: notes,
                 pendingSync: pendingSync,
                 updatedAt: updatedAt,
+                deletedAt: deletedAt,
               ),
           withReferenceMapper: (p0) => p0
               .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
