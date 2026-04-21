@@ -13,8 +13,12 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
     REFRESH_TOKEN_EXPIRE_DAYS: int = 30
     AUTH_COOKIE_SECURE: bool = False
+    ENFORCE_HTTPS_AUTH: bool = False
     ACCESS_COOKIE_NAME: str = "repstat_access_token"
     REFRESH_COOKIE_NAME: str = "repstat_refresh_token"
+    ALLOW_PUBLIC_REGISTRATION: bool = True
+    AUTH_ALLOWED_EMAILS: str | None = None
+    CORS_ALLOWED_ORIGINS: str | None = None
     AUTH_RATE_LIMIT_WINDOW_SECONDS: int = 60
     AUTH_RATE_LIMIT_MAX_ATTEMPTS: int = 5
     AUTH_RATE_LIMIT_BACKEND: str = "memory"
@@ -52,8 +56,30 @@ class Settings(BaseSettings):
             raise ValueError("DEV_SEED_ADMIN_USER cannot be enabled outside development/test.")
         if not is_dev_like and not self.AUTH_COOKIE_SECURE:
             raise ValueError("AUTH_COOKIE_SECURE must be true outside development/test.")
+        if not is_dev_like and not self.ENFORCE_HTTPS_AUTH:
+            raise ValueError("ENFORCE_HTTPS_AUTH must be true outside development/test.")
 
         return self
+
+    @property
+    def auth_allowed_emails(self) -> set[str]:
+        if not self.AUTH_ALLOWED_EMAILS:
+            return set()
+        return {
+            item.strip().lower()
+            for item in self.AUTH_ALLOWED_EMAILS.split(",")
+            if item.strip()
+        }
+
+    @property
+    def cors_allowed_origins(self) -> list[str]:
+        if not self.CORS_ALLOWED_ORIGINS:
+            return []
+        return [
+            item.strip()
+            for item in self.CORS_ALLOWED_ORIGINS.split(",")
+            if item.strip()
+        ]
 
 
 settings = Settings()

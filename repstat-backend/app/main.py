@@ -26,22 +26,26 @@ def startup_tasks() -> None:
     if settings.STARTUP_DB_SYNC:
         bootstrap_database(run_seed=bool(settings.RUN_DB_SEED_ON_BOOTSTRAP))
 
-origins = [
-    "https://repstat.fit",
-    "https://www.repstat.fit",
-    "http://localhost:3000",
-    "http://localhost:3001",
-    "http://127.0.0.1:3000",
-    "http://127.0.0.1:3001",
-    "http://192.168.1.100:3000",
-]
-if settings.APP_BASE_URL and settings.APP_BASE_URL not in origins:
-    origins.append(settings.APP_BASE_URL)
+origins = settings.cors_allowed_origins
+allow_origin_regex = None
+if not origins:
+    origins = [
+        "https://repstat.fit",
+        "https://www.repstat.fit",
+        "http://localhost:3000",
+        "http://localhost:3001",
+        "http://127.0.0.1:3000",
+        "http://127.0.0.1:3001",
+        "http://192.168.1.100:3000",
+    ]
+    if settings.APP_BASE_URL and settings.APP_BASE_URL not in origins:
+        origins.append(settings.APP_BASE_URL)
+    allow_origin_regex = r"http://192\.168\.\d+\.\d+:3000"
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
-    allow_origin_regex=r"http://192\.168\.\d+\.\d+:3000",
+    allow_origin_regex=allow_origin_regex,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

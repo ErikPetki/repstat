@@ -44,6 +44,24 @@ auth_rate_limiter = create_rate_limiter(
 )
 
 
+def _is_request_secure(request: Request) -> bool:
+    # Reverse proxy deployments usually forward scheme in this header.
+    forwarded_proto = request.headers.get("x-forwarded-proto", "")
+    if "https" in forwarded_proto.lower():
+        return True
+    return request.url.scheme == "https"
+
+
+def _enforce_https_if_required(request: Request) -> None:
+    if not settings.ENFORCE_HTTPS_AUTH:
+        return
+    if not _is_request_secure(request):
+        raise HTTPException(
+            status_code=400,
+            detail="HTTPS is required for authentication endpoints.",
+        )
+
+
 def _set_auth_cookies(response: Response, access_token: str, refresh_token: str) -> None:
     """Sets secure HttpOnly auth cookies while preserving same-site dev usability."""
     response.set_cookie(
@@ -72,11 +90,22 @@ def _clear_auth_cookies(response: Response) -> None:
 
 
 @router.post("/register", response_model=UserRead, status_code=status.HTTP_201_CREATED)
-def register_user(user_in: UserCreate, db: Session = Depends(get_db)):
+def register_user(
+    user_in: UserCreate,
+    request: Request,
+    db: Session = Depends(get_db),
+):
     """
     Registers a new user.
     Optional email verification is controlled by REQUIRE_EMAIL_VERIFICATION.
     """
+    _enforce_https_if_required(request)
+    if not settings.ALLOW_PUBLIC_REGISTRATION:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="A regisztráció le van tiltva ezen a környezeten.",
+        )
+
     existing = get_user_by_email(db, user_in.email)
     if existing:
         raise HTTPException(
@@ -121,6 +150,8 @@ def login(
     Login with email + password.
     Returns token body for backward compatibility, but also sets HttpOnly cookies.
     """
+    _enforce_https_if_required(request)
+
     client_ip = request.client.host if request.client else "unknown"
     ip_email_key = f"{client_ip}:{normalize_email(form_data.username)}"
 
@@ -133,6 +164,13 @@ def login(
         )
 
     email = normalize_email(form_data.username)
+    allowed_emails = settings.auth_allowed_emails
+    if allowed_emails and email not in allowed_emails:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Ez az email cím nem jogosult belépésre.",
+        )
+
     user = get_user_by_email(db, email)
     if not user or not verify_password(form_data.password, user.hashed_password):
         raise HTTPException(
@@ -169,6 +207,8 @@ def refresh_access_token(
     db: Session = Depends(get_db),
 ):
     """Rotates refresh token and issues a fresh access token pair."""
+    _enforce_https_if_required(request)
+
     raw_refresh = request.cookies.get(settings.REFRESH_COOKIE_NAME)
     if not raw_refresh:
         raise HTTPException(status_code=401, detail="Hiányzó refresh token.")
@@ -217,6 +257,8 @@ def refresh_access_token(
 @router.post("/logout", status_code=204)
 def logout(response: Response, request: Request, db: Session = Depends(get_db)):
     """Logs out by revoking current refresh token and clearing cookies."""
+    _enforce_https_if_required(request)
+
     raw_refresh = request.cookies.get(settings.REFRESH_COOKIE_NAME)
     if raw_refresh:
         row = get_refresh_token_record(db, hash_token(raw_refresh))

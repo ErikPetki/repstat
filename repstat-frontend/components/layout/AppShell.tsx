@@ -223,10 +223,10 @@ export function AppShell({
   }
 
   function navClasses(isActive: boolean) {
-    return `w-full py-3 px-2 rounded-md text-center md:text-left text-lg md:text-base font-semibold transition-colors ${
+    return `w-full py-3 px-2 rounded-md text-center md:text-left text-lg md:text-[0.95rem] font-semibold transition-colors md:rounded-none md:px-1 ${
       isActive
-        ? "text-[var(--accent)] bg-[color:color-mix(in_oklab,var(--accent)_14%,transparent)]"
-        : "text-[var(--foreground)] hover:text-[var(--accent-strong)] hover:bg-[color:color-mix(in_oklab,var(--foreground)_8%,transparent)]"
+        ? "text-[var(--accent)] bg-[color:color-mix(in_oklab,var(--accent)_14%,transparent)] md:bg-transparent"
+        : "text-[var(--foreground)] hover:text-[var(--accent-strong)] hover:bg-[color:color-mix(in_oklab,var(--foreground)_8%,transparent)] md:bg-transparent md:hover:bg-transparent"
     }`;
   }
 
@@ -538,25 +538,38 @@ export function AppShell({
   const pageTransition = reduceMotion
     ? { duration: 0.01 }
     : { duration: 0.14, ease: [0.2, 0.8, 0.2, 1] as const };
+  const desktopShellOverlayStyle = {
+    backgroundImage:
+      "linear-gradient(180deg, color-mix(in oklab, var(--background) 88%, transparent) 0%, color-mix(in oklab, var(--surface) 92%, transparent) 56%, color-mix(in oklab, var(--bg-elev) 86%, transparent) 100%)",
+    backdropFilter: "blur(10px)",
+    WebkitBackdropFilter: "blur(10px)",
+  } as const;
+  const renderDesktopPageHeader = () =>
+    title ? (
+      <div className="hidden md:flex items-center justify-between gap-4 mb-5 -mt-10 px-0 py-0">
+        <h1 className="text-3xl font-bold tracking-tight text-[var(--foreground)]">{title}</h1>
+        {headerActions}
+      </div>
+    ) : null;
 
   return (
     <AppShellMobileMenuContext.Provider value={openMobileMenu}>
-      <div className="h-lvh md:min-h-screen bg-[var(--background)] text-slate-900 dark:text-slate-50 flex overflow-hidden">
-      <aside className="hidden md:flex w-60 flex-col border-r border-[var(--border)] bg-[var(--bg-elev)] flex-shrink-0">
+      <div className="h-lvh md:min-h-screen bg-[var(--background)] text-[var(--foreground)] font-sans flex overflow-hidden">
+      <aside className="hidden md:flex w-64 flex-col border-r border-[var(--border)] text-[var(--foreground)] flex-shrink-0 shadow-[inset_-1px_0_0_color-mix(in_oklab,var(--border)_70%,transparent)]" style={desktopShellOverlayStyle}>
         <div className="h-16 flex items-center px-6 border-b border-[var(--border)]">
-          <span className="text-lg font-bold tracking-tight text-[var(--foreground)]">RepStat</span>
+          <span className="text-lg font-black uppercase tracking-[0.14em] text-[var(--accent)]">RepStat</span>
         </div>
 
-        <nav className="flex-1 flex flex-col px-4 py-3 overflow-y-auto">{renderNavLinks()}</nav>
+        <nav className="flex-1 flex flex-col px-4 py-4 overflow-y-auto">{renderNavLinks()}</nav>
 
-        <div className="px-4 pb-3 flex flex-col">
+      <div className="px-4 pb-3 flex flex-col">
           <button
             onClick={() => handleNavClick("/settings")}
-            className="w-full py-3 px-2 rounded-md text-center md:text-left text-lg md:text-base font-semibold transition-colors text-[var(--foreground)] hover:text-[var(--accent-strong)] hover:bg-[color:color-mix(in_oklab,var(--foreground)_8%,transparent)]"
+            className="w-full py-3 px-2 rounded-md text-center md:text-left text-lg md:text-base font-semibold transition-colors text-[var(--foreground)] hover:text-[var(--accent-strong)] hover:bg-[color:color-mix(in_oklab,var(--foreground)_8%,transparent)] md:bg-transparent md:hover:bg-transparent"
           >
             Beállítások
           </button>
-          <button onClick={handleLogout} className="w-full py-3 px-2 rounded-md text-center md:text-left text-lg md:text-base font-semibold transition-colors text-[var(--foreground)] hover:text-[var(--accent-strong)] hover:bg-[color:color-mix(in_oklab,var(--foreground)_8%,transparent)]">
+          <button onClick={handleLogout} className="w-full py-3 px-2 rounded-md text-center md:text-left text-lg md:text-base font-semibold transition-colors text-[var(--foreground)] hover:text-[var(--accent-strong)] hover:bg-[color:color-mix(in_oklab,var(--foreground)_8%,transparent)] md:bg-transparent md:hover:bg-transparent">
             Kijelentkezés
           </button>
         </div>
@@ -637,13 +650,8 @@ export function AppShell({
             fullBleed ? (
               <div className="h-full w-full">{children}</div>
             ) : (
-              <div className="max-w-6xl mx-auto px-4 md:px-7 py-5 md:py-7">
-                {title && (
-                  <div className="hidden md:flex items-center justify-between gap-4 mb-7">
-                    <h1 className="text-3xl font-bold tracking-tight text-[var(--foreground)]">{title}</h1>
-                    {headerActions}
-                  </div>
-                )}
+              <div className="max-w-6xl mx-auto px-4 md:px-8 lg:px-10 py-5 md:pt-0 md:pb-8">
+                {renderDesktopPageHeader()}
                 {children}
               </div>
             )
@@ -663,18 +671,13 @@ export function AppShell({
               ) : (
                 <motion.div
                   key={routeKey}
-                  className="max-w-6xl mx-auto px-4 md:px-7 py-5 md:py-7"
+                  className="max-w-6xl mx-auto px-4 md:px-8 lg:px-10 py-5 md:pt-0 md:pb-8"
                   initial={reduceMotion ? undefined : { opacity: 0, y: 10 }}
                   animate={reduceMotion ? undefined : { opacity: 1, y: 0 }}
                   exit={reduceMotion ? undefined : { opacity: 0, y: -8 }}
                   transition={pageTransition}
                 >
-                  {title && (
-                    <div className="hidden md:flex items-center justify-between gap-4 mb-7">
-                      <h1 className="text-3xl font-bold tracking-tight text-[var(--foreground)]">{title}</h1>
-                      {headerActions}
-                    </div>
-                  )}
+                  {renderDesktopPageHeader()}
                   {children}
                 </motion.div>
               )}
